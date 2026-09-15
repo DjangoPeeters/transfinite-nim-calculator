@@ -7,6 +7,7 @@
 #include "../number_theory/nt_funcs.hpp"
 #include "../alpha_calc/important_funcs.hpp"
 #include "../alpha_calc/calculation_logger.hpp"
+#include "../alpha_calc/calc_trace.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,7 @@
 
 using std::cout;
 using std::size_t;
+using std::string;
 using std::vector;
 using std::list;
 using std::sort;
@@ -269,9 +271,10 @@ namespace www_nim {
                         sort(new_components.begin(), new_components.end());
                         return reduce_components(new_components, processed_components, coefficient);
                     } else {
-                        alpha_return ar = alpha(nth_prime(a.get_k() + 2));
+                        const uint16_t needed_p = nth_prime(a.get_k() + 2);
+                        alpha_return ar = alpha(needed_p);
                         if (ar.failed) {
-                            cout << "reduce_components failed because alpha failed\n";
+                            calc_trace::log_propagated_failure("reduce_components", "alpha(" + to_string(needed_p) + ")");
                             return 0;
                         }
                         www alpha1 = ar.result;
@@ -391,10 +394,12 @@ namespace www_nim {
     }
 
     alpha_return alpha(uint16_t p) {
+        calc_trace::scope trace(p);
+        const string what = "alpha(" + to_string(p) + ")";
         const time_t start = time(nullptr);
         const excess_return exr = important_funcs::excess(p);
         if (exr.failed) {
-            cout << "alpha failed\n";
+            calc_trace::log_propagated_failure(what, "excess(" + to_string(p) + ")");
             alpha_return ar(true, 0, exr.term_count, exr.used_cache);
             if (p != 2) cache_alpha(p, ar, 0);
             return ar;
@@ -402,7 +407,7 @@ namespace www_nim {
         www result(exr.result);
         const auto q_set_r = important_funcs::q_set(p);
         if (q_set_r.first != 0) {
-            cout << "alpha failed\n";
+            calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
             alpha_return ar(true, 0, q_set_r.first, exr.used_cache);
             if (p != 2) cache_alpha(p, ar, 0);
             return ar;

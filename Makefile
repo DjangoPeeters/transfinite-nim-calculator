@@ -1,5 +1,6 @@
 # Mostly written by Claude AI
-SOURCES = src/alpha_calc/calculation_logger.cpp \
+SOURCES = src/alpha_calc/calc_trace.cpp \
+		  src/alpha_calc/calculation_logger.cpp \
 		  src/alpha_calc/constants.cpp \
 		  src/alpha_calc/impartial_term_algebra.cpp \
 		  src/alpha_calc/important_funcs.cpp \

@@ -1,5 +1,6 @@
 #include "impartial_term_algebra.hpp"
 #include "important_funcs.hpp"
+#include "calc_trace.hpp"
 #include "../number_theory/nt_funcs.hpp"
 
 #include <cstddef>
@@ -69,7 +70,9 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
             const auto q_set_r = important_funcs::q_set(p);
             const excess_return exr = important_funcs::excess(p);
             if (q_set_r.first != 0 || exr.failed) {
-                cout << "constructing algebra failed\n";
+                calc_trace::log_propagated_failure(
+                    "algebra construction (term_count was " + std::to_string(term_count) + ")",
+                    q_set_r.first != 0 ? ("q_set(" + std::to_string(p) + ")") : ("excess(" + std::to_string(p) + ")"));
                 if (basis != nullptr) delete[] basis;
                 basis = nullptr;
                 if (basis_search != nullptr) delete[] basis_search;
@@ -78,7 +81,6 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
                 kappa_table = nullptr;
                 if (q_degrees != nullptr) delete[] q_degrees;
                 q_degrees = nullptr;
-                cout << "term_count was " << term_count << "\n";
                 term_count = 0;
                 return;
             }

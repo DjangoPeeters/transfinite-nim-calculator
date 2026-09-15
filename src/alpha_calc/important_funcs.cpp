@@ -3,6 +3,7 @@
 #include "constants.hpp"
 #include "ring_buffer_queue.hpp"
 #include "calculation_logger.hpp"
+#include "calc_trace.hpp"
 #include "../number_theory/nt_funcs.hpp"
 #include "../misc.hpp"
 
@@ -24,7 +25,8 @@ using std::set;
 using std::map;
 using std::sort;
 using std::unique;
-using std::cout;
+using std::string;
+using std::to_string;
 using uint256_t = boost::multiprecision::uint256_t;
 using boost::multiprecision::msb;
 using namespace nt_funcs;
@@ -36,6 +38,14 @@ uint32_t MAX_TERM_COUNT = 1000000;
 
 namespace important_funcs {
     namespace {
+        // "{a, b, c}" — the shape every "components = {...}"/"Q-Set = {...}" message here uses.
+        string to_braced_string(const vector<uint16_t>& v) {
+            if (v.empty()) return "{}";
+            string s = "{" + to_string(v[0]);
+            for (size_t i = 1; i < v.size(); i++) s += ", " + to_string(v[i]);
+            return s + "}";
+        }
+
         map<uint16_t, vector<uint16_t>> q_set_cache{};
         // every excess for primes p <= 709 is at most 4
         map<uint16_t, uint8_t> excess_cache{};
@@ -71,16 +81,18 @@ namespace important_funcs {
         }
 
         std::pair<uint32_t, uint256_t> finite_summand(uint16_t p, uint16_t excess) {
+            calc_trace::scope trace(p);
+            const string what = "finite_summand(" + to_string(p) + ")";
             const auto q_set_r = q_set(p);
             if (q_set_r.first != 0) {
-                cout << "finite_summand failed\n";
+                calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
                 return {q_set_r.first, 0};
             }
             const vector<uint16_t> q_set1 = q_set_r.second;
             uint256_t base_finite_summand = 0;
             if (!q_set1.empty() && (q_set1[0] & 1) == 0) {
                 if (q_set1[0] >= 512) {
-                    cout << "finite_summand failed because finite summand wouldn't fit in uint256_t\n";
+                    calc_trace::log(what + ": finite summand wouldn't fit in uint256_t -- FATAL");
                     exit(1);
                 }
                 base_finite_summand = ((uint256_t)1) << (q_set1[0] >> 1);
@@ -89,9 +101,11 @@ namespace important_funcs {
         }
 
         std::pair<uint32_t, vector<uint16_t>> finite_components(uint16_t p, uint16_t excess) {
+            calc_trace::scope trace(p);
+            const string what = "finite_components(" + to_string(p) + ")";
             const auto finite_summand_r = finite_summand(p, excess);
             if (finite_summand_r.first != 0) {
-                cout << "finite_components failed\n";
+                calc_trace::log_propagated_failure(what, "finite_summand(" + to_string(p) + ")");
                 return {finite_summand_r.first, {}};
             }
             const uint256_t finite_summand1 = finite_summand_r.second;
@@ -105,6 +119,8 @@ namespace important_funcs {
         }
 
         std::pair<uint32_t, set<uint16_t>> primitive_components(uint16_t q) {
+            calc_trace::scope trace(q);
+            const string what = "primitive_components(" + to_string(q) + ")";
             const uint16_t p = prime_pow(q).first;
             set<uint16_t> components;
             uint16_t pn = 1;
@@ -115,13 +131,13 @@ namespace important_funcs {
 
             const auto q_set_r = q_set(p);
             if (q_set_r.first != 0) {
-                cout << "primitive_components failed\n";
+                calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
                 return {q_set_r.first, {}};
             }
             for (const uint16_t q1 : q_set_r.second) {
                 const auto prqr = primitive_components(q1);
                 if (prqr.first != 0) {
-                    cout << "primitive_components failed\n";
+                    calc_trace::log_propagated_failure(what, "primitive_components(" + to_string(q1) + ")");
                     return {prqr.first, {}};
                 }
                 for (const uint16_t q2 : prqr.second) {
@@ -130,13 +146,13 @@ namespace important_funcs {
             }
             const excess_return ex = excess(p);
             if (ex.failed) {
-                cout << "primitive_components failed\n";
+                calc_trace::log_propagated_failure(what, "excess(" + to_string(p) + ")");
                 return {ex.term_count, {}};
             }
             const uint16_t exr = ex.result;
             const auto fin_comps_r = finite_components(p, exr);
             if (fin_comps_r.first != 0) {
-                cout << "primitive_components failed\n";
+                calc_trace::log_propagated_failure(what, "finite_components(" + to_string(p) + ")");
                 return {fin_comps_r.first, {}};
             }
             const vector<uint16_t> fin_comps = fin_comps_r.second;
@@ -148,17 +164,17 @@ namespace important_funcs {
             const uint16_t q = max_pow_min_prime_div(h).second;
             if (h == q) return {0, {h}};
 
+            calc_trace::scope trace(h);
+            const string what = "kappa_set(" + to_string(h) + ")";
             const uint16_t g = h/q;
             const auto kappag_set_r = kappa_set(g);
             if (kappag_set_r.first != 0) {
-                cout << "kappa_set failed\n";
+                calc_trace::log_propagated_failure(what, "kappa_set(" + to_string(g) + ")");
                 return {kappag_set_r.first, {}};
             }
             vector<uint16_t> kappag_set(kappag_set_r.second);
 
             // degree being the smallest degree of a field extension of {0,1} containing kappa(g)
-            cout << "Computing the degree of kappa(" << g << ").\n";
-
             uint32_t degree = 0;
             {
                 std::lock_guard<std::mutex> lock(degree_kappa_cache_mutex);
@@ -166,12 +182,15 @@ namespace important_funcs {
                     degree = degree_kappa_cache[g];
                 }
             }
-            if (degree == 0) { // not found in cache
+            if (degree != 0) {
+                calc_trace::log_cached("degree of kappa(" + to_string(g) + ")", to_string(degree));
+            } else { // not found in cache
+                calc_trace::log(what + ": computing the degree of kappa(" + to_string(g) + ")");
                 vector<uint16_t> components{};
                 for (const auto q1 : kappag_set) {
                     const auto prqr = primitive_components(q1);
                     if (prqr.first != 0) {
-                        cout << "kappa_set failed\n";
+                        calc_trace::log_propagated_failure(what, "primitive_components(" + to_string(q1) + ")");
                         return {prqr.first, {}};
                     }
                     for (const auto n : prqr.second) {
@@ -184,19 +203,12 @@ namespace important_funcs {
                                             });
                 components.erase(unique(components.begin(), components.end()), components.end());
 
-                cout << "Constructing algebra (components = {" << components[0];
-                for (size_t i = 1; i < components.size(); i++) {
-                    cout << ", " << components[i];
-                }
-                cout << "}).\n";
+                calc_trace::log(what + ": constructing algebra (components = " + to_braced_string(components) + ")");
 
                 // Check if term_count won't be too big
                 const uint32_t term_count_check = term_count_calc(components);
                 if (term_count_check > MAX_TERM_COUNT) { // roughly more than 100 days of computing time needed at the time of writing
-                    cout << "constructing algebra failed due to imposed size limit\n";
-                    cout << "term_count would have been " << term_count_check << "\n";
-                    cout << "kappa_set failed\n";
-                    cout << "term_count_check = " << term_count_check << "\n";
+                    calc_trace::log_own_limit_failure(what, term_count_check, MAX_TERM_COUNT);
                     return {term_count_check, {}};
                 }
 
@@ -208,7 +220,7 @@ namespace important_funcs {
                 impartial_term_algebra algebra(log_queue, calculation_done, components);
                 calculation_logger logger(log_queue, calculation_done, logs_dir + "/calculation.log");
 
-                cout << "Field has exponent " << algebra.get_term_count() << "." << '\n';
+                calc_trace::log(what + ": field has exponent " + to_string(algebra.get_term_count()));
                 term_array kappag_in_algebra(algebra.get_term_count());
                 for (const auto r : kappag_set) {
                     kappag_in_algebra.set(algebra.get_basis()[find(algebra.get_q_components().begin(),
@@ -218,7 +230,7 @@ namespace important_funcs {
                 if (algebra.get_term_count() < ((uint32_t)1 << 14)) {
                     degree = algebra.degree(kappag_in_algebra);
                 } else {
-                    cout << "Starting multithreaded calculation..." << '\n';
+                    calc_trace::log(what + ": starting multithreaded calculation...");
 
                     // Start threads
                     std::thread calc_thread(&impartial_term_algebra::q_set_degree, &algebra, kappag_in_algebra, std::ref(degree));
@@ -228,10 +240,10 @@ namespace important_funcs {
                     calc_thread.join();
                     log_thread.join();
 
-                    cout << "All threads completed. Check calculation.log for full log." << '\n';
+                    calc_trace::log(what + ": all threads completed, check calculation.log for full log");
                 }
             }
-            cout << "Degree is " << degree << "." << '\n';
+            calc_trace::log(what + ": degree is " + to_string(degree));
             cache_degree_kappa(g, degree);
 
             if (degree % q == 0) {
@@ -265,16 +277,23 @@ namespace important_funcs {
         if (p == 2) {
             return {0, {}};
         }
+        calc_trace::scope trace(p);
+        const string what = "q_set(" + to_string(p) + ")";
         {
             std::lock_guard<std::mutex> lock(q_set_cache_mutex);
             if (q_set_cache.find(p) != q_set_cache.end()) {
+                calc_trace::log_cached(what, to_braced_string(q_set_cache[p]));
                 return {0, q_set_cache[p]};
             }
         }
 
-        const std::pair<uint32_t, vector<uint16_t>> result = kappa_set(f(p));
-        if (result.first == 0) cache_q_set(p, result.second);
-        else cout << "q_set failed\n";
+        const uint16_t h = f(p);
+        const std::pair<uint32_t, vector<uint16_t>> result = kappa_set(h);
+        if (result.first == 0) {
+            cache_q_set(p, result.second);
+        } else {
+            calc_trace::log_propagated_failure(what, "kappa_set(" + to_string(h) + ")");
+        }
         return result;
     }
 
@@ -291,9 +310,12 @@ namespace important_funcs {
             r.used_cache = false;
             return r;
         }
+        calc_trace::scope trace(p);
+        const string what = "excess(" + to_string(p) + ")";
         {
             std::lock_guard<std::mutex> lock(excess_cache_mutex);
             if (excess_cache.find(p) != excess_cache.end()) {
+                calc_trace::log_cached(what, to_string((unsigned)excess_cache[p]));
                 excess_return r;
                 r.failed = false;
                 r.result = excess_cache[p];
@@ -304,7 +326,7 @@ namespace important_funcs {
 
         const auto q_set_r = q_set(p);
         if (q_set_r.first != 0) {
-            cout << "excess failed\n";
+            calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
             excess_return r;
             r.failed = true;
             r.term_count = q_set_r.first;
@@ -312,17 +334,13 @@ namespace important_funcs {
             return r;
         }
         const vector<uint16_t> q_set1 = q_set_r.second;
-        cout << "[p = " << p << "] Computing excess (Q-Set = {" << q_set1[0];
-        for (size_t i = 1; i < q_set1.size(); i++) {
-            cout << ", " << q_set1[i];
-        }
-        cout << "})." << '\n';
+        calc_trace::log(what + ": Q-Set = " + to_braced_string(q_set1));
 
         vector<uint16_t> components = {};
         for (const auto q : q_set1) {
             const auto prqr = primitive_components(q);
             if (prqr.first != 0) {
-                cout << "excess failed\n";
+                calc_trace::log_propagated_failure(what, "primitive_components(" + to_string(q) + ")");
                 excess_return r;
                 r.failed = true;
                 r.term_count = prqr.first;
@@ -338,11 +356,8 @@ namespace important_funcs {
                                         return prime_pow(a) < prime_pow(b);
                                     });
         components.erase(unique(components.begin(), components.end()), components.end());
-        cout << "[p = " << p << "] Subfield has components = {" << components[0];
-        for (size_t i = 1; i < components.size(); i++) {
-            cout << ", " << components[i];
-        }
-        cout << "} and term_count = " << term_count_calc(components) << ".\n";
+        calc_trace::log(what + ": subfield has components = " + to_braced_string(components)
+            + " and term_count = " + to_string(term_count_calc(components)));
 
         uint8_t excess1 = 0;
         const uint16_t fp = f(p);
@@ -357,7 +372,7 @@ namespace important_funcs {
         while (!done) {
             const auto fin_sum_r = finite_summand(p, excess1);
             if (fin_sum_r.first != 0) {
-                cout << "excess failed\n";
+                calc_trace::log_propagated_failure(what, "finite_summand(" + to_string(p) + ")");
                 excess_return r;
                 r.failed = true;
                 r.term_count = fin_sum_r.first;
@@ -367,7 +382,7 @@ namespace important_funcs {
             const uint256_t finite_summand1 = fin_sum_r.second;
             const auto fin_comps_r = finite_components(p, excess1);
             if (fin_comps_r.first != 0) {
-                cout << "excess failed\n";
+                calc_trace::log_propagated_failure(what, "finite_components(" + to_string(p) + ")");
                 excess_return r;
                 r.failed = true;
                 r.term_count = fin_comps_r.first;
@@ -378,18 +393,12 @@ namespace important_funcs {
             q_components = components;
             q_components.insert(q_components.end(), finite_components1.begin(), finite_components1.end());
 
-            cout << "[p = " << p << "] Constructing algebra (components = {" << q_components[0];
-            for (size_t i = 1; i < q_components.size(); i++) {
-                cout << ", " << q_components[i];
-            }
-            cout << "})." << '\n';
+            calc_trace::log(what + ": constructing algebra (components = " + to_braced_string(q_components) + ")");
 
             // Check if term_count won't be too big
             const uint32_t term_count_check = term_count_calc(q_components);
             if (term_count_check > MAX_TERM_COUNT) { // roughly more than 100 days of computing time needed at the time of writing
-                cout << "constructing algebra failed due to imposed size limit\n";
-                cout << "term_count would have been " << term_count_check << "\n";
-                cout << "excess failed\n";
+                calc_trace::log_own_limit_failure(what, term_count_check, MAX_TERM_COUNT);
                 excess_return r;
                 r.failed = true;
                 r.term_count = term_count_check;
@@ -404,7 +413,7 @@ namespace important_funcs {
             // Create objects
             impartial_term_algebra algebra(log_queue, calculation_done, q_components); //TODO make constructor faster?
             calculation_logger logger(log_queue, calculation_done, logs_dir + "/calculation.log");
-            
+
             vector<uint32_t> alpha1{}; // actually alpha_finite_terms, but reused later for saving space
             if (finite_summand1 != 0) {
                 for (uint32_t i = 0; i <= msb(finite_summand1); i++) {
@@ -423,14 +432,16 @@ namespace important_funcs {
             alpha1.insert(alpha1.end(), alpha_large_terms.begin(), alpha_large_terms.end());
             sort(alpha1.begin(), alpha1.end()); // make this sorting more efficient
 
-            cout << "[p = " << p << "] Trying excess = " << (uint16_t)excess1 << ", alpha = [";
-            if (!alpha1.empty()) {
-                cout << alpha1[0];
-                for (size_t i = 1; i < alpha1.size(); i++) {
-                    cout << ", " << alpha1[i];
+            {
+                string alpha1_str = "[";
+                if (!alpha1.empty()) {
+                    alpha1_str += to_string(alpha1[0]);
+                    for (size_t i = 1; i < alpha1.size(); i++) alpha1_str += ", " + to_string(alpha1[i]);
                 }
+                alpha1_str += "]";
+                calc_trace::log(what + ": trying excess = " + to_string((unsigned)excess1) + ", alpha = " + alpha1_str
+                    + " (" + to_string(algebra.get_term_count()) + " terms)");
             }
-            cout << "] (" << algebra.get_term_count() << " terms)" << '\n';
 
             if (div_2_pow_min_1(p, algebra.get_term_count())) {
                 const cpp_int testpow(((cpp_int(1) << algebra.get_term_count()) - 1) / p);
@@ -445,7 +456,7 @@ namespace important_funcs {
                 if (testpow < 1 << 7) {
                     respow = algebra.power(alpha_terms, testpow);
                 } else {
-                    cout << "Starting multithreaded calculation..." << '\n';
+                    calc_trace::log(what + ": starting multithreaded calculation...");
 
                     // Start threads
                     std::thread calc_thread(&impartial_term_algebra::excess_power, &algebra, alpha_terms, testpow, std::ref(respow));
@@ -455,14 +466,14 @@ namespace important_funcs {
                     calc_thread.join();
                     log_thread.join();
 
-                    cout << "All threads completed. Check calculation.log for full log." << '\n';
+                    calc_trace::log(what + ": all threads completed, check calculation.log for full log");
                 }
 
                 term_array one(respow.capacity_bits);
                 one.set(0);
                 if (respow != one) done = true;
             } else {
-                cout << "[p = " << p << "] div_2_pow_min_1 failed." << '\n';
+                calc_trace::log(what + ": div_2_pow_min_1 failed, stopping search");
                 done = true;
             }
 
