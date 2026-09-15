@@ -83,6 +83,7 @@ namespace important_funcs {
         std::pair<uint32_t, uint256_t> finite_summand(uint16_t p, uint16_t excess) {
             calc_trace::scope trace(p);
             const string what = "finite_summand(" + to_string(p) + ")";
+            calc_trace::log(what + ": computing via q_set(" + to_string(p) + ")");
             const auto q_set_r = q_set(p);
             if (q_set_r.first != 0) {
                 calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
@@ -103,6 +104,7 @@ namespace important_funcs {
         std::pair<uint32_t, vector<uint16_t>> finite_components(uint16_t p, uint16_t excess) {
             calc_trace::scope trace(p);
             const string what = "finite_components(" + to_string(p) + ")";
+            calc_trace::log(what + ": computing via finite_summand(" + to_string(p) + ")");
             const auto finite_summand_r = finite_summand(p, excess);
             if (finite_summand_r.first != 0) {
                 calc_trace::log_propagated_failure(what, "finite_summand(" + to_string(p) + ")");
@@ -129,6 +131,7 @@ namespace important_funcs {
                 components.insert(pn);
             }
 
+            calc_trace::log(what + ": computing via q_set(" + to_string(p) + ")");
             const auto q_set_r = q_set(p);
             if (q_set_r.first != 0) {
                 calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
@@ -144,6 +147,7 @@ namespace important_funcs {
                     components.insert(q2);
                 }
             }
+            calc_trace::log(what + ": computing via excess(" + to_string(p) + ")");
             const excess_return ex = excess(p);
             if (ex.failed) {
                 calc_trace::log_propagated_failure(what, "excess(" + to_string(p) + ")");
@@ -167,6 +171,7 @@ namespace important_funcs {
             calc_trace::scope trace(h);
             const string what = "kappa_set(" + to_string(h) + ")";
             const uint16_t g = h/q;
+            calc_trace::log(what + ": computing via kappa_set(" + to_string(g) + ")");
             const auto kappag_set_r = kappa_set(g);
             if (kappag_set_r.first != 0) {
                 calc_trace::log_propagated_failure(what, "kappa_set(" + to_string(g) + ")");
@@ -288,6 +293,7 @@ namespace important_funcs {
         }
 
         const uint16_t h = f(p);
+        calc_trace::log(what + ": computing via kappa_set(" + to_string(h) + ")");
         const std::pair<uint32_t, vector<uint16_t>> result = kappa_set(h);
         if (result.first == 0) {
             cache_q_set(p, result.second);
@@ -324,6 +330,7 @@ namespace important_funcs {
             }
         }
 
+        calc_trace::log(what + ": computing via q_set(" + to_string(p) + ")");
         const auto q_set_r = q_set(p);
         if (q_set_r.first != 0) {
             calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");

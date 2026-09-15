@@ -397,6 +397,7 @@ namespace www_nim {
         calc_trace::scope trace(p);
         const string what = "alpha(" + to_string(p) + ")";
         const time_t start = time(nullptr);
+        calc_trace::log(what + ": computing via excess(" + to_string(p) + ")");
         const excess_return exr = important_funcs::excess(p);
         if (exr.failed) {
             calc_trace::log_propagated_failure(what, "excess(" + to_string(p) + ")");
@@ -405,6 +406,7 @@ namespace www_nim {
             return ar;
         }
         www result(exr.result);
+        calc_trace::log(what + ": computing via q_set(" + to_string(p) + ")");
         const auto q_set_r = important_funcs::q_set(p);
         if (q_set_r.first != 0) {
             calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");
