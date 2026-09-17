@@ -47,7 +47,15 @@ namespace www_nim {
             size_t line_length = 76;
             // construct line we want to print
             if (alpha_p.failed) {
-                line = "Skipping " + s_p + " (exponent " + to_string(alpha_p.term_count) + ")";
+                // Says exactly which computation's own construction was too big (e.g.
+                // "kappa_set(69) needs exponent 5060") rather than just a bare exponent that
+                // could belong to alpha(p) itself or to any prime several levels down its
+                // dependency chain — see calc_trace::last_own_limit_failure(). Falls back to the
+                // old, unqualified wording on the off chance nothing was recorded (shouldn't
+                // happen: every failure in this chain currently originates from a
+                // log_own_limit_failure() call).
+                const string cause = calc_trace::last_own_limit_failure();
+                line = "Skipping " + s_p + " (" + (cause.empty() ? "exponent " + to_string(alpha_p.term_count) : cause) + ")";
             } else {
                 while (s_p.length() < 5) s_p = " " + s_p;
                 const vector<uint16_t> q_set_p = important_funcs::q_set(p).second; // alpha succeeded hence so did q_set
@@ -395,9 +403,10 @@ namespace www_nim {
 
     alpha_return alpha(uint16_t p) {
         calc_trace::scope trace(p);
+        calc_trace::reset_own_limit_failure(); // see cache_alpha(), which reads this back on failure
         const string what = "alpha(" + to_string(p) + ")";
         const time_t start = time(nullptr);
-        calc_trace::log(what + ": computing via excess(" + to_string(p) + ")");
+        calc_trace::log_entering(what, "excess(" + to_string(p) + ")");
         const excess_return exr = important_funcs::excess(p);
         if (exr.failed) {
             calc_trace::log_propagated_failure(what, "excess(" + to_string(p) + ")");
@@ -406,7 +415,7 @@ namespace www_nim {
             return ar;
         }
         www result(exr.result);
-        calc_trace::log(what + ": computing via q_set(" + to_string(p) + ")");
+        calc_trace::log_entering(what, "q_set(" + to_string(p) + ")");
         const auto q_set_r = important_funcs::q_set(p);
         if (q_set_r.first != 0) {
             calc_trace::log_propagated_failure(what, "q_set(" + to_string(p) + ")");

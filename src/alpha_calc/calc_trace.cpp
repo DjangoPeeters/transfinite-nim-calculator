@@ -1,23 +1,49 @@
 #include "calc_trace.hpp"
 
+#include <cstdlib>
 #include <iostream>
 #include <vector>
 
 using std::cout;
+using std::lock_guard;
+using std::mutex;
 using std::string;
+using std::to_string;
 using std::vector;
 
 namespace calc_trace {
+    mutex cout_mutex;
+
     namespace {
         thread_local vector<uint32_t> tag_stack;
         thread_local int depth = 0;
 
+        // "what"/exponent for the most recent log_own_limit_failure() since the last
+        // reset_own_limit_failure() — empty `what` means none recorded.
+        thread_local string last_own_limit_what;
+        thread_local uint32_t last_own_limit_term_count = 0;
+
+        // Prints only the innermost tag, not the full ancestor chain (tag_stack still tracks the
+        // whole chain internally — scope needs it to correctly restore the parent's tag on
+        // exit — this just doesn't render all of it). For a deeply nested chain that's the
+        // difference between "[p=719][p=359][p=179][p=89][p=11][p=5]" and "[p=5]": which prime
+        // the current line is actually about is almost always what matters, and indentation
+        // already conveys depth on its own, so spelling out every ancestor in the prefix too
+        // was mostly just width without more signal.
         void print_prefix() {
-            for (uint32_t v : tag_stack) {
-                cout << "[p=" << v << "]";
+            if (!tag_stack.empty()) {
+                cout << "[p=" << tag_stack.back() << "]";
             }
             for (int i = 0; i < depth; i++) cout << "  ";
             cout << ' ';
+        }
+
+        // Checked once per process (an environment variable set for the whole run, not
+        // something that changes mid-run), so a function-local static is enough — no need to
+        // re-read the environment on every call.
+        bool is_quiet() {
+            static const bool quiet = (std::getenv("CALC_TRACE_QUIET") != nullptr);
+            return quiet;
         }
     }
 
@@ -32,23 +58,49 @@ namespace calc_trace {
     }
 
     void log(const string& message) {
+        lock_guard<mutex> lock(cout_mutex);
         print_prefix();
         cout << message << '\n';
     }
 
+    void log_entering(const string& what, const string& child_what) {
+        if (is_quiet()) return;
+        lock_guard<mutex> lock(cout_mutex);
+        print_prefix();
+        cout << what << ": computing via " << child_what << '\n';
+    }
+
     void log_propagated_failure(const string& what, const string& child_what) {
+        lock_guard<mutex> lock(cout_mutex);
         print_prefix();
         cout << what << ": FAILED (" << child_what << " failed)\n";
     }
 
     void log_own_limit_failure(const string& what, uint32_t term_count_needed, uint32_t max_term_count) {
-        print_prefix();
-        cout << what << ": constructing algebra needs term_count=" << term_count_needed
-             << ", exceeds MAX_TERM_COUNT=" << max_term_count << " -- FAILED (own limit)\n";
+        {
+            lock_guard<mutex> lock(cout_mutex);
+            print_prefix();
+            cout << what << ": constructing algebra needs term_count=" << term_count_needed
+                 << ", exceeds MAX_TERM_COUNT=" << max_term_count << " -- FAILED (own limit)\n";
+        }
+        last_own_limit_what = what;
+        last_own_limit_term_count = term_count_needed;
     }
 
     void log_cached(const string& what, const string& value) {
+        if (is_quiet()) return;
+        lock_guard<mutex> lock(cout_mutex);
         print_prefix();
         cout << what << ": using cached value " << value << '\n';
+    }
+
+    void reset_own_limit_failure() {
+        last_own_limit_what.clear();
+        last_own_limit_term_count = 0;
+    }
+
+    string last_own_limit_failure() {
+        if (last_own_limit_what.empty()) return "";
+        return last_own_limit_what + " needs exponent " + to_string(last_own_limit_term_count);
     }
 }

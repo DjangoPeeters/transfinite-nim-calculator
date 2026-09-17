@@ -11,6 +11,7 @@
 #include <ctime>
 #include <thread>
 #include <chrono>
+#include <mutex>
 #include <boost/multiprecision/cpp_int.hpp>
 #include <boost/multiprecision/integer.hpp>
 
@@ -443,7 +444,13 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         term_times_a_table.add_row(multiply(term_as_array, a));
         term_as_array.clear_bit(term);
     }
-    cout << "Precomputed values done." << '\n';
+    {
+        // Runs on calc_thread, concurrently with the paired log_thread's own cout writes
+        // (calculation_logger::write_to_console) — share calc_trace's cout_mutex so the two
+        // can't interleave mid-line.
+        std::lock_guard<std::mutex> lock(calc_trace::cout_mutex);
+        cout << "Precomputed values done." << '\n';
+    }
 
     while (!log_queue_.push({0, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
