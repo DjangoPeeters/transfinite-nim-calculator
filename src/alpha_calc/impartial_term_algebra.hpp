@@ -329,7 +329,10 @@ class impartial_term_algebra {
         term_array multiply(const term_array& a, const term_array& b);
         term_array square(const term_array& a, bool need_bit_count);
         term_array power(const term_array& a, const cpp_int& n);
-        void excess_power(const term_array&a, const cpp_int& n, term_array& res);
+        // p/excess_trying identify this trial for excess_power_checkpoint: which prime's excess(p)
+        // this is, and which excess value it's currently trying. Used only to save/resume
+        // progress (see excess_power_checkpoint.hpp) — the computation itself doesn't need them.
+        void excess_power(const term_array&a, const cpp_int& n, term_array& res, uint16_t p, uint8_t excess_trying);
         uint32_t degree(const term_array& a); // not sure how much space is adequate for the result
         void q_set_degree(const term_array& a, uint32_t& res);
 };

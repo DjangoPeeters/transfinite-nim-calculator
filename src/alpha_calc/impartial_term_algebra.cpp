@@ -1,6 +1,7 @@
 #include "impartial_term_algebra.hpp"
 #include "important_funcs.hpp"
 #include "calc_trace.hpp"
+#include "excess_power_checkpoint.hpp"
 #include "../number_theory/nt_funcs.hpp"
 
 #include <cstddef>
@@ -417,14 +418,14 @@ term_array impartial_term_algebra::power(const term_array& a, const cpp_int& n) 
 
 //TODO optimize
 // a must already be sorted
-void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, term_array& res) {
+void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, term_array& res, uint16_t p, uint8_t excess_trying) {
     term_array result(term_count);
     result.set(0);
     if(n.is_zero()) {
         res = result;
         return;
     }
-    
+
     unsigned index = 0;
     const unsigned msbnp1 = msb(n) + 1;
     constexpr unsigned MASK = ((unsigned)1 << PUSH_INTERVAL) - 1; // only log when first PUSH_INTERVAL bits are off
@@ -452,11 +453,39 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         cout << "Precomputed values done." << '\n';
     }
 
-    while (!log_queue_.push({0, msbnp1, a.bit_count, result.bit_count})) {
+    // a's set-bit indices — needed both to validate a resumed checkpoint against this exact
+    // trial (below) and to save one for whichever trial we end up running.
+    vector<uint32_t> alpha_terms;
+    a.for_each_set_bit([&](uint32_t idx) { alpha_terms.push_back(idx); });
+
+    // Resume from a matching checkpoint if one is on disk for this prime. Every field is
+    // compared against the trial actually being run — q_components/term_count/testpow/
+    // alpha_terms/excess_trying all have to match exactly — since a checkpoint left over from a
+    // different (or long-finished) trial must never be partially trusted; if anything doesn't
+    // match, this just silently falls through to the normal fresh start below.
+    size_t ip1 = (size_t)msbnp1;
+    {
+        excess_power_checkpoint ckpt;
+        if (excess_power_checkpoint::try_load(p, ckpt)
+            && ckpt.excess_trying == excess_trying
+            && ckpt.term_count == term_count
+            && ckpt.testpow == n
+            && ckpt.q_components == q_components
+            && ckpt.alpha_terms == alpha_terms
+            && ckpt.ip1 > 0 && ckpt.ip1 <= (size_t)msbnp1
+            && ckpt.result.capacity_bits == term_count) {
+            result = ckpt.result;
+            ip1 = ckpt.ip1;
+            index = (unsigned)(msbnp1 - ip1);
+            calc_trace::log("excess_power(p=" + std::to_string(p) + "): resuming from checkpoint at bit "
+                + std::to_string(index) + "/" + std::to_string(msbnp1));
+        }
+    }
+
+    while (!log_queue_.push({(unsigned)index, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }
     time_t last_push_time = time(nullptr);
-    size_t ip1 = (size_t)msbnp1;
     while (ip1 > 0) {
         const bool is_last = (ip1 == 1);
         // Checking the wall clock is cheap (a vDSO read, no real syscall), but there's still no
@@ -490,6 +519,20 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
             while (!log_queue_.push({index, msbnp1, a.bit_count, result.bit_count})) {
                 std::this_thread::sleep_for(std::chrono::microseconds(10));
             }
+            // Piggyback the checkpoint save on this same wall-clock-throttled interval — no
+            // separate timer/thread needed. ip1-1 (rather than the current, not-yet-decremented
+            // ip1) is what the *next* iteration will see as ip1, matching where `result` above
+            // actually stands right now.
+            excess_power_checkpoint ckpt;
+            ckpt.p = p;
+            ckpt.excess_trying = excess_trying;
+            ckpt.q_components = q_components;
+            ckpt.term_count = term_count;
+            ckpt.testpow = n;
+            ckpt.alpha_terms = alpha_terms;
+            ckpt.ip1 = ip1 - 1;
+            ckpt.result = result;
+            ckpt.save();
         }
         ip1--;
     }
@@ -501,6 +544,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }
 
+    excess_power_checkpoint::remove(p); // this trial is done (successfully or not) either way
     res = result;
     return;
 }

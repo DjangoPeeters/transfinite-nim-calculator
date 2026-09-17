@@ -466,7 +466,7 @@ namespace important_funcs {
                     calc_trace::log(what + ": starting multithreaded calculation...");
 
                     // Start threads
-                    std::thread calc_thread(&impartial_term_algebra::excess_power, &algebra, alpha_terms, testpow, std::ref(respow));
+                    std::thread calc_thread(&impartial_term_algebra::excess_power, &algebra, alpha_terms, testpow, std::ref(respow), p, excess1);
                     std::thread log_thread(&calculation_logger::progress_calculation_logger, &logger);
 
                     // Wait for completion

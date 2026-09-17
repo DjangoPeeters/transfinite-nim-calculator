@@ -11,6 +11,11 @@ bin/
 # Live progress trace, not reference data — regenerated every run
 logs/calculation.log
 
+# excess_power's mid-run checkpoints (see excess_power_checkpoint.hpp) — transient resume state
+# for a single, currently-in-progress trial, not a record worth keeping once it's done (removed
+# automatically when the trial finishes; this is just a backstop for any that don't).
+logs/excess_power_checkpoint_*.bin
+
 # The test binary's own fresh cache directory (see test/test.cpp) — regenerated every run,
 # deliberately kept separate from the real logs/ so the test suite always verifies genuine
 # computation rather than reading already-known values.
