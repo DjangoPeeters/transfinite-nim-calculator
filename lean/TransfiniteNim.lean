@@ -3,3 +3,4 @@ import TransfiniteNim.PthPower
 import TransfiniteNim.Degree
 import TransfiniteNim.Kappa
 import TransfiniteNim.Excess
+import TransfiniteNim.KappaDegree

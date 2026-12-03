@@ -89,4 +89,73 @@ theorem deg_add_eq_lcm {a b : K} (ha : deg a ≠ 0) (hb : deg b ≠ 0)
   have := deg_dvd_lcm_deg_add b a
   rwa [add_comm b a] at this
 
+/-! ### One prime at a time
+
+`kappa_set(h)` only needs to know whether `q ∣ deg κ(g)`, where `q = ℓ ^ e`. That depends only
+on the `ℓ`-adic valuation of `deg κ(g)`, so ties at *other* primes don't matter. -/
+
+omit [CharP K 2] in
+theorem deg_zero : deg (0 : K) = 1 := by
+  rw [deg, Function.minimalPeriod_eq_one_iff_isFixedPt, Function.IsFixedPt, sq]; simp
+
+/-- Upper bound: `v_ℓ(deg (a + b)) ≤ max (v_ℓ(deg a)) (v_ℓ(deg b))`. -/
+theorem factorization_deg_add_le {a b : K} (ha : deg a ≠ 0) (hb : deg b ≠ 0) (ℓ : ℕ) :
+    deg (a + b) ≠ 0 ∧
+      (deg (a + b)).factorization ℓ ≤ max ((deg a).factorization ℓ) ((deg b).factorization ℓ) := by
+  have hL : Nat.lcm (deg a) (deg b) ≠ 0 := Nat.lcm_ne_zero ha hb
+  have h1 := deg_add_dvd_lcm a b
+  have hz : deg (a + b) ≠ 0 := by rintro h; rw [h, zero_dvd_iff] at h1; exact hL h1
+  refine ⟨hz, ?_⟩
+  have := (Nat.factorization_le_iff_dvd hz hL).mpr h1 ℓ
+  rwa [Nat.factorization_lcm ha hb, Finsupp.sup_apply] at this
+
+/-- **Strict maximum at one prime.** If `v_ℓ(deg b) < v_ℓ(deg a)` then
+`v_ℓ(deg (a + b)) = v_ℓ(deg a)`. -/
+theorem factorization_deg_add_of_lt {a b : K} (ha : deg a ≠ 0) (hb : deg b ≠ 0) {ℓ : ℕ}
+    (h : (deg b).factorization ℓ < (deg a).factorization ℓ) :
+    (deg (a + b)).factorization ℓ = (deg a).factorization ℓ := by
+  obtain ⟨hz, hle⟩ := factorization_deg_add_le ha hb ℓ
+  have h2 := deg_dvd_lcm_deg_add a b
+  have e2 := (Nat.factorization_le_iff_dvd ha (Nat.lcm_ne_zero hz hb)).mpr h2 ℓ
+  rw [Nat.factorization_lcm hz hb, Finsupp.sup_apply] at e2
+  simp only [max_def] at hle e2
+  split_ifs at hle e2 <;> omega
+
+/-- Sums whose terms all have `ℓ`-valuation `< V` (with `0 < V`) still do. -/
+theorem factorization_deg_sum_lt {ι : Type*} (s : Finset ι) (f : ι → K) {ℓ V : ℕ} (hV : 0 < V)
+    (hf : ∀ i ∈ s, deg (f i) ≠ 0 ∧ (deg (f i)).factorization ℓ < V) :
+    deg (∑ i ∈ s, f i) ≠ 0 ∧ (deg (∑ i ∈ s, f i)).factorization ℓ < V := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [deg_zero, hV]
+  | insert i s hi ih =>
+    rw [Finset.sum_insert hi]
+    obtain ⟨hfi0, hfiV⟩ := hf i (Finset.mem_insert_self i s)
+    obtain ⟨hs0, hsV⟩ := ih fun j hj => hf j (Finset.mem_insert_of_mem hj)
+    obtain ⟨hz, hle⟩ := factorization_deg_add_le hfi0 hs0 ℓ
+    exact ⟨hz, lt_of_le_of_lt hle (max_lt hfiV hsV)⟩
+
+/-- **Unique maximum at one prime.** If one term `f i` has strictly larger `ℓ`-valuation of its
+degree than every other term, the sum's degree has that same `ℓ`-valuation. This is the rule
+the C++ shortcut in `kappa_set` uses, one prime at a time. -/
+theorem factorization_deg_sum_of_unique_max {ι : Type*} (s : Finset ι) (f : ι → K) {ℓ : ℕ}
+    {i : ι} (hi : i ∈ s) (hfi : deg (f i) ≠ 0)
+    (hrest : ∀ j ∈ s, j ≠ i → deg (f j) ≠ 0 ∧
+      (deg (f j)).factorization ℓ < (deg (f i)).factorization ℓ) :
+    (deg (∑ j ∈ s, f j)).factorization ℓ = (deg (f i)).factorization ℓ := by
+  classical
+  rw [← Finset.add_sum_erase s f hi]
+  rcases Nat.eq_zero_or_pos ((deg (f i)).factorization ℓ) with hV | hV
+  · -- valuation 0: every other term would need negative valuation, so there are none
+    have hempty : s.erase i = ∅ := by
+      ext j
+      simp only [Finset.mem_erase, Finset.notMem_empty, iff_false, not_and]
+      intro hj hjs
+      have := (hrest j hjs hj).2
+      omega
+    simp [hempty]
+  · obtain ⟨hs0, hsV⟩ := factorization_deg_sum_lt (s.erase i) f hV
+      fun j hj => hrest j (Finset.mem_of_mem_erase hj) (Finset.ne_of_mem_erase hj)
+    exact factorization_deg_add_of_lt hfi hs0 hsV
+
 end TransfiniteNim

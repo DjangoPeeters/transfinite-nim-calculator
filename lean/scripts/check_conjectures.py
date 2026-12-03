@@ -275,6 +275,62 @@ def main():
             all_small = False
     print(f"  hypotheses hold in {cases - len(fails)}/{cases} cases" + (f"; failures: {fails[:10]}" if fails else ""))
     print(f"  every prime factor of deg(alpha_l) is < l in all these cases: {all_small}")
+    print()
+
+    # --- 5. coverage of the kappa_set degree() shortcut ----------------------------------------
+    # Mirrors deg_val / combine_deg_vals in important_funcs.cpp: v_l0(deg) one prime at a time,
+    # exact when a unique term attains the maximum (Lean factorization_deg_sum_of_unique_max).
+    print("== 5. kappa_set decisions settled without degree() (C++ shortcut; Lean KappaDegree)")
+
+    def fin_deg(p):
+        Q = qsets[p]
+        F = excess[p] + ((1 << (Q[0] // 2)) if Q and Q[0] % 2 == 0 else 0)
+        return nim_finite_degree(F)
+
+    def combine(parts):
+        M = max(v for v, _ in parts)
+        if M == 0:
+            return 0, True
+        top = [e for v, e in parts if v == M]
+        return M, len(top) == 1 and top[0]
+
+    memo = {}
+
+    def val_alpha(p, l0):
+        if p == 2:
+            return 0, True
+        if (p, l0) not in memo:
+            parts = [(vals(fin_deg(p)).get(l0, 0), True)]
+            parts += [val_kq(q, l0) for q in qsets[p] if q % 2]
+            memo[(p, l0)] = combine(parts)
+        return memo[(p, l0)]
+
+    def val_kq(q, l0):
+        v, e = val_alpha(min_prime(q), l0)
+        return v + vals(q).get(l0, 0), e
+
+    decided = {}
+
+    def walk(h):
+        q0 = max_pow_min_prime_div(h) if h > 1 else 1
+        if q0 == h:
+            return
+        g = h // q0
+        walk(g)
+        l0 = min_prime(q0)
+        V, exact = combine([val_kq(q, l0) for q in m.kappa_set(g)])
+        decided.setdefault(g, set()).add(V < vals(q0).get(l0, 0) or exact)
+
+    for p in primes:
+        try:
+            walk(ord2(p))
+        except KeyError:
+            pass
+    total = sum(m.deg_kappa(g) ** 2 for g in decided)
+    saved = sum(m.deg_kappa(g) ** 2 for g in decided if all(decided[g]))
+    print(f"  distinct kappa(g) degrees needed: {len(decided)}; never need degree(): "
+          f"{sum(all(s) for s in decided.values())}")
+    print(f"  share of degree() cost skipped (weighting each g by deg^2): {100 * saved / total:.1f}%")
 
 
 if __name__ == "__main__":

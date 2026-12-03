@@ -14,3 +14,7 @@ open TransfiniteNim
 #print axioms kappa_odd_prime_pow
 #print axioms kappa_isPthPower
 #print axioms isPthPower_of_root
+#print axioms deg_kappa_eq
+#print axioms pow_mul_dvd_two_pow_sub_one_iff
+#print axioms factorization_deg_add_le
+#print axioms factorization_deg_sum_of_unique_max

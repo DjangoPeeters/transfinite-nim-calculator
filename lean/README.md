@@ -39,6 +39,9 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `kappa_three/four/five/nine/eleven` | sanity values (ω, 4, ω^ω, ω³, ω^(ω³)) | match `alpha_records.txt` |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
+| `KappaDegree.deg_kappa_eq` | ℓ odd prime, `κ^(ℓ^n) = a ≠ 0`, and `a` not an ℓ-th power in GF(2^D) (`a^(2^D) = a`, `ℓ ∣ 2^D − 1`, `a^((2^D−1)/ℓ) ≠ 1`) ⇒ `deg κ = ℓ^n · deg a` | the shortcut in `kappa_set`: deg κ_q = q · deg α_ℓ, using what `excess(ℓ)` verified |
+| `KappaDegree.pow_mul_dvd_two_pow_sub_one_iff` | number-theory core of the above (lifting the exponent) | — |
+| `Degree.factorization_deg_add_le`, `factorization_deg_sum_of_unique_max` | `v_ℓ(deg(a+b)) ≤ max`; with a unique maximum among the terms, equality | the shortcut in `kappa_set`: v_ℓ0(deg κ(g)) one prime at a time |
 
 ## Phase 1: checking the records (`scripts/check_conjectures.py`)
 
@@ -121,15 +124,60 @@ Conclusion: `excess_power` stays the source of truth for the "not a p-th power" 
 formalization's speed contribution has to come from skipping `degree()` (the κ-degree formula)
 and from proving guesses, not from this side.
 
+## Skipping `degree()` in `kappa_set`
+
+`kappa_set(h)` (h = q·g, q = ℓ0^e) only needs to know whether q ∣ deg κ(g). That depends only
+on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
+(`deg_val` / `combine_deg_vals` in `important_funcs.cpp`):
+
+- deg κ_q = q · deg α_ℓ for odd q (`KappaDegree.deg_kappa_eq`). Its hypotheses are:
+  - κ_q^q = α_ℓ, which is how `impartial_term_algebra` builds its κ table;
+  - α_ℓ is not an ℓ-th power in GF(2^T) with ℓ ∣ 2^T − 1, which `excess(ℓ)` verified (the
+    shortcut re-checks `div_2_pow_min_1(ℓ, T)`).
+- v_ℓ0 of the degree of a sum is at most the maximum over the terms, with equality when exactly
+  one term attains that maximum (`Degree.factorization_deg_add_le`,
+  `factorization_deg_sum_of_unique_max`). This is applied recursively through α_ℓ = finite
+  summand + Σ κ_q.
+- A finite nimber F ≥ 2 has degree 2^j, with j minimal such that F < 2^(2^j). This is Conway's
+  field structure of the finite nimbers. **It is assumed, not yet proven in Lean**
+  (CombinatorialGames lists `IsField.two_two_pow` as `proof_wanted`).
+
+There are two outcomes:
+- **Settled:** if the upper bound is below e, q ∉ the set. If the bound is exact and at least e,
+  q is in the set. Either way `degree()` is skipped.
+- **Not settled:** a tie at the maximum, or a needed value is missing (e.g. a prime over
+  `MAX_TERM_COUNT`). The old brute-force path runs. Setting `NIM_NO_DEGREE_SHORTCUT=1` forces
+  the old path everywhere.
+
+Results:
+
+- **Coverage** (`check_conjectures.py` section 5): over the call trees reached from the
+  records, 447 of 595 κ(g) degrees never need `degree()`. That is ~75% of the `degree()` cost,
+  weighting each g by deg².
+- **Agreement:** recomputing from empty logs directories (`alphas 20000 300`, which ran from
+  p = 307 up to the existing FATAL at p = 12289):
+  - Q-sets: every one computed with the shortcut both on and off agrees.
+  - α values: all 389 agree, and the excess records are identical.
+  - Against `logs/`: all 1032 of the shortcut run's Q-sets that also appear there agree.
+  - Extra results: with the shortcut on, 519 more Q-sets were computed, for primes where the
+    old path gives up because `degree()` would need an algebra over `MAX_TERM_COUNT`.
+- **Speed** (interleaved A/B, 3 rounds, idle machine, 25 primes whose `kappa_set` chain needs
+  `degree()` up to deg 30000, excess records seeded):
+  - Shortcut on: 428–546 ms. Off: 3749–4264 ms. That is ~8.5× faster.
+  - 27 of the 29 `degree()` runs were skipped, and the Q-sets were identical in every round.
+  - End-to-end runs are dominated by `excess_power`, which this doesn't touch.
+- `make test` passes with and without `NIM_NO_DEGREE_SHORTCUT`, and an ASan
+  (`make debug`) from-scratch run is clean.
+
 ## Roadmap
 
 - Phase 3 (in progress):
   - Done: the excess lower bound for guess 1 (`Excess.kappa_isPthPower`).
-  - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459); the κ-degree formula (it would let
-    `kappa_set` skip `degree()`); a general proof that ℓ ∤ deg α_ℓ.
+  - Done: `kappa_set` skips `degree()` when the per-prime valuation argument settles the
+    decision (see "Skipping degree() in kappa_set" below).
+  - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459); a general proof that ℓ ∤ deg α_ℓ;
+    resolving ties at the maximum valuation (the remaining `degree()` fallbacks).
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
-  - Next speed target: the κ-degree formula, which would let `kappa_set` skip
-    `degree()`/`q_set_degree()`. Any skip should come with a flag that forces the old path.
 - Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
   `kappa_set` / `primitive_components` / `finite_components` construction.

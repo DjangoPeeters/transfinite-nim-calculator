@@ -8,6 +8,7 @@
 #include "../misc.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 #include <utility>
@@ -164,6 +165,99 @@ namespace important_funcs {
             return {0, components};
         }
 
+        // ---- Skipping degree() in kappa_set (see lean/TransfiniteNim/KappaDegree.lean) ----------
+        //
+        // kappa_set(h) only needs to know whether q | deg(kappa(g)), q = l0^e. That depends only on
+        // v_l0(deg kappa(g)), which can usually be read off without computing deg kappa(g):
+        //  - deg(kappa_q) = q * deg(alpha_l) for odd q = l^n (Lean `deg_kappa_eq`; hypotheses:
+        //    kappa_q^q = alpha_l, which is how impartial_term_algebra builds its kappa table, and
+        //    alpha_l not an l-th power in GF(2^T) with l | 2^T - 1, which excess(l) verified);
+        //  - v_l0(deg(a + b + ...)) <= max of the terms' valuations, with equality when exactly
+        //    one term attains the max (Lean `factorization_deg_add_le`,
+        //    `factorization_deg_sum_of_unique_max`);
+        //  - a finite nimber F >= 2 has degree 2^j, j minimal with F < 2^(2^j) (Conway: the
+        //    nimbers below 2^(2^j) form the field GF(2^(2^j)); assumed, not yet in Lean).
+        // Every value computed below is an upper bound on the true valuation; `exact` records
+        // whether it is also equal to it.
+        struct deg_val {
+            bool ok;     // false: something needed failed or a hypothesis didn't hold -> fall back
+            uint32_t v;  // upper bound on v_l0(deg)
+            bool exact;  // v is the exact valuation
+        };
+
+        uint32_t valuation(uint64_t n, uint16_t l) {
+            uint32_t v = 0;
+            while (n != 0 && n % l == 0) { n /= l; v++; }
+            return v;
+        }
+
+        deg_val combine_deg_vals(const vector<deg_val>& parts) {
+            deg_val r{true, 0, true};
+            uint32_t at_max = 0;
+            bool max_exact = true;
+            for (const auto& x : parts) {
+                if (!x.ok) return {false, 0, false};
+                if (x.v > r.v) { r.v = x.v; at_max = 1; max_exact = x.exact; }
+                else if (x.v == r.v) { at_max++; max_exact = max_exact && x.exact; }
+            }
+            // valuation 0 is a lower bound too, so an upper bound of 0 is always exact
+            r.exact = (r.v == 0) || (at_max == 1 && max_exact);
+            return r;
+        }
+
+        deg_val kappa_q_deg_val(uint16_t q, uint16_t l0);
+
+        // v_l0(deg alpha_p), assembled the same way excess(p) assembles alpha_p:
+        // finite summand + sum of kappa_q over the odd q in Q(p).
+        deg_val alpha_deg_val(uint16_t p, uint16_t l0) {
+            if (p == 2) return {true, 0, true}; // alpha_2 = 1
+            const auto q_set_r = q_set(p);
+            if (q_set_r.first != 0) return {false, 0, false};
+            const excess_return ex = excess(p);
+            if (ex.failed) return {false, 0, false};
+
+            // Hypothesis of `deg_kappa_eq`: p | 2^T - 1 for the field GF(2^T) excess(p) tested
+            // in (otherwise excess() accepted its candidate via the "div_2_pow_min_1 failed"
+            // branch, which certifies nothing).
+            vector<uint16_t> components{};
+            for (const auto q : q_set_r.second) {
+                const auto prqr = primitive_components(q);
+                if (prqr.first != 0) return {false, 0, false};
+                components.insert(components.end(), prqr.second.begin(), prqr.second.end());
+            }
+            const auto fin_comps_r = finite_components(p, ex.result);
+            if (fin_comps_r.first != 0) return {false, 0, false};
+            components.insert(components.end(), fin_comps_r.second.begin(), fin_comps_r.second.end());
+            if (!div_2_pow_min_1(p, term_count_calc(components))) return {false, 0, false};
+
+            const auto fin_r = finite_summand(p, ex.result);
+            if (fin_r.first != 0) return {false, 0, false};
+            uint32_t j = 0; // deg(finite summand) = 2^j
+            if (fin_r.second > 1) {
+                const unsigned top = msb(fin_r.second);
+                while (((uint32_t)1 << j) <= top) j++;
+            }
+            vector<deg_val> parts{{true, l0 == 2 ? j : 0, true}};
+            for (const auto q : q_set_r.second) {
+                if ((q & 1) != 0) parts.push_back(kappa_q_deg_val(q, l0));
+            }
+            return combine_deg_vals(parts);
+        }
+
+        // v_l0(deg kappa_q) for odd q = l^n: v_l0(q) + v_l0(deg alpha_l).
+        deg_val kappa_q_deg_val(uint16_t q, uint16_t l0) {
+            if ((q & 1) == 0) return {false, 0, false}; // deg_kappa_eq needs l odd
+            deg_val a = alpha_deg_val(prime_pow(q).first, l0);
+            if (!a.ok) return a;
+            a.v += valuation(q, l0);
+            return a;
+        }
+
+        bool degree_shortcut_enabled() {
+            static const bool enabled = (std::getenv("NIM_NO_DEGREE_SHORTCUT") == nullptr);
+            return enabled;
+        }
+
         std::pair<uint32_t, vector<uint16_t>> kappa_set(uint16_t h) {
             const uint16_t q = max_pow_min_prime_div(h).second;
             if (h == q) return {0, {h}};
@@ -186,6 +280,25 @@ namespace important_funcs {
                 if (degree_kappa_cache.find(g) != degree_kappa_cache.end()) {
                     degree = degree_kappa_cache[g];
                 }
+            }
+            if (degree == 0 && degree_shortcut_enabled()) {
+                const auto l0e = prime_pow(q); // q = l0^e
+                vector<deg_val> parts;
+                for (const auto q1 : kappag_set) parts.push_back(kappa_q_deg_val(q1, l0e.first));
+                const deg_val d = combine_deg_vals(parts);
+                const string vs = "v_" + to_string(l0e.first) + "(degree of kappa(" + to_string(g) + "))";
+                if (d.ok && d.v < l0e.second) {
+                    calc_trace::log(what + ": " + vs + " <= " + to_string(d.v) + " < " + to_string(l0e.second)
+                        + ", so " + to_string(q) + " is in the set (degree() skipped)");
+                    kappag_set.insert(kappag_set.begin(), q);
+                    return {0, kappag_set};
+                } else if (d.ok && d.exact) {
+                    calc_trace::log(what + ": " + vs + " = " + to_string(d.v) + " >= " + to_string(l0e.second)
+                        + ", so " + to_string(q) + " is not in the set (degree() skipped)");
+                    return {0, kappag_set};
+                }
+                calc_trace::log(what + ": " + vs + " not determined without degree() ("
+                    + (d.ok ? "tie at the maximum" : "a needed value or hypothesis is missing") + ")");
             }
             if (degree != 0) {
                 calc_trace::log_cached("degree of kappa(" + to_string(g) + ")", to_string(degree));
