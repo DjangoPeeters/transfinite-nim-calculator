@@ -11,3 +11,13 @@ open TransfiniteNim.Lenstra
 #print axioms rule_4_3
 #print axioms rule_4_4
 #print axioms deg_kappa_odd
+#print axioms dvd_two_pow_deg_alpha_sub_one
+#print axioms kappa_lt_closure
+#print axioms kappa_lt_kappa_of_lt
+#print axioms isField_kappa
+#print axioms deg_natCast
+#print axioms deg_kappa_two_pow
+#print axioms kappaH_prime_pow
+#print axioms alpha_three
+#print axioms kappaSet_two_mul_three_pow
+#print axioms rule_4_4_zero

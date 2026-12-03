@@ -42,6 +42,9 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `KappaSet.two_le_ordTwo` | `f(p) ≥ 2` for odd primes `p` | — |
 | `Kappa.kappa`, `kappa_two_pow`, `kappa_odd_prime_pow` | κ_{2^n} = 2^(2^(n−1)); κ_{p^n} = ω^(ω^(k−1)·p^(n−1)) for the k-th odd prime p | `www_nim::kappa`, `finite_summand` (`1 << (q >> 1)`) |
 | `kappa_three/four/five/nine/eleven` | sanity values (ω, 4, ω^ω, ω³, ω^(ω³)) | match `alpha_records.txt` |
+| `Kappa.kappa_lt_kappa_of_prime_lt`, `kappa_lt_omega_opow_omega_opow_omega` | κ_{ℓ^n} < κ_p for primes ℓ < p; every κ_q < ω^(ω^ω) | — |
+| `FiniteNimber.pow_eq_self_of_isField` | if `∗N` is a field, `y^N = y` for `y < ∗N` | — |
+| `FiniteNimber.deg_natCast_of_isField` | if every `∗(2^2^n)` is a field, `2^(2^(j−1)) ≤ x < 2^(2^j)` ⇒ `deg ∗x = 2^j` | `nim_finite_degree`, used by the `kappa_set` shortcut |
 | `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
@@ -69,12 +72,15 @@ The finished modules above don't import this file and stay sorry-free.
 | Statement | L1977 | Status |
 |---|---|---|
 | `deg_ne_zero_iff_lt_closure` | Conway: `[ω^ω^ω]` = algebraic nimbers | sorry |
-| `isField_kappa`, `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | p. 391, after (1.3) | sorry (needs CGT's `IsField.two_two_pow` for `q = 2^n`) |
+| `isField_two_two_pow` | Conway / L1978 (4.1): `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`) | sorry |
+| `isField_kappa_odd` | p. 391: κ_{p^n} is a field, p odd | sorry |
+| `isField_kappa` | p. 391 | **proved** from the two above |
+| `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | after (1.3) | **proved outright** (ordinal arithmetic in `Kappa`) |
 | `kappa_two_pow_sq` | (1.5) Artin–Schreier | sorry |
 | `kappa_pow_prime`, `kappa_prime_pow_self` | (1.6), (1.7) Kummer | sorry |
 | `exists_non_pthPower` | proof of (3.1) | sorry |
 | `lt_kappa_iff` | (1.8) | sorry |
-| `kappaH_prime_pow` | start of §2 | sorry |
+| `kappaH_prime_pow` | start of §2: κ_q is the least nimber with q ∣ d | **proved** from (1.8), `deg_kappa_two_pow`, `deg_kappa_odd`, `deg_ne_zero_iff_lt_closure` |
 | `kappaH_eq` | (2.1) | sorry |
 | `kappaH_eq_sum` | (2.2): κ_h = Σ_{q∈Q(h)} κ_q, with Q(h) = our `kappaSet` | **proved** from (2.1) |
 | `lemma_2_5` | (2.5) | **proved outright** (no sorry) |
@@ -83,8 +89,12 @@ The finished modules above don't import this file and stay sorry-free.
 | `isPthPower_iff` | (3.6) the p-th power test | sorry (finite-field half is `PthPower`) |
 | `alpha_fermat` | (4.2) | sorry |
 | `rule_4_3` | (4.3) excess ≥ 1: soundness of guess 1 | **proved** from (1.6)–(1.8), (2.1) + `Excess.excess_guess_one_sound` |
-| `rule_4_4` | (4.4) excess ≥ 4: soundness of guess 4 | sorry |
-| `deg_kappa_two_pow`, `deg_kappa_odd`, `deg_natCast` | not in the paper: the Phase 1 lcm model | sorry |
+| `alpha_three`, `kappaSet_two_mul_three_pow` | α_3 = ∗2; Q(2·3^k) = {3^k} | **proved** from (3.6), `deg_natCast`, `deg_kappa_odd` |
+| `rule_4_4_zero` | (4.4), m = 0 | **proved** from `rule_4_3` |
+| `rule_4_4` | (4.4) excess ≥ 4: soundness of guess 4 | m = 0 proved; sorry for m = 1, 2, 3 |
+| `deg_natCast`, `deg_kappa_two_pow` | not in the paper: finite degrees 2^j (C++ `nim_finite_degree`) | **proved** from `isField_two_two_pow` via `FiniteNimber.deg_natCast_of_isField` (Frobenius + root count) |
+| `dvd_two_pow_deg_alpha_sub_one` | `p ∣ 2^(d(α_p)) − 1`, i.e. f(p) ∣ d(α_p) | **proved** from the definition of α_p and `isField_kappa` |
+| `deg_kappa_odd` | not in the paper: d(κ_{p^n}) = p^n · d(α_p) (lcm model) | **proved** from (1.6), (1.7), (3.6) and `KappaDegree.deg_kappa_eq` |
 
 Notes:
 - (4.3) and (4.4) are exactly the C++ starting guesses. Lenstra states them as rules
@@ -92,10 +102,8 @@ Notes:
   the proofs".
 - L1977 (3.6) tests p-th powers in 2(β), with exponent d(β). The C++ uses term_count T, and in
   the records T = d(β) always (Phase 1, item 5).
-- `deg_kappa_odd` follows from `KappaDegree.deg_kappa_eq` (with `kappa_pow_self` and
-  `alpha_ne_zero`) once two facts are available: `p ∣ 2^(d(α_p)) − 1`, and that α_p fails the
-  (3.6) test, which would come from `alpha_spec` plus `isPthPower_iff`. The C++ shortcut uses
-  exactly these, as values `excess(p)` verified.
+- `deg_kappa_odd` is the skeleton version of the C++ `kappa_set` shortcut's main fact. Here its
+  inputs come from the paper's (1.6), (1.7), (3.6); in the C++ they are values `excess(p)` verified.
 - (1.8) reads "every prime dividing d(α) is ≤ p". In the scan `≤` looks like `<`; it was
   checked against the paper.
 
@@ -147,10 +155,11 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
 
 ## Caveats found while formalizing
 
-1. `deg κ_q = q · deg α_p` (Lenstra: κ_{p^{n+1}}^p = κ_{p^n}, κ_p^p = α_p, and each is not a
-   p-th power) is **not yet proven here**. It is the remaining hypothesis behind the lcm model.
-   CombinatorialGames doesn't yet prove that `∗(2^2^n)` is a field (it is a `proof_wanted`
-   there), so κ facts beyond the definitions still need groundwork.
+1. `deg κ_q = q · deg α_p` for odd q is proven as `KappaDegree.deg_kappa_eq` from explicit
+   hypotheses, and as `Lenstra.deg_kappa_odd` from the skeleton's (1.6), (1.7), (3.6). Those
+   three are still `sorry`. The 2-power case `deg_kappa_two_pow` and the finite degrees
+   `deg_natCast` are proven from the single fact that `∗(2^2^n)` is a field, which
+   CombinatorialGames doesn't prove yet (a `proof_wanted` there), so it is `sorry` here.
 2. By `isPthPower_of_coprime`: if `div_2_pow_min_1(p, T)` ever failed, *every* element of
    GF(2^T) would be a p-th power, so accepting the candidate there (as the old `done = true`
    did) would be wrong. By `dvd_two_pow_sub_one_iff` the branch is unreachable exactly when

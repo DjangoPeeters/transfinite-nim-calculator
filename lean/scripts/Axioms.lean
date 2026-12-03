@@ -26,3 +26,7 @@ open TransfiniteNim
 #print axioms deg_add_eq_lcm_of_finite
 #print axioms pow_test_eq_of_not_dvd
 #print axioms pow_test_eq_one_of_not_dvd
+#print axioms kappa_lt_kappa_of_prime_lt
+#print axioms kappa_lt_omega_opow_omega_opow_omega
+#print axioms pow_eq_self_of_isField
+#print axioms deg_natCast_of_isField
