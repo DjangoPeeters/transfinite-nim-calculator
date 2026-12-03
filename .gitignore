@@ -35,3 +35,6 @@ perf.data.old
 perf_stat_*.txt
 *.data
 *:Zone.Identifier
+# Lean build artifacts and fetched dependencies (Mathlib oleans etc.) — see lean/README.md
+lean/.lake/
+__pycache__/

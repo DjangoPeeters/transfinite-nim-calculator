@@ -1,0 +1,16 @@
+-- Run with `lake env lean scripts/Axioms.lean`: every finished theorem should list only
+-- [propext, Classical.choice, Quot.sound].
+import TransfiniteNim
+open TransfiniteNim
+#print axioms dvd_two_pow_sub_one_iff
+#print axioms coprime_maxPowMinPrimeDiv
+#print axioms isPthPower_iff_pow_eq_one
+#print axioms isPthPower_of_coprime
+#print axioms deg_add_eq_lcm
+#print axioms kappa_two_pow
+#print axioms kappa_eleven
+#print axioms ordTwo_pos
+#print axioms deg_add_dvd_lcm
+#print axioms kappa_odd_prime_pow
+#print axioms kappa_isPthPower
+#print axioms isPthPower_of_root

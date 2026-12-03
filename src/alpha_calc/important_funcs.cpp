@@ -366,6 +366,15 @@ namespace important_funcs {
         calc_trace::log(what + ": subfield has components = " + to_braced_string(components)
             + " and term_count = " + to_string(term_count_calc(components)));
 
+        // Starting guess. The loop below only counts *up*, so every value below the guess is
+        // assumed (never checked) to make the candidate a p-th power — this is a correctness
+        // assumption, not just a speed-up:
+        //  - guess 1 (Q-set = {q}, q = l^n odd): kappa_q itself is a p-th power. Proved in
+        //    lean/TransfiniteNim/Excess.lean (`kappa_isPthPower`) from Lenstra's kappa_q^q = alpha_l
+        //    and l ∤ deg(alpha_l); hypotheses checked for every recorded prime by
+        //    lean/scripts/check_conjectures.py.
+        //  - guess 4 (f(p) = 2*3^k): m = 0 is covered by the same theorem; m = 1, 2, 3 are not yet
+        //    proven (only p = 19, 163, 1459 so far).
         uint8_t excess1 = 0;
         const uint16_t fp = f(p);
         if (fp != 2 && (fp & 1) == 0 && is_3_pow(fp >> 1)) {
