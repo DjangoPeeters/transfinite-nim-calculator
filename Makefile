@@ -176,16 +176,17 @@ perf-build: $(TARGET)_perf
 	@echo "   still works; if it errors out entirely, ask the sysadmins or fall back to perf stat)"
 	@echo ""
 	@echo "Aggregate counters for one run (fast, low overhead, good first check):"
-	@echo "  perf stat -e cycles,instructions,cache-references,cache-misses,LLC-loads,LLC-load-misses,dTLB-load-misses,branch-misses -- ./$(TARGET)_perf alpha logs <p>"
+	@echo "  perf stat -e cycles,instructions,cache-references,cache-misses,LLC-loads,LLC-load-misses,dTLB-load-misses,branch-misses -- ./$(TARGET)_perf logs alpha <p>"
 	@echo ""
 	@echo "Full sampled profile with call graph (bigger perf.data, needed for perf report):"
-	@echo "  perf record -g --call-graph fp -o perf.data -- ./$(TARGET)_perf alpha logs <p>"
+	@echo "  perf record -g --call-graph fp -o perf.data -- ./$(TARGET)_perf logs alpha <p>"
 	@echo "  perf report -i perf.data"
 	@echo "  (if fp-based call graphs look truncated/unreliable, retry with --call-graph dwarf —"
 	@echo "   heavier, but a more reliable fallback if frame pointers get lost somewhere)"
 	@echo ""
 	@echo "Line-level attribution within a hot function once you know which one to look at:"
 	@echo "  perf annotate -i perf.data square_with_table"
+	@echo "  perf annotate -i perf.data excess_power   # the loop's own inline accumulator/term_times_a_table step, not just square_with_table"
 
 # Test build shortcut
 test: $(TARGET)_test
