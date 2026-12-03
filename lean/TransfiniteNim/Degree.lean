@@ -89,14 +89,56 @@ theorem deg_add_eq_lcm {a b : K} (ha : deg a ≠ 0) (hb : deg b ≠ 0)
   have := deg_dvd_lcm_deg_add b a
   rwa [add_comm b a] at this
 
+omit [CharP K 2] in
+/-- `deg 0 = 1`, since `0 ^ 2 = 0`. -/
+theorem deg_zero : deg (0 : K) = 1 := by
+  rw [deg, Function.minimalPeriod_eq_one_iff_isFixedPt, Function.IsFixedPt, sq]; simp
+
+/-- A prime dividing neither `deg a` nor `deg b` does not divide `deg (a + b)`. This is the
+inductive step behind "`ℓ ∤ deg α_ℓ`": α_ℓ is a sum of terms whose degrees avoid `ℓ`. -/
+theorem not_dvd_deg_add {ℓ : ℕ} (hℓ : ℓ.Prime) {a b : K} (ha : ¬ ℓ ∣ deg a)
+    (hb : ¬ ℓ ∣ deg b) : ¬ ℓ ∣ deg (a + b) := by
+  intro h
+  have := (h.trans (deg_add_dvd_lcm a b)).trans (Nat.lcm_dvd_mul _ _)
+  rcases (Nat.Prime.dvd_mul hℓ).mp this with h' | h'
+  · exact ha h'
+  · exact hb h'
+
+/-- Same for a finite sum. -/
+theorem not_dvd_deg_sum {ι : Type*} {ℓ : ℕ} (hℓ : ℓ.Prime) (s : Finset ι) (f : ι → K)
+    (hf : ∀ i ∈ s, ¬ ℓ ∣ deg (f i)) : ¬ ℓ ∣ deg (∑ i ∈ s, f i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [Finset.sum_empty, deg_zero]
+    exact hℓ.not_dvd_one
+  | insert i s hi ih =>
+    rw [Finset.sum_insert hi]
+    exact not_dvd_deg_add hℓ (hf i (Finset.mem_insert_self i s))
+      (ih fun j hj => hf j (Finset.mem_insert_of_mem hj))
+
+/-- In a finite field of characteristic 2 every element has positive degree
+(`a ^ |K| = a` and `|K| = 2 ^ n`). -/
+theorem deg_ne_zero {F : Type*} [Field F] [Finite F] [CharP F 2] (a : F) : deg a ≠ 0 := by
+  have := Fintype.ofFinite F
+  obtain ⟨n, -, hn⟩ := FiniteField.card F 2
+  have hpow : a ^ 2 ^ (n : ℕ) = a := by rw [← hn]; exact FiniteField.pow_card a
+  intro h0
+  have := (pow_two_pow_eq_self_iff _ a).mp hpow
+  rw [h0, zero_dvd_iff] at this
+  exact n.ne_zero this
+
+/-- `deg_add_eq_lcm` in a finite field, where the nonvanishing hypotheses are automatic. -/
+theorem deg_add_eq_lcm_of_finite {F : Type*} [Field F] [Finite F] [CharP F 2] {a b : F}
+    (hcond : ∀ ℓ, (deg a).factorization ℓ = (deg b).factorization ℓ →
+      (deg a).factorization ℓ = 0) :
+    deg (a + b) = Nat.lcm (deg a) (deg b) :=
+  deg_add_eq_lcm (deg_ne_zero a) (deg_ne_zero b) hcond
+
 /-! ### One prime at a time
 
 `kappa_set(h)` only needs to know whether `q ∣ deg κ(g)`, where `q = ℓ ^ e`. That depends only
 on the `ℓ`-adic valuation of `deg κ(g)`, so ties at *other* primes don't matter. -/
-
-omit [CharP K 2] in
-theorem deg_zero : deg (0 : K) = 1 := by
-  rw [deg, Function.minimalPeriod_eq_one_iff_isFixedPt, Function.IsFixedPt, sq]; simp
 
 /-- Upper bound: `v_ℓ(deg (a + b)) ≤ max (v_ℓ(deg a)) (v_ℓ(deg b))`. -/
 theorem factorization_deg_add_le {a b : K} (ha : deg a ≠ 0) (hb : deg b ≠ 0) (ℓ : ℕ) :

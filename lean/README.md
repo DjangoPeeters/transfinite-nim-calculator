@@ -35,13 +35,69 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Degree.deg` | least `m ≥ 1` with `a^(2^m) = a` | `impartial_term_algebra::degree` / `q_set_degree` |
 | `Degree.deg_add_dvd_lcm`, `deg_dvd_lcm_deg_add` | `deg(a+b) ∣ lcm(deg a, deg b)`, `deg a ∣ lcm(deg(a+b), deg b)` (char 2) | — |
 | `Degree.deg_add_eq_lcm` | if `deg a` and `deg b` have different ℓ-adic valuations at every prime ℓ that divides either of them, then `deg(a+b) = lcm` | basis for replacing `degree()` in `kappa_set` |
+| `Degree.deg_ne_zero`, `deg_add_eq_lcm_of_finite` | in a finite field of char 2, `deg a ≠ 0`, so `deg_add_eq_lcm` needs only the valuation condition | — |
+| `Degree.not_dvd_deg_add`, `not_dvd_deg_sum` | a prime dividing no summand's degree doesn't divide the sum's degree | inductive step for "ℓ ∤ deg α_ℓ" |
+| `KappaSet.kappaSet` | `kappa_set` with `degree(κ(g))` abstracted as a function `D` | `important_funcs::kappa_set` |
+| `KappaSet.mem_kappaSet` | every element of `kappa_set(h)` divides `h`, and is a prime power for `h ≥ 2`, whatever `D` returns | Q-set shape assumed by `excess`/`finite_summand` |
+| `KappaSet.two_le_ordTwo` | `f(p) ≥ 2` for odd primes `p` | — |
 | `Kappa.kappa`, `kappa_two_pow`, `kappa_odd_prime_pow` | κ_{2^n} = 2^(2^(n−1)); κ_{p^n} = ω^(ω^(k−1)·p^(n−1)) for the k-th odd prime p | `www_nim::kappa`, `finite_summand` (`1 << (q >> 1)`) |
 | `kappa_three/four/five/nine/eleven` | sanity values (ω, 4, ω^ω, ω³, ω^(ω³)) | match `alpha_records.txt` |
+| `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
+| `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
 | `KappaDegree.deg_kappa_eq` | ℓ odd prime, `κ^(ℓ^n) = a ≠ 0`, and `a` not an ℓ-th power in GF(2^D) (`a^(2^D) = a`, `ℓ ∣ 2^D − 1`, `a^((2^D−1)/ℓ) ≠ 1`) ⇒ `deg κ = ℓ^n · deg a` | the shortcut in `kappa_set`: deg κ_q = q · deg α_ℓ, using what `excess(ℓ)` verified |
 | `KappaDegree.pow_mul_dvd_two_pow_sub_one_iff` | number-theory core of the above (lifting the exponent) | — |
 | `Degree.factorization_deg_add_le`, `factorization_deg_sum_of_unique_max` | `v_ℓ(deg(a+b)) ≤ max`; with a unique maximum among the terms, equality | the shortcut in `kappa_set`: v_ℓ0(deg κ(g)) one prime at a time |
+| `Excess.excess_guess_one_sound` | for any `q ∈ kappa_set(f(p))`: if `κ ≠ 0`, `κ^q = α` and `ℓ ∤ deg α`, then κ is a p-th power of one of its own powers. `ℓ ∣ f(p)`, `α ≠ 0` and `α^(2^d) = α` are now proven rather than assumed | the starting guess `excess1 = 1` in `important_funcs::excess` |
+
+## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
+
+Sources:
+- **L1977:** H. W. Lenstra, Jr., "On the algebraic closure of two", Indag. Math. 39 (1977),
+  389–396 ([pdf](https://pub.math.leidenuniv.nl/~lenstrahw/PUBLICATIONS/1977e/art.pdf)).
+- **L1978:** H. W. Lenstra, Jr., "Nim multiplication", IHES/M/78/211
+  ([hdl:1887/2125](https://hdl.handle.net/1887/2125)). Its §4 covers the finite nimbers
+  (eq. (4.1), the fields `2^(2^n)`) and §5 Conway's simplest-extension theorems. For α_p it
+  refers back to L1977.
+
+The skeleton states the hard facts under L1977's numbering, with `sorry`. It then proves what
+it can *from* them, so the remaining work is a list of precise, separate goals.
+`lake env lean scripts/SkeletonAxioms.lean` shows which results still depend on `sorryAx`.
+The finished modules above don't import this file and stay sorry-free.
+
+| Statement | L1977 | Status |
+|---|---|---|
+| `deg_ne_zero_iff_lt_closure` | Conway: `[ω^ω^ω]` = algebraic nimbers | sorry |
+| `isField_kappa`, `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | p. 391, after (1.3) | sorry (needs CGT's `IsField.two_two_pow` for `q = 2^n`) |
+| `kappa_two_pow_sq` | (1.5) Artin–Schreier | sorry |
+| `kappa_pow_prime`, `kappa_prime_pow_self` | (1.6), (1.7) Kummer | sorry |
+| `exists_non_pthPower` | proof of (3.1) | sorry |
+| `lt_kappa_iff` | (1.8) | sorry |
+| `kappaH_prime_pow` | start of §2 | sorry |
+| `kappaH_eq` | (2.1) | sorry |
+| `kappaH_eq_sum` | (2.2): κ_h = Σ_{q∈Q(h)} κ_q, with Q(h) = our `kappaSet` | **proved** from (2.1) |
+| `lemma_2_5` | (2.5) | **proved outright** (no sorry) |
+| `alpha_spec`, `alpha_ne_zero`, `kappa_pow_self` | — | **proved** from the above |
+| `exists_excess` | (3.1) α_p = [κ_{f(p)} + m] | sorry |
+| `isPthPower_iff` | (3.6) the p-th power test | sorry (finite-field half is `PthPower`) |
+| `alpha_fermat` | (4.2) | sorry |
+| `rule_4_3` | (4.3) excess ≥ 1: soundness of guess 1 | **proved** from (1.6)–(1.8), (2.1) + `Excess.excess_guess_one_sound` |
+| `rule_4_4` | (4.4) excess ≥ 4: soundness of guess 4 | sorry |
+| `deg_kappa_two_pow`, `deg_kappa_odd`, `deg_natCast` | not in the paper: the Phase 1 lcm model | sorry |
+
+Notes:
+- (4.3) and (4.4) are exactly the C++ starting guesses. Lenstra states them as rules
+  illustrated by his table for p ≤ 43, and writes "We leave the reader the pleasure of finding
+  the proofs".
+- L1977 (3.6) tests p-th powers in 2(β), with exponent d(β). The C++ uses term_count T, and in
+  the records T = d(β) always (Phase 1, item 5).
+- `deg_kappa_odd` follows from `KappaDegree.deg_kappa_eq` (with `kappa_pow_self` and
+  `alpha_ne_zero`) once two facts are available: `p ∣ 2^(d(α_p)) − 1`, and that α_p fails the
+  (3.6) test, which would come from `alpha_spec` plus `isPthPower_iff`. The C++ shortcut uses
+  exactly these, as values `excess(p)` verified.
+- (1.8) reads "every prime dividing d(α) is ≤ p". In the scan `≤` looks like `<`; it was
+  checked against the paper.
 
 ## Phase 1: checking the records (`scripts/check_conjectures.py`)
 
@@ -80,7 +136,14 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    induction.
 5. **term_count vs. degree:** for all 1023 primes, the term_count T of the algebra `excess()`
    builds equals deg α_p under the lcm model. So testing in the smaller field F₂(α) would save
-   nothing, and caveat 3 never comes up in the records.
+   nothing.
+6. **Field-size facts the C++ relies on** (script section 5, all 1023/1023):
+   - f(p) ∣ T, so the hard-error branch is unreachable;
+   - every prime factor of T is < p;
+   - p ∤ T/d, so the C++ test is Lenstra's (3.6).
+
+   Here d is the lcm-model degree (itself not proven), so these are checks against the records,
+   not proofs.
 
 ## Caveats found while formalizing
 
@@ -89,13 +152,20 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    CombinatorialGames doesn't yet prove that `∗(2^2^n)` is a field (it is a `proof_wanted`
    there), so κ facts beyond the definitions still need groundwork.
 2. By `isPthPower_of_coprime`: if `div_2_pow_min_1(p, T)` ever failed, *every* element of
-   GF(2^T) would be a p-th power, so accepting the candidate there (`done = true`) would be
-   wrong. By `dvd_two_pow_sub_one_iff` that branch is unreachable exactly when `f(p) ∣ T`.
-3. `excess()` tests p-th powers in GF(2^T) with T = term_count, which may be larger than F₂(α).
-   That gives the same answer as Lenstra's definition only when p ∤ T / deg α (to be formalized
-   in Phase 4). In the records T / deg α = 1 always (Phase 1, item 5).
-4. `kappa_isPthPower` takes Lenstra's relation κ_q^(ℓ^n) = α_ℓ and the fact ℓ ∤ deg α_ℓ as
-   hypotheses. Neither is proven from the nimber definitions yet.
+   GF(2^T) would be a p-th power, so accepting the candidate there (as the old `done = true`
+   did) would be wrong. By `dvd_two_pow_sub_one_iff` the branch is unreachable exactly when
+   `f(p) ∣ T`. **The branch is now a hard error** (`exit(1)`). That `f(p) ∣ T` always holds
+   is *not* proven, only checked (item 6 below).
+3. `excess()` tests p-th powers in GF(2^T) with T = term_count, while Lenstra tests in
+   2(β) = GF(2^d), d = d(β). **Proved** (`FieldSize`): the two tests agree whenever p ∤ T/d.
+   **Not proved:** that p ∤ T/d. The argument is that every prime of T is a component prime,
+   and all of those are < p. That depends on how the C++ builds its component list, which isn't
+   modeled in Lean. It is checked for all 1023 records (item 6).
+4. `excess_guess_one_sound` still assumes two things: Lenstra's relation κ_q^q = α_ℓ, and
+   ℓ ∤ deg α_ℓ. Its other hypotheses (ℓ ∣ f(p), α ≠ 0, α^(2^d) = α) are now proven.
+   `not_dvd_deg_sum` reduces ℓ ∤ deg α_ℓ to the same fact for each summand of α_ℓ: the
+   finite part (degree a power of 2, so this needs `IsField (2^2^n)`) and each κ_{q'}
+   (needs the κ-degree formula).
 
 ## Non-p-th-power side: investigated, no shortcut found
 

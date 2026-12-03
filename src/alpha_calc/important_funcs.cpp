@@ -598,12 +598,32 @@ namespace important_funcs {
                     calc_trace::log(what + ": all threads completed, check calculation.log for full log");
                 }
 
+                // Field size: Lenstra's test (L1977 (3.6)) uses the exponent (2^d - 1)/p with
+                // d = degree of the candidate; we use (2^T - 1)/p with T = term_count, d | T.
+                // PROVED (lean/TransfiniteNim/FieldSize.lean): both tests give the same answer
+                // provided p does not divide T/d (`pow_test_eq_of_not_dvd`,
+                // `pow_test_eq_one_of_not_dvd`); `respow != one` means "not a p-th power in
+                // GF(2^T)" (PthPower.lean, `isPthPower_iff_pow_eq_one`).
+                // NOT PROVED, only checked on all records (lean/scripts/check_conjectures.py,
+                // section 5): p ∤ T/d, argued from every prime factor of T being a component
+                // prime < p. (In the records T = d always.)
                 term_array one(respow.capacity_bits);
                 one.set(0);
                 if (respow != one) done = true;
             } else {
-                calc_trace::log(what + ": div_2_pow_min_1 failed, stopping search");
-                done = true;
+                // p ∤ 2^T - 1. Then every element of GF(2^T) is a p-th power (PROVED:
+                // PthPower.lean `isPthPower_of_coprime`), so accepting the candidate here, as
+                // this branch used to (`done = true`), would record a wrong excess.
+                // The branch should be unreachable: p | 2^T - 1 ⇔ f(p) | T (PROVED:
+                // Basic.lean `dvd_two_pow_sub_one_iff`), and f(p) | T because the algebra
+                // contains kappa_{f(p)}, whose degree is divisible by f(p) (Lenstra 1977, §2).
+                // That last step is NOT PROVED in Lean, only checked on all records
+                // (check_conjectures.py, section 5). Hence a hard error rather than a guess.
+                calc_trace::log(what + ": p = " + to_string(p) + " does not divide 2^T - 1 (T = term_count = "
+                    + to_string(algebra.get_term_count()) + ", f(p) = " + to_string(fp)
+                    + "), so every element of GF(2^T) is a p-th power and no candidate can be certified"
+                    + " -- this should be impossible (see lean/TransfiniteNim/FieldSize.lean) -- FATAL");
+                exit(1);
             }
 
             if (!done) excess1++;

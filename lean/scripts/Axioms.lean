@@ -18,3 +18,11 @@ open TransfiniteNim
 #print axioms pow_mul_dvd_two_pow_sub_one_iff
 #print axioms factorization_deg_add_le
 #print axioms factorization_deg_sum_of_unique_max
+#print axioms excess_guess_one_sound
+#print axioms mem_kappaSet
+#print axioms two_le_ordTwo
+#print axioms not_dvd_deg_sum
+#print axioms deg_ne_zero
+#print axioms deg_add_eq_lcm_of_finite
+#print axioms pow_test_eq_of_not_dvd
+#print axioms pow_test_eq_one_of_not_dvd

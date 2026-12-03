@@ -1,4 +1,6 @@
 import TransfiniteNim.Basic
+import TransfiniteNim.Degree
+import TransfiniteNim.KappaSet
 
 /-!
 # Lower bounds for the excess: the starting guess in `important_funcs::excess` is sound
@@ -70,5 +72,24 @@ theorem kappa_isPthPower {p ℓ n d : ℕ} [Fact p.Prime] (hp2 : p ≠ 2) (hℓ 
   refine isPthPower_of_root hp hℓ hpℓ hκ hα hαd ?_
   rw [dvd_two_pow_sub_one_iff]
   exact fun h => hℓd (hℓf.trans h)
+
+/-- **The guess-1 case of `excess`, with the structural hypotheses discharged.**
+`q` is any element of `Q(p) = kappa_set(f(p))`, whatever `degree()` returned along the way
+(`D`). It only remains to assume
+* Lenstra's relation `κ ^ q = α` (`κ_q ^ q = α_ℓ`), with `κ ≠ 0`, and
+* `ℓ ∤ deg α` for the prime `ℓ` of `q`.
+Then `κ` is a `p`-th power of one of its own powers. -/
+theorem excess_guess_one_sound {p : ℕ} [Fact p.Prime] (hp2 : p ≠ 2) (D : ℕ → ℕ) {q : ℕ}
+    (hq : q ∈ kappaSet D (ordTwo p)) {κ α : K} (hκ0 : κ ≠ 0) (hκ : κ ^ q = α)
+    (hℓd : ¬ q.minFac ∣ deg α) :
+    ∃ k : ℕ, (κ ^ k) ^ p = κ := by
+  have h2 := two_le_ordTwo (p := p) hp2
+  have hpp : IsPrimePow q := (mem_kappaSet D hq).2 h2
+  have hqe : q.minFac ^ q.factorization q.minFac = q := hpp.minFac_pow_factorization_eq
+  have hℓ : q.minFac.Prime := Nat.minFac_prime hpp.ne_one
+  refine kappa_isPthPower (n := q.factorization q.minFac) hp2 hℓ
+    (minFac_dvd_of_mem_kappaSet D hq) hℓd ?_ ?_ ((pow_two_pow_eq_self_iff _ α).mpr dvd_rfl)
+  · rw [hqe, hκ]
+  · rw [← hκ]; exact pow_ne_zero _ hκ0
 
 end TransfiniteNim

@@ -277,10 +277,65 @@ def main():
     print(f"  every prime factor of deg(alpha_l) is < l in all these cases: {all_small}")
     print()
 
-    # --- 5. coverage of the kappa_set degree() shortcut ----------------------------------------
+    # --- 5. field size T = term_count used by excess() ----------------------------------------
+    # Rebuilds excess()'s component list (primitive_components of each q in Q(p), plus
+    # finite_components) and T = product of the component primes (term_count_calc). The facts
+    # below are what FieldSize.lean does NOT prove but the C++ relies on.
+    print("== 5. field size T = term_count in excess() (unproved facts behind FieldSize.lean)")
+
+    def fin_comps(p):
+        Q = qsets[p]
+        F = excess[p] + ((1 << (Q[0] // 2)) if Q and Q[0] % 2 == 0 else 0)
+        if F <= 1:
+            return set()
+        k = F.bit_length() - 1  # msb(F)
+        return {1 << (j + 1) for j in range(k.bit_length())}  # k' <= msb(msb(F))
+
+    prim_memo = {}
+
+    def prim(q):
+        if q not in prim_memo:
+            r, c, pn = min_prime(q), set(), 1
+            while pn < q:
+                pn *= r
+                c.add(pn)
+            if r != 2:
+                for q1 in qsets[r]:
+                    c |= prim(q1)
+                c |= fin_comps(r)
+            prim_memo[q] = c
+        return prim_memo[q]
+
+    n_f, n_small, n_eq, n_r, total = 0, 0, 0, 0, 0
+    bad = []
+    for p in primes:
+        comps = set()
+        for q in qsets[p]:
+            comps |= prim(q)
+        comps |= fin_comps(p)
+        T = math.prod(min_prime(c) for c in comps)
+        d = m.deg_alpha(p)
+        f = ord2(p)
+        total += 1
+        ok_f = T % f == 0
+        ok_small = all(r < p for r in vals(T))
+        ok_eq = T == d
+        ok_r = T % d == 0 and (T // d) % p != 0
+        n_f += ok_f; n_small += ok_small; n_eq += ok_eq; n_r += ok_r
+        if not (ok_f and ok_small and ok_r):
+            bad.append((p, T, d, f))
+    print(f"  f(p) | T (so p | 2^T - 1, the hard-error branch is unreachable): {n_f}/{total}")
+    print(f"  every prime factor of T is < p:                                {n_small}/{total}")
+    print(f"  d | T and p does not divide T/d (C++ test = Lenstra's (3.6)):   {n_r}/{total}")
+    print(f"  T = deg(alpha_p) exactly (lcm model):                          {n_eq}/{total}")
+    if bad:
+        print(f"  failures (p, T, d, f): {bad[:10]}")
+    print()
+
+    # --- 6. coverage of the kappa_set degree() shortcut ----------------------------------------
     # Mirrors deg_val / combine_deg_vals in important_funcs.cpp: v_l0(deg) one prime at a time,
     # exact when a unique term attains the maximum (Lean factorization_deg_sum_of_unique_max).
-    print("== 5. kappa_set decisions settled without degree() (C++ shortcut; Lean KappaDegree)")
+    print("== 6. kappa_set decisions settled without degree() (C++ shortcut; Lean KappaDegree)")
 
     def fin_deg(p):
         Q = qsets[p]
