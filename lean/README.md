@@ -61,6 +61,10 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `KappaDegree.pow_mul_dvd_two_pow_sub_one_iff` | number-theory core of the above (lifting the exponent) | — |
 | `Degree.factorization_deg_add_le`, `factorization_deg_sum_of_unique_max` | `v_ℓ(deg(a+b)) ≤ max`; with a unique maximum among the terms, equality | the shortcut in `kappa_set`: v_ℓ0(deg κ(g)) one prime at a time |
 | `Excess.excess_guess_one_sound` | for any `q ∈ kappa_set(f(p))`: if `κ ≠ 0`, `κ^q = α` and `ℓ ∤ deg α`, then κ is a p-th power of one of its own powers. `ℓ ∣ f(p)`, `α ≠ 0` and `α^(2^d) = α` are now proven rather than assumed | the starting guess `excess1 = 1` in `important_funcs::excess` |
+| `AlphaDegree.prime_dvd_deg_alpha_lt`, `not_dvd_deg_alpha` | with α_ℓ = F_ℓ + Σ_{odd q ∈ q_set(ℓ)} κ_q, deg F_ℓ = 2^j, κ_q^q = α_ℓ': every prime of deg α_ℓ is < ℓ, so ℓ ∤ deg α_ℓ | the last open hypothesis of guess 1 besides κ_q^q = α_ℓ |
+| `AlphaDegree.deg_dvd_of_pow_eq` | κ^(ℓ^n) = a ⇒ deg κ ∣ ℓ^n · deg a · (ℓ − 1) | — |
+| `KummerSum.pow_two_pow_add_kummer`, `deg_add_kummer` | z ∈ E, y^r ∈ E, 1, …, y^(r−1) independent over E: Frobenius^m fixes z + y only if it fixes both, so `deg(z + y) = lcm(deg z, deg y)` | ties in `combine_deg_vals` |
+| `KummerSum.combine2_sound` | `combine_deg_vals` without the unique-maximum condition is sound for sums built by Kummer steps | the default tie rule (`NIM_STRICT_TIES` restores the old one) |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
 
@@ -189,11 +193,15 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    Q-set primes divide f(p) ∣ p − 1, and finite components are powers of 2.
    `excess_test_eq_lenstra_test` combines this with `FieldSize`. (Item 6 still checks it
    against the records.)
-4. `excess_guess_one_sound` still assumes two things: Lenstra's relation κ_q^q = α_ℓ, and
-   ℓ ∤ deg α_ℓ. Its other hypotheses (ℓ ∣ f(p), α ≠ 0, α^(2^d) = α) are now proven.
-   `not_dvd_deg_sum` reduces ℓ ∤ deg α_ℓ to the same fact for each summand of α_ℓ: the
-   finite part (degree a power of 2, so this needs `IsField (2^2^n)`) and each κ_{q'}
-   (needs the κ-degree formula).
+4. `excess_guess_one_sound` still assumes Lenstra's relation κ_q^q = α_ℓ. Its other
+   hypotheses are now proven: ℓ ∣ f(p), α ≠ 0, α^(2^d) = α, and **ℓ ∤ deg α_ℓ**
+   (`AlphaDegree.not_dvd_deg_alpha`). The latter holds for α, κ assembled the way the C++ does
+   it (α_ℓ = finite summand of degree 2^j + Σ κ_q over odd q ∈ q_set(ℓ), and κ_q^q = α_ℓ'),
+   in any field of characteristic 2. The proof shows every prime of deg α_ℓ is < ℓ, by strong
+   induction on ℓ, using deg κ ∣ ℓ'^n · deg α_ℓ' · (ℓ' − 1) whenever κ^(ℓ'^n) = α_ℓ'
+   (`deg_dvd_of_pow_eq`). This bound needs no "not an ℓ'-th power" hypothesis. The degree of
+   the finite summand being 2^j is `DegreeShortcut.deg_finite_summand` (from the finite-nimber
+   field fact).
 
 ## Non-p-th-power side: investigated, no shortcut found
 
@@ -232,10 +240,16 @@ on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
   - κ_q^q = α_ℓ, which is how `impartial_term_algebra` builds its κ table;
   - α_ℓ is not an ℓ-th power in GF(2^T) with ℓ ∣ 2^T − 1, which `excess(ℓ)` verified (the
     shortcut re-checks `div_2_pow_min_1(ℓ, T)`).
-- v_ℓ0 of the degree of a sum is at most the maximum over the terms, with equality when exactly
-  one term attains that maximum (`Degree.factorization_deg_add_le`,
-  `factorization_deg_sum_of_unique_max`). This is applied recursively through α_ℓ = finite
-  summand + Σ κ_q.
+- v_ℓ0 of the degree of a sum is the maximum over the terms, **even with ties**
+  (`KummerSum.deg_add_kummer`). The sums involved, κ(g) = κ_{q1} + κ_{q2} + … and
+  α_ℓ = finite summand + Σ κ_q (ascending primes), are built by Kummer steps of the algebra's
+  monomial basis: 1, κ_q, …, κ_q^(q−1) are independent over the subfield E of smaller-prime
+  components, and κ_q^q = α ∈ E. If Frobenius^m fixes z + y (z ∈ E, y = κ_q), comparing
+  coefficients of y^(2^m) = b^k · y^s forces s = 1, so it fixes both. This assumes the
+  algebra's term basis really is a basis of a field, the same assumption as caveat 2.
+  `NIM_STRICT_TIES=1` falls back to trusting only a unique maximum
+  (`Degree.factorization_deg_sum_of_unique_max`), which needs no assumption about the
+  algebra. Either way this is applied recursively through α_ℓ.
 - A finite nimber F ≥ 2 has degree 2^j, with j minimal such that F < 2^(2^j). This is Conway's
   field structure of the finite nimbers. Proved as `DegreeShortcut.deg_finite_summand`
   (including the C++ `j` loop, `finJ_spec`) *from* that field structure, which is **still
@@ -256,8 +270,8 @@ summand decompositions of κ(g) and α_ℓ, or the finite-nimber field structure
 There are two outcomes:
 - **Settled:** if the upper bound is below e, q ∉ the set. If the bound is exact and at least e,
   q is in the set. Either way `degree()` is skipped.
-- **Not settled:** a tie at the maximum, or a needed value is missing (e.g. a prime over
-  `MAX_TERM_COUNT`). The old brute-force path runs. Setting `NIM_NO_DEGREE_SHORTCUT=1` forces
+- **Not settled:** a needed value is missing (e.g. a prime over `MAX_TERM_COUNT`), or, with
+  `NIM_STRICT_TIES=1`, a tie at the maximum. The old brute-force path runs. Setting `NIM_NO_DEGREE_SHORTCUT=1` forces
   the old path everywhere.
 
 Results:
@@ -280,6 +294,25 @@ Results:
 - `make test` passes with and without `NIM_NO_DEGREE_SHORTCUT`, and an ASan
   (`make debug`) from-scratch run is clean.
 
+Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES=1`):
+
+- **Coverage** (`check_conjectures.py` section 6): on the record call trees, all 595 κ(g)
+  decisions are settled without `degree()` (strict rule: 447). Every undecided case under the
+  strict rule was a tie: 92% of the cost at ℓ0 = 2, the rest at ℓ0 = 3.
+- **Agreement** (from empty logs directories, `alphas 20000 300`, up to the FATAL at p = 12289),
+  default vs strict vs `NIM_NO_DEGREE_SHORTCUT=1`:
+  - Q-sets: all shared ones agree (1148 with strict, 629 with brute force), and all 1149 that
+    also appear in `logs/` agree. The default computed 1316 Q-sets (strict 1148, brute force 629).
+  - excess: all 446 agree; α values: all 389 agree.
+  - The same 1079 primes are skipped by all three, but for 192 of them (832 vs brute force) the
+    reason moves from `kappa_set(…) needs exponent …` to `excess(…) needs exponent …`: the
+    Q-set is now settled and only the excess search is out of reach.
+  - `degree()` calls: default 0, strict 35, brute force 202 (`degree_kappa_records.txt` sizes).
+- **Speed** (interleaved A/B, 3 rounds, idle machine, the 25 primes whose `kappa_set` chain hits
+  the largest strict-rule ties up to deg 30000, excess records seeded, `alpha p` each):
+  default 172–214 ms, strict 6291–6527 ms, i.e. ~35× faster. Same Q-sets.
+
+
 ## Roadmap
 
 - Phase 3 (in progress):
@@ -287,9 +320,13 @@ Results:
   - Done: `kappa_set` skips `degree()` when the per-prime valuation argument settles the
     decision (see "Skipping degree() in kappa_set" below).
   - Done: `p ∤ T` and `f(p) ∣ T` for the algebra `excess(p)` builds (`Components`; caveats 2, 3).
-  - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459); a general proof that ℓ ∤ deg α_ℓ;
-    resolving ties at the maximum valuation (the remaining `degree()` fallbacks).
+  - Done: ℓ ∤ deg α_ℓ in general (`AlphaDegree`).
+  - Done: ties at the maximum valuation (`KummerSum`); `degree()` is now only needed when a
+    value is missing.
+  - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459).
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
 - Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
-  `kappa_set` / `primitive_components` / `finite_components` construction.
+  `kappa_set` / `primitive_components` / `finite_components` construction. In particular,
+  that `impartial_term_algebra`'s term basis is a basis of a field (a tower of Kummer steps):
+  `Components` (caveat 2) and `KummerSum` (ties) take this as a hypothesis.

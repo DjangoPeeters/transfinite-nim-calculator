@@ -333,9 +333,17 @@ def main():
     print()
 
     # --- 6. coverage of the kappa_set degree() shortcut ----------------------------------------
-    # Mirrors deg_val / combine_deg_vals in important_funcs.cpp: v_l0(deg) one prime at a time,
-    # exact when a unique term attains the maximum (Lean factorization_deg_sum_of_unique_max).
-    print("== 6. kappa_set decisions settled without degree() (C++ shortcut; Lean KappaDegree)")
+    # Mirrors deg_val / combine_deg_vals in important_funcs.cpp: v_l0(deg) one prime at a time.
+    # Default rule: exact when every term attaining the maximum is exact (Lean KummerSum,
+    # combine2_sound). NIM_STRICT_TIES rule: additionally a unique maximum
+    # (Lean factorization_deg_sum_of_unique_max).
+    for strict in (False, True):
+        coverage(m, qsets, excess, primes, strict)
+
+
+def coverage(m, qsets, excess, primes, strict):
+    print("== 6. kappa_set decisions settled without degree() (C++ shortcut; "
+          + ("NIM_STRICT_TIES" if strict else "default tie rule") + ")")
 
     def fin_deg(p):
         Q = qsets[p]
@@ -347,7 +355,7 @@ def main():
         if M == 0:
             return 0, True
         top = [e for v, e in parts if v == M]
-        return M, len(top) == 1 and top[0]
+        return M, (len(top) == 1 or not strict) and all(top)
 
     memo = {}
 

@@ -48,3 +48,11 @@ open TransfiniteNim
 #print axioms finJ_spec
 #print axioms finite_part_sound
 #print axioms deg_finite_summand
+#print axioms two_pow_sub_one_mul_pow_dvd
+#print axioms deg_dvd_of_pow_eq
+#print axioms prime_dvd_deg_alpha_lt
+#print axioms not_dvd_deg_alpha
+#print axioms pow_two_pow_add_kummer
+#print axioms deg_add_kummer
+#print axioms factorization_deg_add_kummer
+#print axioms combine2_sound

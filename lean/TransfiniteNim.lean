@@ -8,5 +8,7 @@ import TransfiniteNim.KappaDegree
 import TransfiniteNim.FieldSize
 import TransfiniteNim.Components
 import TransfiniteNim.DegreeShortcut
+import TransfiniteNim.AlphaDegree
+import TransfiniteNim.KummerSum
 import TransfiniteNim.FiniteNimber
 import TransfiniteNim.Lenstra

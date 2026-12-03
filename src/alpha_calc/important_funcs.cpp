@@ -172,16 +172,21 @@ namespace important_funcs {
         //  - deg(kappa_q) = q * deg(alpha_l) for odd q = l^n (Lean `deg_kappa_eq`; hypotheses:
         //    kappa_q^q = alpha_l, which is how impartial_term_algebra builds its kappa table, and
         //    alpha_l not an l-th power in GF(2^T) with l | 2^T - 1, which excess(l) verified);
-        //  - v_l0(deg(a + b + ...)) <= max of the terms' valuations, with equality when exactly
-        //    one term attains the max (Lean `factorization_deg_add_le`,
-        //    `factorization_deg_sum_of_unique_max`);
+        //  - v_l0(deg(a + b + ...)) = max of the terms' valuations, even when several terms
+        //    attain it: the sums here (kappa(g) = kappa_q1 + kappa_q2 + ..., alpha_p = F + kappa_q1
+        //    + ..., ascending primes) are built by Kummer steps of the algebra's monomial basis, so
+        //    deg(z + y) = lcm(deg z, deg y) (Lean KummerSum.lean, `deg_add_kummer`). This relies on
+        //    impartial_term_algebra's basis really being a basis of a field. Set
+        //    NIM_STRICT_TIES=1 to only trust a unique maximum (Lean
+        //    `factorization_deg_sum_of_unique_max`), which needs no assumption about the algebra;
         //  - a finite nimber F >= 2 has degree 2^j, j minimal with F < 2^(2^j) (Lean
         //    `deg_finite_summand`, from Conway's fact that the nimbers below 2^(2^j) form the
         //    field GF(2^(2^j)); that fact itself is still assumed in Lean).
         // Every value computed below is an upper bound on the true valuation; `exact` records
         // whether it is also equal to it.
         // The bookkeeping (combine_deg_vals, kappa_q_deg_val, valuation, the j loop and both
-        // decisions in kappa_set) is proved sound in lean/TransfiniteNim/DegreeShortcut.lean.
+        // decisions in kappa_set) is proved sound in lean/TransfiniteNim/DegreeShortcut.lean, and
+        // the tie rule in KummerSum.lean (`combine2_sound`).
         struct deg_val {
             bool ok;     // false: something needed failed or a hypothesis didn't hold -> fall back
             uint32_t v;  // upper bound on v_l0(deg)
@@ -194,6 +199,11 @@ namespace important_funcs {
             return v;
         }
 
+        bool strict_ties() {
+            static const bool strict = (std::getenv("NIM_STRICT_TIES") != nullptr);
+            return strict;
+        }
+
         deg_val combine_deg_vals(const vector<deg_val>& parts) {
             deg_val r{true, 0, true};
             uint32_t at_max = 0;
@@ -204,7 +214,7 @@ namespace important_funcs {
                 else if (x.v == r.v) { at_max++; max_exact = max_exact && x.exact; }
             }
             // valuation 0 is a lower bound too, so an upper bound of 0 is always exact
-            r.exact = (r.v == 0) || (at_max == 1 && max_exact);
+            r.exact = (r.v == 0) || ((at_max == 1 || !strict_ties()) && max_exact);
             return r;
         }
 
@@ -487,7 +497,9 @@ namespace important_funcs {
         // assumption, not just a speed-up:
         //  - guess 1 (Q-set = {q}, q = l^n odd): kappa_q itself is a p-th power. Proved in
         //    lean/TransfiniteNim/Excess.lean (`kappa_isPthPower`) from Lenstra's kappa_q^q = alpha_l
-        //    and l ∤ deg(alpha_l); hypotheses checked for every recorded prime by
+        //    and l ∤ deg(alpha_l). The latter is proved for the alpha this code assembles
+        //    (lean/TransfiniteNim/AlphaDegree.lean, `not_dvd_deg_alpha`); kappa_q^q = alpha_l is how
+        //    impartial_term_algebra builds its kappa table. Also checked against the records by
         //    lean/scripts/check_conjectures.py.
         //  - guess 4 (f(p) = 2*3^k): m = 0 is covered by the same theorem; m = 1, 2, 3 are not yet
         //    proven (only p = 19, 163, 1459 so far).
