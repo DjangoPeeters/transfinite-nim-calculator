@@ -1,0 +1,282 @@
+import TransfiniteNim.Kappa
+import TransfiniteNim.KappaSet
+import TransfiniteNim.Degree
+import TransfiniteNim.Excess
+
+/-!
+# Skeleton of Lenstra, "On the algebraic closure of two" (Indag. Math. 39, 1977, 389–396)
+
+Numbering follows the paper (`L1977 (2.1)` = Theorem (2.1)). Statements marked `sorry` are
+Lenstra's (or Conway's) results that are **not yet formalized**. Everything else in this file is
+proved, possibly *from* those `sorry`s. `#print axioms` shows `sorryAx` exactly for the
+theorems that still depend on an unproved fact; see `scripts/SkeletonAxioms.lean`.
+
+The second paper, Lenstra, "Nim multiplication" (IHES/M/78/211, 1978), §4 eq. (4.1), is the
+source for the finite fields `2^(2^n)` used in `isField_kappa`/`kappa_two_pow_sq`.
+
+The finished modules (`Basic`, `PthPower`, `Degree`, `Kappa`, `KappaSet`, `Excess`) do not
+import this file, so they stay `sorry`-free.
+
+Conventions: Lenstra's `d(α)` (degree of the minimal polynomial of `α` over `2 = {0, 1}`) is
+our `deg α` (least `m ≥ 1` with `α^(2^m) = α`). The two agree for algebraic `α`. For
+transcendental `α`, `deg α = 0`. The paper's ordinal-arithmetic brackets `[ ]` are written with
+`∗` / `Nimber.val`.
+-/
+
+open Nimber Ordinal
+
+namespace TransfiniteNim.Lenstra
+
+/-! ## Definitions -/
+
+/-- `[ω^(ω^ω)]`: Conway's algebraic closure of `2` inside the nimbers. -/
+noncomputable def closure : Nimber.{0} := ∗(ω ^ ω ^ ω)
+
+/-- `L1977` after (1.7): `α_p` is the smallest ordinal `< κ_p` which cannot be written as
+`β^p` with `β < κ_p`. -/
+noncomputable def alpha (p : ℕ) : Nimber.{0} :=
+  sInf {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a}
+
+/-- `L1977` §2: `κ_h = min {α : d(α) is divisible by h}` (minimum over algebraic `α`). -/
+noncomputable def kappaH (h : ℕ) : Nimber.{0} := sInf {a | deg a ≠ 0 ∧ h ∣ deg a}
+
+/-- The degree oracle that makes our `kappaSet` *be* Lenstra's `Q(h)`. -/
+noncomputable def degKappaH (g : ℕ) : ℕ := deg (kappaH g)
+
+/-! ## §1: The field `[ω^(ω^ω)]` — not yet formalized -/
+
+/-- Conway: the elements of `[ω^(ω^ω)]` are exactly the algebraic nimbers. -/
+theorem deg_ne_zero_iff_lt_closure (a : Nimber) : deg a ≠ 0 ↔ a < closure := by
+  sorry
+
+/-- `L1977` p. 391: the subfields of `[ω^(ω^ω)]` that are beginning segments are exactly the
+`κ_q`. (For `q = 2^n` this is `IsField (∗(2^(2^(n-1))))`, a `proof_wanted` in
+CombinatorialGames; see also `L1978` §4, eq. (4.1).) -/
+theorem isField_kappa {q : ℕ} (hq : IsPrimePow q) : IsField (kappa q) := by
+  sorry
+
+theorem kappa_lt_closure {q : ℕ} (hq : IsPrimePow q) : kappa q < closure := by
+  sorry
+
+/-- `L1977` after (1.3): `κ_q < κ_q'` iff `p < p'`, or `p = p'` and `n < n'`. Only the
+direction we need is stated. -/
+theorem kappa_lt_kappa_of_lt {ℓ p n : ℕ} (hℓ : ℓ.Prime) (hp : p.Prime) (hn : n ≠ 0)
+    (hlt : ℓ < p) : kappa (ℓ ^ n) < kappa p := by
+  sorry
+
+/-- `L1977 (1.5)`: the Artin–Schreier equation for `κ_{2^n}`. -/
+theorem kappa_two_pow_sq {n : ℕ} (hn : 1 ≤ n) :
+    kappa (2 ^ n) ^ 2 = kappa (2 ^ n) + ∏ i ∈ Finset.Ico 1 n, kappa (2 ^ i) := by
+  sorry
+
+/-- `L1977 (1.6)`: the Kummer equation `κ_{p^(n+1)}^p = κ_{p^n}` (`p` odd, `n ≥ 1`). -/
+theorem kappa_pow_prime {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
+    kappa (p ^ (n + 1)) ^ p = kappa (p ^ n) := by
+  sorry
+
+/-- `L1977 (1.7)`: `κ_p^p = α_p` (`p` odd). -/
+theorem kappa_prime_pow_self {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    kappa p ^ p = alpha p := by
+  sorry
+
+/-- `α_p` exists: some element of `κ_p` is not a `p`-th power there (proof of `L1977 (3.1)`). -/
+theorem exists_non_pthPower {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    ∃ a < kappa p, ∀ b < kappa p, b ^ p ≠ a := by
+  sorry
+
+/-- `L1977 (1.8)`: for `q = p^n`, `κ_q = {α algebraic : every prime dividing d(α) is ≤ p, and
+`q ∤ d(α)`}`. (In the scan `≤` looks like `<`; `≤` is confirmed against the paper.) -/
+theorem lt_kappa_iff {p n : ℕ} (hp : p.Prime) (hn : n ≠ 0) {a : Nimber} (ha : deg a ≠ 0) :
+    a < kappa (p ^ n) ↔ (∀ ℓ, ℓ.Prime → ℓ ∣ deg a → ℓ ≤ p) ∧ ¬ p ^ n ∣ deg a := by
+  sorry
+
+/-- `L1977` start of §2 ("from (1.8) it is clear that"): `κ_q` is the least nimber whose degree
+is divisible by `q`. -/
+theorem kappaH_prime_pow {q : ℕ} (hq : IsPrimePow q) : kappaH q = kappa q := by
+  sorry
+
+/-- `α_p` is a non-`p`-th power below `κ_p` (from the definition and `exists_non_pthPower`). -/
+theorem alpha_spec {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    alpha p < kappa p ∧ ∀ b < kappa p, b ^ p ≠ alpha p := by
+  obtain ⟨a, ha, hna⟩ := exists_non_pthPower hp hp2
+  unfold alpha
+  exact csInf_mem (s := {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a}) ⟨a, ha, hna⟩
+
+/-- `α_p ≠ 0`, since `0 = 0^p`. -/
+theorem alpha_ne_zero {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) : alpha p ≠ 0 := by
+  intro h0
+  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
+  rw [h0] at hlt hnot
+  exact hnot 0 hlt (zero_pow hp.ne_zero)
+
+/-! ## §2: The numbers `κ_h` -/
+
+/-- `L1977 (2.1)`, for `h` not a prime power (the prime-power case is `kappaH_prime_pow`). -/
+theorem kappaH_eq {h : ℕ} (hh : 2 ≤ h) (hq : maxPowMinPrimeDiv h ≠ h) :
+    kappaH h = if maxPowMinPrimeDiv h ∣ degKappaH (h / maxPowMinPrimeDiv h)
+      then kappaH (h / maxPowMinPrimeDiv h)
+      else kappaH (h / maxPowMinPrimeDiv h) + kappa (maxPowMinPrimeDiv h) := by
+  sorry
+
+/-- **`L1977 (2.2)` — proved from (2.1).** `κ_h = Σ_{q ∈ Q(h)} κ_q`, where `Q(h)` is exactly
+what C++ `kappa_set(h)` computes when `degree()` returns `d(κ_g)`. -/
+theorem kappaH_eq_sum {h : ℕ} (hh : 2 ≤ h) :
+    kappaH h = ((kappaSet degKappaH h).map kappa).sum := by
+  induction h using Nat.strong_induction_on with
+  | _ h ih =>
+    rw [kappaSet]
+    split_ifs with hc hdvd
+    · have hg := mem_kappaSet.two_le_div_of_ne hc
+      have hlt : h / maxPowMinPrimeDiv h < h :=
+        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
+      rw [kappaH_eq hc.1 hc.2, if_pos hdvd, ih _ hlt hg]
+    · have hg := mem_kappaSet.two_le_div_of_ne hc
+      have hlt : h / maxPowMinPrimeDiv h < h :=
+        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
+      rw [kappaH_eq hc.1 hc.2, if_neg hdvd, ih _ hlt hg, List.map_cons, List.sum_cons, add_comm]
+    · have hqh : maxPowMinPrimeDiv h = h := by
+        by_contra hne; exact hc ⟨hh, hne⟩
+      have hpp : IsPrimePow h := hqh ▸ isPrimePow_maxPowMinPrimeDiv hh
+      simp [kappaH_prime_pow hpp]
+
+/-- **`L1977 (2.5)` — proved.** A prime power dividing `d(β)` but not `d(γ)` divides
+`d(β + γ)` (in any commutative ring of characteristic 2, for elements of nonzero degree). -/
+theorem lemma_2_5 {K : Type*} [CommRing K] [CharP K 2] {β γ : K} (hβ : deg β ≠ 0)
+    (hγ : deg γ ≠ 0) {q : ℕ} (hq : IsPrimePow q) (hqβ : q ∣ deg β) (hqγ : ¬ q ∣ deg γ) :
+    q ∣ deg (β + γ) := by
+  obtain ⟨ℓ, e, hℓ, he, rfl⟩ := hq
+  have hℓ' : ℓ.Prime := Nat.prime_iff.mpr hℓ
+  have hsum : deg (β + γ) ≠ 0 := by
+    intro h0
+    have := deg_add_dvd_lcm β γ
+    rw [h0, zero_dvd_iff] at this
+    exact Nat.lcm_ne_zero hβ hγ this
+  -- `d(β) ∣ lcm(d(β+γ), d(γ))`, so compare ℓ-adic valuations
+  have hdvd : deg β ∣ Nat.lcm (deg (β + γ)) (deg γ) := by
+    have := deg_dvd_lcm_deg_add β γ
+    exact this
+  have hle := (Nat.factorization_le_iff_dvd hβ (Nat.lcm_ne_zero hsum hγ)).mpr hdvd ℓ
+  rw [Nat.factorization_lcm hsum hγ, Finsupp.sup_apply] at hle
+  have h1 : e ≤ (deg β).factorization ℓ := (hℓ'.pow_dvd_iff_le_factorization hβ).mp hqβ
+  have h2 : (deg γ).factorization ℓ < e := by
+    by_contra h; exact hqγ ((hℓ'.pow_dvd_iff_le_factorization hγ).mpr (by omega))
+  exact (hℓ'.pow_dvd_iff_le_factorization hsum).mpr (by
+    rcases le_total ((deg (β + γ)).factorization ℓ) ((deg γ).factorization ℓ) with h | h
+    · rw [max_eq_right h] at hle; omega
+    · rw [max_eq_left h] at hle; omega)
+
+/-! ## §3: The numbers `α_p` — not yet formalized -/
+
+/-- `L1977 (3.1)`: `α_p = [κ_{f(p)} + m]` for some finite `m` (the **excess**, as stored in
+`logs/excess_records.txt`). -/
+theorem exists_excess {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    ∃ m : ℕ, alpha p = ∗((kappaH (ordTwo p)).val + m) := by
+  sorry
+
+/-- `L1977 (3.6)`: inside `κ_p`, being a `p`-th power can be tested in the field `2(β)`.
+(The finite-field half is our `PthPower.isPthPower_iff_pow_eq_one`. What is missing is
+"`p`-th power in `κ_p` ↔ `p`-th power in `2(β)`".) -/
+theorem isPthPower_iff {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) {β : Nimber} (hβ : β < kappa p)
+    (hβ0 : β ≠ 0) (hpd : p ∣ 2 ^ deg β - 1) :
+    (∃ γ < kappa p, γ ^ p = β) ↔ β ^ ((2 ^ deg β - 1) / p) = 1 := by
+  sorry
+
+/-! ## §4: Rules (4.2)–(4.4) ("We leave the reader the pleasure of finding the proofs") -/
+
+/-- `L1977 (4.2)`: for a Fermat prime `p`, the excess is 0 and `α_p = [p - 1]`. -/
+theorem alpha_fermat {p k : ℕ} (hp : p.Prime) (hpk : p = 2 ^ 2 ^ k + 1) (hk : 1 ≤ k) :
+    alpha p = ∗((p - 1 : ℕ) : Ordinal) := by
+  sorry
+
+/-- From `(1.6)` and `(1.7)`: `κ_{p^n}^(p^n) = α_p`. Proved from those two statements. -/
+theorem kappa_pow_self {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
+    kappa (p ^ n) ^ (p ^ n) = alpha p := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    rcases Nat.eq_zero_or_pos n with rfl | hn'
+    · simpa using kappa_prime_pow_self hp hp2
+    · calc kappa (p ^ (n + 1)) ^ p ^ (n + 1)
+          = (kappa (p ^ (n + 1)) ^ p) ^ p ^ n := by rw [← pow_mul, ← pow_succ']
+        _ = alpha p := by rw [kappa_pow_prime hp hp2 hn', ih hn']
+
+/-- **`L1977 (4.3)` — proved from (1.6)–(1.8), (2.1) and the C++-facing lemmas.**
+If `Q(f(p)) = {q}` with `q` odd, then `κ_{f(p)}` is a `p`-th power in `κ_p`, i.e. the excess
+is `≥ 1`. This is exactly the soundness of `excess()`'s starting guess 1. -/
+theorem rule_4_3 {p q : ℕ} [hpF : Fact p.Prime] (hp2 : p ≠ 2)
+    (hQ : kappaSet degKappaH (ordTwo p) = [q]) (hq : Odd q) :
+    ∃ b < kappa p, b ^ p = kappaH (ordTwo p) := by
+  have hp : p.Prime := hpF.out
+  have hf2 := two_le_ordTwo (p := p) hp2
+  have hqmem : q ∈ kappaSet degKappaH (ordTwo p) := by simp [hQ]
+  have hpp : IsPrimePow q := (mem_kappaSet degKappaH hqmem).2 hf2
+  set ℓ := q.minFac with hℓdef
+  set n := q.factorization ℓ with hndef
+  have hqe : ℓ ^ n = q := hpp.minFac_pow_factorization_eq
+  have hℓ : ℓ.Prime := Nat.minFac_prime hpp.ne_one
+  have hn : n ≠ 0 := by
+    intro h0; rw [h0, pow_zero] at hqe; exact hpp.ne_one hqe.symm
+  have hℓ2 : ℓ ≠ 2 := by
+    intro h2
+    have : 2 ∣ q := h2 ▸ Nat.minFac_dvd q
+    exact (Nat.not_even_iff_odd.mpr hq) (even_iff_two_dvd.mpr this)
+  -- κ_{f(p)} = κ_q
+  have hK : kappaH (ordTwo p) = kappa q := by
+    rw [kappaH_eq_sum hf2, hQ]; simp
+  -- ℓ < p, since ℓ ∣ f(p) ∣ p - 1
+  have hℓp : ℓ < p := by
+    have h1 : ℓ ∣ p - 1 := (minFac_dvd_of_mem_kappaSet degKappaH hqmem).trans
+      (ordTwo_dvd_sub_one hp2)
+    have h2 := hp.two_le
+    have := Nat.le_of_dvd (by omega) h1
+    omega
+  -- facts about α_ℓ from (1.7)/(1.8)
+  obtain ⟨hαlt, -⟩ := alpha_spec hℓ hℓ2
+  have hαdeg : deg (alpha ℓ) ≠ 0 :=
+    (deg_ne_zero_iff_lt_closure _).mpr (hαlt.trans (kappa_lt_closure hℓ.isPrimePow))
+  have hℓd : ¬ ℓ ∣ deg (alpha ℓ) := by
+    have := ((lt_kappa_iff hℓ one_ne_zero hαdeg).mp (by simpa using hαlt)).2
+    simpa using this
+  have hκpow : kappa q ^ q = alpha ℓ := by
+    rw [← hqe]; exact kappa_pow_self hℓ hℓ2 (Nat.one_le_iff_ne_zero.mpr hn)
+  have hκ0 : kappa q ≠ 0 := by
+    intro h0
+    rw [h0, zero_pow hpp.ne_zero] at hκpow
+    exact alpha_ne_zero hℓ hℓ2 hκpow.symm
+  -- the proved C++-facing theorem does the rest
+  obtain ⟨k, hk⟩ := excess_guess_one_sound (K := Nimber) hp2 degKappaH hqmem hκ0 hκpow hℓd
+  refine ⟨kappa q ^ k, ?_, by rw [hk, hK]⟩
+  have hqp : kappa q < kappa p := by
+    rw [← hqe]; exact kappa_lt_kappa_of_lt hℓ hp hn hℓp
+  exact (isField_kappa hp.isPrimePow).toIsRing.pow_lt hqp
+
+/-- `L1977 (4.4)`: if `f(p) = 2·3^k` (`k ≥ 1`), the excess is `≥ 4`: `[κ_{f(p)} + m]` is a
+`p`-th power in `κ_p` for `m = 0, 1, 2, 3`. (`m = 0` reduces to the `rule_4_3` argument, the
+others are open.) -/
+theorem rule_4_4 {p k : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hk : 1 ≤ k)
+    (hf : ordTwo p = 2 * 3 ^ k) :
+    ∀ m < 4, ∃ b < kappa p, b ^ p = ∗((kappaH (ordTwo p)).val + m) := by
+  sorry
+
+/-! ## Degree formulas behind `scripts/check_conjectures.py` (not stated in the paper)
+
+These are what the Phase 1 "lcm model" assumes. They would let C++ `kappa_set` replace the
+brute-force `degree()`/`q_set_degree()` by arithmetic, using `deg_add_eq_lcm` /
+`lemma_2_5` for the sums. -/
+
+/-- `d(κ_{2^n}) = 2^n`: `κ_{2^n} = 2^(2^(n-1))` generates the field `2^(2^n)` over `2^(2^(n-1))`. -/
+theorem deg_kappa_two_pow {n : ℕ} (hn : 1 ≤ n) : deg (kappa (2 ^ n) : Nimber.{0}) = 2 ^ n := by
+  sorry
+
+/-- `d(κ_{p^n}) = p^n · d(α_p)` for odd `p` (Kummer theory applied to (1.6), (1.7)). -/
+theorem deg_kappa_odd {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
+    deg (kappa (p ^ n) : Nimber.{0}) = p ^ n * deg (alpha p) := by
+  sorry
+
+/-- The degree of a finite nimber `x ≥ 2` is `2^j` for the least `j` with `x < 2^(2^j)`
+(C++/script `nim_finite_degree`). -/
+theorem deg_natCast {x j : ℕ} (hj : 1 ≤ j) (hlo : 2 ^ 2 ^ (j - 1) ≤ x) (hhi : x < 2 ^ 2 ^ j) :
+    deg (∗(x : Ordinal) : Nimber.{0}) = 2 ^ j := by
+  sorry
+
+end TransfiniteNim.Lenstra

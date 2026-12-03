@@ -20,3 +20,5 @@ open TransfiniteNim
 #print axioms not_dvd_deg_sum
 #print axioms deg_ne_zero
 #print axioms deg_add_eq_lcm_of_finite
+#print axioms pow_test_eq_of_not_dvd
+#print axioms pow_test_eq_one_of_not_dvd
