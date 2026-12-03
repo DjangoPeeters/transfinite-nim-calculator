@@ -53,6 +53,8 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Components.dvd_termCount_kappaSet` | `h ∣ term_count` of the algebra for `kappa_set(h)`, if each `degree(κ(g))` divides its algebra's term count | `kappa_set` + `term_count_calc` |
 | `Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one` | `f(p) ∣ T`, so `div_2_pow_min_1(p, T)` succeeds (same assumption) | the `exit(1)` branch of `excess` is unreachable |
 | `Components.deg_dvd_of_card` | in a field with 2^T elements, `deg x ∣ T` | why the assumption holds for `impartial_term_algebra::degree` |
+| `DegreeShortcut.combine_sound`, `decide_in`, `decide_out` | `combine_deg_vals` of sound parts is sound for the sum's degree; both settled decisions agree with `q ∣ degree()` | the `kappa_set` shortcut |
+| `DegreeShortcut.kappaQ_sound`, `valLoop_eq`, `finJ_spec`, `deg_finite_summand` | the `kappa_q_deg_val` step, the `valuation` loop, and the finite-summand `j` loop | `kappa_q_deg_val`, `valuation`, `alpha_deg_val` |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
 | `KappaDegree.deg_kappa_eq` | ℓ odd prime, `κ^(ℓ^n) = a ≠ 0`, and `a` not an ℓ-th power in GF(2^D) (`a^(2^D) = a`, `ℓ ∣ 2^D − 1`, `a^((2^D−1)/ℓ) ≠ 1`) ⇒ `deg κ = ℓ^n · deg a` | the shortcut in `kappa_set`: deg κ_q = q · deg α_ℓ, using what `excess(ℓ)` verified |
@@ -235,8 +237,21 @@ on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
   `factorization_deg_sum_of_unique_max`). This is applied recursively through α_ℓ = finite
   summand + Σ κ_q.
 - A finite nimber F ≥ 2 has degree 2^j, with j minimal such that F < 2^(2^j). This is Conway's
-  field structure of the finite nimbers. **It is assumed, not yet proven in Lean**
-  (CombinatorialGames lists `IsField.two_two_pow` as `proof_wanted`).
+  field structure of the finite nimbers. Proved as `DegreeShortcut.deg_finite_summand`
+  (including the C++ `j` loop, `finJ_spec`) *from* that field structure, which is **still
+  assumed** (CombinatorialGames lists `IsField.two_two_pow` as `proof_wanted`).
+
+**The bookkeeping is proved sound** (`DegreeShortcut`). `DegVal.Sound ℓ x n` says a `deg_val`
+is correct for the degree n: if `ok`, then `v ≥ v_ℓ(n)`, and `v = v_ℓ(n)` when `exact`.
+- `combine_sound`: `combine_deg_vals` (modeled loop for loop: running max, how many parts
+  attain it, whether all of those are exact) of sound parts is sound for the degree of the sum.
+  The proof is a loop invariant on the partial sum.
+- `kappaQ_sound` + `valLoop_eq`: the `kappa_q_deg_val` step (the `valuation` loop is v_ℓ).
+- `finite_part_sound`, `deg_finite_summand`: the finite-summand part.
+- `decide_in`, `decide_out`: both settled outcomes agree with `q ∣ degree()`.
+
+So the shortcut can only disagree with `degree()` through a domain fact: the κ_q^q = α_ℓ and
+summand decompositions of κ(g) and α_ℓ, or the finite-nimber field structure.
 
 There are two outcomes:
 - **Settled:** if the upper bound is below e, q ∉ the set. If the bound is exact and at least e,

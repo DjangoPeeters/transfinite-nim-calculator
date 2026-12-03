@@ -175,10 +175,13 @@ namespace important_funcs {
         //  - v_l0(deg(a + b + ...)) <= max of the terms' valuations, with equality when exactly
         //    one term attains the max (Lean `factorization_deg_add_le`,
         //    `factorization_deg_sum_of_unique_max`);
-        //  - a finite nimber F >= 2 has degree 2^j, j minimal with F < 2^(2^j) (Conway: the
-        //    nimbers below 2^(2^j) form the field GF(2^(2^j)); assumed, not yet in Lean).
+        //  - a finite nimber F >= 2 has degree 2^j, j minimal with F < 2^(2^j) (Lean
+        //    `deg_finite_summand`, from Conway's fact that the nimbers below 2^(2^j) form the
+        //    field GF(2^(2^j)); that fact itself is still assumed in Lean).
         // Every value computed below is an upper bound on the true valuation; `exact` records
         // whether it is also equal to it.
+        // The bookkeeping (combine_deg_vals, kappa_q_deg_val, valuation, the j loop and both
+        // decisions in kappa_set) is proved sound in lean/TransfiniteNim/DegreeShortcut.lean.
         struct deg_val {
             bool ok;     // false: something needed failed or a hypothesis didn't hold -> fall back
             uint32_t v;  // upper bound on v_l0(deg)

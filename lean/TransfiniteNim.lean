@@ -7,5 +7,6 @@ import TransfiniteNim.Excess
 import TransfiniteNim.KappaDegree
 import TransfiniteNim.FieldSize
 import TransfiniteNim.Components
+import TransfiniteNim.DegreeShortcut
 import TransfiniteNim.FiniteNimber
 import TransfiniteNim.Lenstra

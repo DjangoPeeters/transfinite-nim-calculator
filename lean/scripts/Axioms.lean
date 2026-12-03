@@ -40,3 +40,11 @@ open TransfiniteNim
 #print axioms deg_dvd_of_card
 #print axioms ordTwo_dvd_termCount_excess
 #print axioms dvd_two_pow_termCount_sub_one
+#print axioms combine_sound
+#print axioms decide_in
+#print axioms decide_out
+#print axioms valLoop_eq
+#print axioms kappaQ_sound
+#print axioms finJ_spec
+#print axioms finite_part_sound
+#print axioms deg_finite_summand
