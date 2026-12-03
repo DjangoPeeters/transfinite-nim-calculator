@@ -35,3 +35,8 @@ open TransfiniteNim
 #print axioms ExcessComp.minFac_lt
 #print axioms not_dvd_termCount
 #print axioms excess_test_eq_lenstra_test
+#print axioms primComp_finite
+#print axioms dvd_termCount_kappaSet
+#print axioms deg_dvd_of_card
+#print axioms ordTwo_dvd_termCount_excess
+#print axioms dvd_two_pow_termCount_sub_one

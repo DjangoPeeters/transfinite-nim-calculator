@@ -25,6 +25,14 @@ As in `KappaSet`, `D` stands for `degree(κ(g))` and is arbitrary. `F ℓ` stand
 `p ∤ T` for `T = term_count`. With `FieldSize.pow_test_eq_of_not_dvd` this closes README caveat
 3: the C++ test in `GF(2^T)` answers the same as Lenstra's test in `2(β) = GF(2^d)`, for any
 `d ∣ T` with `p ∣ 2^d - 1` (`excess_test_eq_lenstra_test`).
+
+**Second result (`ordTwo_dvd_termCount_excess`).** `f(p) ∣ T`, so `div_2_pow_min_1(p, T)` never
+fails. This needs one hypothesis about `degree()`: each `D g` divides the term count of the
+algebra built for `kappa_set(g)`, which is where the C++ computes it. That holds as soon as that
+algebra is the field `GF(2^T)` (`deg_dvd_of_card`), i.e. it is a correctness property of
+`impartial_term_algebra`, not of the recursion. The proof follows `kappa_set`: the prime-power
+part `q` of `h` either stays in the Q-set (its chain `ℓ, …, q` gives `q ∣ T`) or is dropped
+because `q ∣ D(h/q) ∣ T(h/q)`.
 -/
 
 namespace TransfiniteNim
@@ -133,5 +141,165 @@ theorem excess_test_eq_lenstra_test {K : Type*} [Field K] [CharP K 2]
     not_dvd_termCount hF hp hp2 hC (hr ▸ dvd_mul_of_dvd_right h d)
   rw [hr]
   exact pow_test_eq_of_not_dvd hp hx hxd hpd hpr
+
+/-! ## `f(p) ∣ term_count` (README caveat 2) -/
+
+section FDvd
+
+variable {D : ℕ → ℕ} {F : ℕ → Set ℕ}
+
+/-- The chain `ℓ, ℓ², …, q` of a prime power `q`. -/
+def chainSet (q : ℕ) : Set ℕ := (fun i => q.minFac ^ i) '' Set.Icc 1 (q.factorization q.minFac)
+
+/-- One unfolding of `primitive_components(q)`. -/
+theorem primComp_subset (q : ℕ) :
+    {c | PrimComp D F q c} ⊆
+      chainSet q ∪ (⋃ q1 ∈ (qSet D q.minFac).toFinset, {c | PrimComp D F q1 c}) ∪ F q.minFac := by
+  intro c h
+  cases h with
+  | chain hi hin => exact Or.inl (Or.inl ⟨_, ⟨hi, hin⟩, rfl⟩)
+  | sub hq1 h => exact Or.inl (Or.inr (Set.mem_biUnion (List.mem_toFinset.mpr hq1) h))
+  | fin hc => exact Or.inr hc
+
+/-- `primitive_components(q)` is finite (the C++ recursion terminates): strong induction on
+the prime of `q`, which drops along `q_set`. -/
+theorem primComp_finite (hFfin : ∀ ℓ, (F ℓ).Finite) {q : ℕ} (hq : IsPrimePow q) :
+    {c | PrimComp D F q c}.Finite := by
+  induction h : q.minFac using Nat.strong_induction_on generalizing q with
+  | _ ℓ ih =>
+    have hℓ : q.minFac.Prime := Nat.minFac_prime hq.ne_one
+    refine Set.Finite.subset ?_ (primComp_subset q)
+    refine ((Set.Finite.image _ (Set.finite_Icc _ _)).union ?_).union (hFfin _)
+    refine Set.Finite.biUnion (Finset.finite_toSet _) fun q1 hq1 => ?_
+    obtain ⟨hpp, hlt⟩ := mem_qSet hℓ (List.mem_toFinset.mp hq1)
+    exact ih _ (h ▸ hlt) hpp rfl
+
+/-- The components of the algebra C++ builds for a list `Q` of prime powers. -/
+def compSet (D : ℕ → ℕ) (F : ℕ → Set ℕ) (Q : List ℕ) : Set ℕ := {c | ∃ q ∈ Q, PrimComp D F q c}
+
+theorem compSet_finite (hFfin : ∀ ℓ, (F ℓ).Finite) {Q : List ℕ} (hQ : ∀ q ∈ Q, IsPrimePow q) :
+    (compSet D F Q).Finite := by
+  have : compSet D F Q = ⋃ q ∈ Q.toFinset, {c | PrimComp D F q c} := by
+    ext c; simp [compSet]
+  rw [this]
+  exact Set.Finite.biUnion (Finset.finite_toSet _) fun q hq =>
+    primComp_finite hFfin (hQ q (List.mem_toFinset.mp hq))
+
+/-- C++ `term_count_calc` of a (finite) set of components. -/
+noncomputable def termCountSet (S : Set ℕ) : ℕ := ∏ᶠ c ∈ S, c.minFac
+
+theorem termCountSet_dvd_of_subset {S S' : Set ℕ} (hS' : S'.Finite) (hSS : S ⊆ S') :
+    termCountSet S ∣ termCountSet S' := by
+  have hS := hS'.subset hSS
+  unfold termCountSet
+  rw [finprod_mem_eq_finite_toFinset_prod _ hS, finprod_mem_eq_finite_toFinset_prod _ hS']
+  exact Finset.prod_dvd_prod_of_subset _ _ _ (Set.Finite.toFinset_subset_toFinset.mpr hSS)
+
+/-- The chain of a prime power `q` contributes exactly `q` to `term_count`. -/
+theorem termCountSet_chainSet {q : ℕ} (hq : IsPrimePow q) : termCountSet (chainSet q) = q := by
+  have hℓ : q.minFac.Prime := Nat.minFac_prime hq.ne_one
+  have hinj : Set.InjOn (fun i => q.minFac ^ i) (Set.Icc 1 (q.factorization q.minFac)) :=
+    fun a _ b _ h => Nat.pow_right_injective hℓ.two_le h
+  unfold termCountSet chainSet
+  rw [finprod_mem_image hinj, finprod_mem_eq_finite_toFinset_prod _ (Set.finite_Icc _ _)]
+  rw [Finset.prod_congr rfl (g := fun _ => q.minFac) (fun i hi => by
+    simp only [Set.Finite.mem_toFinset, Set.mem_Icc] at hi
+    exact hℓ.pow_minFac (by omega))]
+  have hI : (Set.finite_Icc 1 (q.factorization q.minFac)).toFinset =
+      Finset.Icc 1 (q.factorization q.minFac) := by ext; simp
+  rw [Finset.prod_const, hI, Nat.card_Icc, Nat.add_sub_cancel]
+  exact hq.minFac_pow_factorization_eq
+
+theorem dvd_termCountSet_of_mem (hFfin : ∀ ℓ, (F ℓ).Finite) {Q : List ℕ}
+    (hQ : ∀ q ∈ Q, IsPrimePow q) {q : ℕ} (hq : q ∈ Q) : q ∣ termCountSet (compSet D F Q) := by
+  have hpp := hQ q hq
+  rw [← termCountSet_chainSet hpp] at *
+  apply termCountSet_dvd_of_subset (compSet_finite hFfin hQ)
+  rintro _ ⟨i, ⟨hi, hin⟩, rfl⟩
+  exact ⟨q, hq, PrimComp.chain hi hin⟩
+
+theorem compSet_mono {Q Q' : List ℕ} (h : ∀ x ∈ Q, x ∈ Q') : compSet D F Q ⊆ compSet D F Q' :=
+  fun _ ⟨q, hq, hc⟩ => ⟨q, h q hq, hc⟩
+
+theorem isPrimePow_of_mem_kappaSet {h q : ℕ} (hh : 2 ≤ h) (hq : q ∈ kappaSet D h) :
+    IsPrimePow q := (mem_kappaSet D hq).2 hh
+
+/-- **`h ∣ term_count` of the algebra for `kappa_set(h)`**, provided every degree the C++ used
+divides the term count of the algebra it was computed in (`hD`, true when that algebra is the
+field `GF(2^T)`: see `deg_dvd_of_pow_card`). -/
+theorem dvd_termCount_kappaSet (hFfin : ∀ ℓ, (F ℓ).Finite)
+    (hD : ∀ g, 2 ≤ g → D g ∣ termCountSet (compSet D F (kappaSet D g))) :
+    ∀ h, 2 ≤ h → h ∣ termCountSet (compSet D F (kappaSet D h)) := by
+  intro h
+  induction h using Nat.strong_induction_on with
+  | _ h ih =>
+    intro hh
+    have hQh : ∀ x ∈ kappaSet D h, IsPrimePow x := fun x hx => isPrimePow_of_mem_kappaSet hh hx
+    by_cases hc : 2 ≤ h ∧ maxPowMinPrimeDiv h ≠ h
+    · set q := maxPowMinPrimeDiv h with hqdef
+      have hg2 := mem_kappaSet.two_le_div_of_ne hc
+      have hlt : h / q < h := Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
+      have hK : kappaSet D h =
+          if q ∣ D (h / q) then kappaSet D (h / q) else q :: kappaSet D (h / q) := by
+        rw [kappaSet, dif_pos hc]
+      have hsub : ∀ x ∈ kappaSet D (h / q), x ∈ kappaSet D h := by
+        intro x hx; rw [hK]; split_ifs <;> simp [hx]
+      have hTgh : termCountSet (compSet D F (kappaSet D (h / q))) ∣
+          termCountSet (compSet D F (kappaSet D h)) :=
+        termCountSet_dvd_of_subset (compSet_finite hFfin hQh) (compSet_mono hsub)
+      have hgT := (ih _ hlt hg2).trans hTgh
+      have hqT : q ∣ termCountSet (compSet D F (kappaSet D h)) := by
+        by_cases hdvd : q ∣ D (h / q)
+        · exact (hdvd.trans (hD _ hg2)).trans hTgh
+        · exact dvd_termCountSet_of_mem hFfin hQh (by rw [hK, if_neg hdvd]; simp)
+      have hcop := coprime_maxPowMinPrimeDiv (n := h) (by omega)
+      have := hcop.mul_dvd_of_dvd_of_dvd hqT hgT
+      rwa [Nat.mul_div_cancel' (maxPowMinPrimeDiv_dvd h)] at this
+    · have hK : kappaSet D h = [h] := by rw [kappaSet, dif_neg hc]
+      exact dvd_termCountSet_of_mem hFfin hQh (by rw [hK]; simp)
+
+/-- Why `hD` holds: in a ring of characteristic 2 where every `x` satisfies `x^(2^T) = x`
+(e.g. the field `GF(2^T)` that `impartial_term_algebra` builds), the brute-force
+`degree()` (least `m ≥ 1` with `x^(2^m) = x`) divides `T`. -/
+theorem deg_dvd_of_pow_eq_self {K : Type*} [CommRing K] [CharP K 2] {T : ℕ}
+    (hK : ∀ x : K, x ^ 2 ^ T = x) (x : K) : deg x ∣ T :=
+  (pow_two_pow_eq_self_iff T x).mp (hK x)
+
+/-- Same, for a finite field with `2^T` elements. -/
+theorem deg_dvd_of_card {K : Type*} [Field K] [Fintype K] [CharP K 2] {T : ℕ}
+    (hK : Fintype.card K = 2 ^ T) (x : K) : deg x ∣ T :=
+  deg_dvd_of_pow_eq_self (fun y => hK ▸ FiniteField.pow_card y) x
+
+theorem excessCompSet_finite (hFfin : ∀ ℓ, (F ℓ).Finite) {p : ℕ} (hp : p.Prime) :
+    {c | ExcessComp D F p c}.Finite := by
+  have hQ : ∀ q ∈ qSet D p, IsPrimePow q := fun q hq => (mem_qSet hp hq).1
+  refine ((compSet_finite (D := D) hFfin hQ).union (hFfin p)).subset ?_
+  rintro c (⟨q, hq, hc⟩ | hc)
+  · exact Or.inl ⟨q, hq, hc⟩
+  · exact Or.inr hc
+
+/-- **README caveat 2, closed (given `hD`).** `f(p)` divides the term count `T` of the
+algebra `excess(p)` builds, whatever the finite components of the current guess are. -/
+theorem ordTwo_dvd_termCount_excess (hFfin : ∀ ℓ, (F ℓ).Finite)
+    (hD : ∀ g, 2 ≤ g → D g ∣ termCountSet (compSet D F (kappaSet D g)))
+    {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    ordTwo p ∣ termCountSet {c | ExcessComp D F p c} := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hf := two_le_ordTwo (p := p) hp2
+  refine (dvd_termCount_kappaSet hFfin hD _ hf).trans
+    (termCountSet_dvd_of_subset (excessCompSet_finite hFfin hp) ?_)
+  rintro c ⟨q, hq, hc⟩
+  exact Or.inl ⟨q, by simpa [qSet, hp2] using hq, hc⟩
+
+/-- Hence `div_2_pow_min_1(p, T)` always succeeds: the `exit(1)` branch in `excess()` is
+unreachable. -/
+theorem dvd_two_pow_termCount_sub_one (hFfin : ∀ ℓ, (F ℓ).Finite)
+    (hD : ∀ g, 2 ≤ g → D g ∣ termCountSet (compSet D F (kappaSet D g)))
+    {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    p ∣ 2 ^ termCountSet {c | ExcessComp D F p c} - 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  exact (dvd_two_pow_sub_one_iff _).mpr (ordTwo_dvd_termCount_excess hFfin hD hp hp2)
+
+end FDvd
 
 end TransfiniteNim

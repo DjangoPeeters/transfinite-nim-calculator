@@ -49,6 +49,10 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
 | `Components.ExcessComp.minFac_lt` | every component of `excess(p)`'s algebra is a prime power ≥ 2 whose prime is < p | `q_set`, `primitive_components`, `finite_components` |
 | `Components.not_dvd_termCount`, `excess_test_eq_lenstra_test` | `p ∤ term_count`, so the GF(2^T) test equals Lenstra's (3.6) test in GF(2^d) for every `d ∣ T` with `p ∣ 2^d − 1` | `term_count_calc`, the `respow != one` test |
+| `Components.primComp_finite` | `primitive_components(q)` is finite (the recursion terminates: the prime drops along `q_set`) | `primitive_components` |
+| `Components.dvd_termCount_kappaSet` | `h ∣ term_count` of the algebra for `kappa_set(h)`, if each `degree(κ(g))` divides its algebra's term count | `kappa_set` + `term_count_calc` |
+| `Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one` | `f(p) ∣ T`, so `div_2_pow_min_1(p, T)` succeeds (same assumption) | the `exit(1)` branch of `excess` is unreachable |
+| `Components.deg_dvd_of_card` | in a field with 2^T elements, `deg x ∣ T` | why the assumption holds for `impartial_term_algebra::degree` |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
 | `KappaDegree.deg_kappa_eq` | ℓ odd prime, `κ^(ℓ^n) = a ≠ 0`, and `a` not an ℓ-th power in GF(2^D) (`a^(2^D) = a`, `ℓ ∣ 2^D − 1`, `a^((2^D−1)/ℓ) ≠ 1`) ⇒ `deg κ = ℓ^n · deg a` | the shortcut in `kappa_set`: deg κ_q = q · deg α_ℓ, using what `excess(ℓ)` verified |
@@ -165,8 +169,15 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
 2. By `isPthPower_of_coprime`: if `div_2_pow_min_1(p, T)` ever failed, *every* element of
    GF(2^T) would be a p-th power, so accepting the candidate there (as the old `done = true`
    did) would be wrong. By `dvd_two_pow_sub_one_iff` the branch is unreachable exactly when
-   `f(p) ∣ T`. **The branch is now a hard error** (`exit(1)`). That `f(p) ∣ T` always holds
-   is *not* proven, only checked (item 6 below).
+   `f(p) ∣ T`. **The branch is now a hard error** (`exit(1)`). **Now proved unreachable**
+   (`Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one`), given one
+   assumption about the algebra: each `degree(κ(g))` divides the term count T_g of the algebra
+   it is computed in. That holds whenever `impartial_term_algebra` really is GF(2^T_g)
+   (`deg_dvd_of_card`), a Phase 4 correctness property. Degrees from the shortcut and from
+   `degree_kappa_records.txt` are the same numbers, so they satisfy it too. The proof follows
+   `kappa_set`: the prime-power part q of h either stays in the Q-set (its chain ℓ, …, q gives
+   q ∣ T) or is dropped because q ∣ deg κ(h/q) ∣ T_{h/q} ∣ T. Item 6 still checks it on the
+   records.
 3. `excess()` tests p-th powers in GF(2^T) with T = term_count, while Lenstra tests in
    2(β) = GF(2^d), d = d(β). **Proved** (`FieldSize`): the two tests agree whenever p ∤ T/d.
    **Now also proved** (`Components`): p ∤ T, hence p ∤ T/d. `Components` models
@@ -260,6 +271,7 @@ Results:
   - Done: the excess lower bound for guess 1 (`Excess.kappa_isPthPower`).
   - Done: `kappa_set` skips `degree()` when the per-prime valuation argument settles the
     decision (see "Skipping degree() in kappa_set" below).
+  - Done: `p ∤ T` and `f(p) ∣ T` for the algebra `excess(p)` builds (`Components`; caveats 2, 3).
   - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459); a general proof that ℓ ∤ deg α_ℓ;
     resolving ties at the maximum valuation (the remaining `degree()` fallbacks).
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
