@@ -14,3 +14,9 @@ open TransfiniteNim
 #print axioms kappa_odd_prime_pow
 #print axioms kappa_isPthPower
 #print axioms isPthPower_of_root
+#print axioms excess_guess_one_sound
+#print axioms mem_kappaSet
+#print axioms two_le_ordTwo
+#print axioms not_dvd_deg_sum
+#print axioms deg_ne_zero
+#print axioms deg_add_eq_lcm_of_finite

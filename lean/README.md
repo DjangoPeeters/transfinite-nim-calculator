@@ -35,10 +35,16 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Degree.deg` | least `m ≥ 1` with `a^(2^m) = a` | `impartial_term_algebra::degree` / `q_set_degree` |
 | `Degree.deg_add_dvd_lcm`, `deg_dvd_lcm_deg_add` | `deg(a+b) ∣ lcm(deg a, deg b)`, `deg a ∣ lcm(deg(a+b), deg b)` (char 2) | — |
 | `Degree.deg_add_eq_lcm` | if `deg a` and `deg b` have different ℓ-adic valuations at every prime ℓ that divides either of them, then `deg(a+b) = lcm` | basis for replacing `degree()` in `kappa_set` |
+| `Degree.deg_ne_zero`, `deg_add_eq_lcm_of_finite` | in a finite field of char 2, `deg a ≠ 0`, so `deg_add_eq_lcm` needs only the valuation condition | — |
+| `Degree.not_dvd_deg_add`, `not_dvd_deg_sum` | a prime dividing no summand's degree doesn't divide the sum's degree | inductive step for "ℓ ∤ deg α_ℓ" |
+| `KappaSet.kappaSet` | `kappa_set` with `degree(κ(g))` abstracted as a function `D` | `important_funcs::kappa_set` |
+| `KappaSet.mem_kappaSet` | every element of `kappa_set(h)` divides `h`, and is a prime power for `h ≥ 2`, whatever `D` returns | Q-set shape assumed by `excess`/`finite_summand` |
+| `KappaSet.two_le_ordTwo` | `f(p) ≥ 2` for odd primes `p` | — |
 | `Kappa.kappa`, `kappa_two_pow`, `kappa_odd_prime_pow` | κ_{2^n} = 2^(2^(n−1)); κ_{p^n} = ω^(ω^(k−1)·p^(n−1)) for the k-th odd prime p | `www_nim::kappa`, `finite_summand` (`1 << (q >> 1)`) |
 | `kappa_three/four/five/nine/eleven` | sanity values (ω, 4, ω^ω, ω³, ω^(ω³)) | match `alpha_records.txt` |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
+| `Excess.excess_guess_one_sound` | for any `q ∈ kappa_set(f(p))`: if `κ ≠ 0`, `κ^q = α` and `ℓ ∤ deg α`, then κ is a p-th power of one of its own powers. `ℓ ∣ f(p)`, `α ≠ 0` and `α^(2^d) = α` are now proven rather than assumed | the starting guess `excess1 = 1` in `important_funcs::excess` |
 
 ## Phase 1: checking the records (`scripts/check_conjectures.py`)
 
@@ -91,8 +97,11 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
 3. `excess()` tests p-th powers in GF(2^T) with T = term_count, which may be larger than F₂(α).
    That gives the same answer as Lenstra's definition only when p ∤ T / deg α (to be formalized
    in Phase 4). In the records T / deg α = 1 always (Phase 1, item 5).
-4. `kappa_isPthPower` takes Lenstra's relation κ_q^(ℓ^n) = α_ℓ and the fact ℓ ∤ deg α_ℓ as
-   hypotheses. Neither is proven from the nimber definitions yet.
+4. `excess_guess_one_sound` still assumes two things: Lenstra's relation κ_q^q = α_ℓ, and
+   ℓ ∤ deg α_ℓ. Its other hypotheses (ℓ ∣ f(p), α ≠ 0, α^(2^d) = α) are now proven.
+   `not_dvd_deg_sum` reduces ℓ ∤ deg α_ℓ to the same fact for each summand of α_ℓ: the
+   finite part (degree a power of 2, so this needs `IsField (2^2^n)`) and each κ_{q'}
+   (needs the κ-degree formula).
 
 ## Non-p-th-power side: investigated, no shortcut found
 
