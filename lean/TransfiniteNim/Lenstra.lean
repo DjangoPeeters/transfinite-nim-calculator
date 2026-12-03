@@ -275,10 +275,79 @@ theorem exists_excess {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
 
 /-! ## §4: Rules (4.2)–(4.4) ("We leave the reader the pleasure of finding the proofs") -/
 
-/-- `L1977 (4.2)`: for a Fermat prime `p`, the excess is 0 and `α_p = [p - 1]`. -/
-theorem alpha_fermat {p k : ℕ} (hp : p.Prime) (hpk : p = 2 ^ 2 ^ k + 1) (hk : 1 ≤ k) :
+/-- `Q + 1` and `Q - 1` are coprime for even `Q ≥ 2`. -/
+theorem coprime_add_one_sub_one {Q : ℕ} (hQ : Even Q) (hQ2 : 2 ≤ Q) :
+    Nat.Coprime (Q + 1) (Q - 1) := by
+  obtain ⟨m, rfl⟩ := hQ
+  have h : m + m + 1 = 2 + 1 * (m + m - 1) := by omega
+  rw [h, Nat.coprime_add_mul_right_left, Nat.coprime_two_left]
+  exact ⟨m - 1, by omega⟩
+
+theorem sq_sub_one_eq {Q : ℕ} (hQ : 1 ≤ Q) : Q ^ 2 - 1 = (Q + 1) * (Q - 1) := by
+  obtain ⟨r, rfl⟩ : ∃ r, Q = r + 1 := ⟨Q - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  apply Nat.sub_eq_of_eq_add; ring
+
+/-- **`L1977 (4.2)` — proved from (3.6) and `isField_two_two_pow`.** For a Fermat prime
+`p = Q + 1`, `Q = 2^(2^k)`, the excess is 0 and `α_p = [p - 1] = ∗Q`. Everything below `∗Q` lies in
+the field of size `Q`, where `x ↦ x^p` is bijective since `gcd(p, Q - 1) = 1`. And `∗Q` fails the
+`p`-th power test: `(∗Q)^(Q-1) = 1` would mean `deg ∗Q ∣ 2^k`, but `deg ∗Q = 2^(k+1)`.
+(Also covers `k = 0`, i.e. `α_3 = ∗2`.) -/
+theorem alpha_fermat {p k : ℕ} (hp : p.Prime) (hpk : p = 2 ^ 2 ^ k + 1) :
     alpha p = ∗((p - 1 : ℕ) : Ordinal) := by
-  sorry
+  set Q : ℕ := 2 ^ 2 ^ k with hQdef
+  have hQ2 : 2 ≤ Q := by
+    calc 2 = 2 ^ 1 := by norm_num
+      _ ≤ Q := Nat.pow_le_pow_right (by norm_num) Nat.one_le_two_pow
+  have hQe : Even Q := by
+    rw [hQdef, Nat.even_pow]; exact ⟨even_two, (pow_pos two_pos _).ne'⟩
+  have hp2 : p ≠ 2 := by omega
+  have hp1 : p - 1 = Q := by omega
+  rw [hp1]
+  set β : Nimber.{0} := ∗(Q : Ordinal)
+  have hF : IsField β := isField_two_two_pow k
+  -- `∗Q` is finite, so below `κ_p ≥ ω`
+  have hβκ : β < kappa p := by
+    have hω := omega_le_kappa_odd hp hp2 one_ne_zero
+    rw [pow_one] at hω
+    refine lt_of_lt_of_le ?_ hω
+    rw [OrderIso.lt_iff_lt]; exact natCast_lt_omega0 _
+  have hβ0 : β ≠ 0 := by
+    intro h
+    have := congrArg Nimber.val h
+    simp [β] at this; omega
+  have hQQ : Q * Q = 2 ^ 2 ^ (k + 1) := by
+    rw [hQdef, ← pow_add, pow_succ]; ring_nf
+  have hdeg : deg β = 2 ^ (k + 1) :=
+    deg_natCast (by omega) (by simp [hQdef]) (by rw [← hQQ]; nlinarith)
+  have hsq : 2 ^ deg β - 1 = p * (Q - 1) := by
+    rw [hdeg, ← hQQ, (by ring : Q * Q = Q ^ 2), sq_sub_one_eq (by omega), hpk]
+  have hpd : p ∣ 2 ^ deg β - 1 := by rw [hsq]; exact dvd_mul_right _ _
+  have hdiv : (2 ^ deg β - 1) / p = Q - 1 := by rw [hsq, Nat.mul_div_cancel_left _ hp.pos]
+  -- `∗Q` is not a `p`-th power: `(∗Q)^(Q-1) = 1` would give `deg ∗Q ∣ 2^k`
+  have hnot : ∀ b < kappa p, b ^ p ≠ β := by
+    intro b hb hbp
+    have h1 := (isPthPower_iff hp hp2 hβκ hβ0 hpd).mp ⟨b, hb, hbp⟩
+    rw [hdiv] at h1
+    have h2 : β ^ 2 ^ 2 ^ k = β := by
+      rw [← hQdef, ← Nat.sub_add_cancel (by omega : 1 ≤ Q), pow_succ, h1, one_mul]
+    have h3 := (pow_two_pow_eq_self_iff _ β).mp h2
+    rw [hdeg, Nat.pow_dvd_pow_iff_le_right (by norm_num)] at h3
+    omega
+  have hmem : β ∈ {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a} := ⟨hβκ, hnot⟩
+  refine le_antisymm (csInf_le' hmem) (le_csInf ⟨_, hmem⟩ ?_)
+  -- everything below `∗Q` is a `p`-th power, since `gcd(p, Q - 1) = 1`
+  rintro a ⟨ha, hna⟩
+  by_contra hlt
+  have haβ : a < β := not_le.mp hlt
+  rcases eq_or_ne a 0 with rfl | ha0
+  · exact hna 0 ha (zero_pow hp.ne_zero)
+  have haQ : a ^ 2 ^ 2 ^ k = a := pow_eq_self_of_isField hF haβ
+  have h1 := pow_two_pow_sub_one_eq_one ha0 haQ
+  have hcop : Nat.Coprime p (2 ^ 2 ^ k - 1) := by
+    rw [hpk, ← hQdef]; exact coprime_add_one_sub_one hQe hQ2
+  obtain ⟨m, hm⟩ := exists_pow_pow_eq_of_pow_eq_one h1 hcop
+  exact hna _ ((hF.toIsRing.pow_lt haβ).trans hβκ) hm
 
 /-- **`L1977 (4.3)` — proved from (1.6)–(1.8), (2.1) and the C++-facing lemmas.**
 If `Q(f(p)) = {q}` with `q` odd, then `κ_{f(p)}` is a `p`-th power in `κ_p`, i.e. the excess

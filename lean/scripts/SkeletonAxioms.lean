@@ -21,3 +21,4 @@ open TransfiniteNim.Lenstra
 #print axioms alpha_three
 #print axioms kappaSet_two_mul_three_pow
 #print axioms rule_4_4_zero
+#print axioms alpha_fermat

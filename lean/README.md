@@ -47,6 +47,8 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `FiniteNimber.deg_natCast_of_isField` | if every `∗(2^2^n)` is a field, `2^(2^(j−1)) ≤ x < 2^(2^j)` ⇒ `deg ∗x = 2^j` | `nim_finite_degree`, used by the `kappa_set` shortcut |
 | `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
+| `Components.ExcessComp.minFac_lt` | every component of `excess(p)`'s algebra is a prime power ≥ 2 whose prime is < p | `q_set`, `primitive_components`, `finite_components` |
+| `Components.not_dvd_termCount`, `excess_test_eq_lenstra_test` | `p ∤ term_count`, so the GF(2^T) test equals Lenstra's (3.6) test in GF(2^d) for every `d ∣ T` with `p ∣ 2^d − 1` | `term_count_calc`, the `respow != one` test |
 | `Excess.isPthPower_of_root` | `κ^(ℓ^n) = a ≠ 0`, `a^(2^d) = a`, primes `p ≠ ℓ`, `p ∤ 2^d − 1` ⇒ `κ = (κ^k)^p` for some `k` | — |
 | `Excess.kappa_isPthPower` | same conclusion from `ℓ ∣ f(p)` and `ℓ ∤ d`: with Lenstra's `κ_q^q = α_ℓ` and `d = deg α_ℓ`, κ_q is a p-th power in every field containing it | the starting guess `excess1 = 1` in `important_funcs::excess` (the code comment cites this theorem) |
 | `KappaDegree.deg_kappa_eq` | ℓ odd prime, `κ^(ℓ^n) = a ≠ 0`, and `a` not an ℓ-th power in GF(2^D) (`a^(2^D) = a`, `ℓ ∣ 2^D − 1`, `a^((2^D−1)/ℓ) ≠ 1`) ⇒ `deg κ = ℓ^n · deg a` | the shortcut in `kappa_set`: deg κ_q = q · deg α_ℓ, using what `excess(ℓ)` verified |
@@ -87,7 +89,7 @@ The finished modules above don't import this file and stay sorry-free.
 | `alpha_spec`, `alpha_ne_zero`, `kappa_pow_self` | — | **proved** from the above |
 | `exists_excess` | (3.1) α_p = [κ_{f(p)} + m] | sorry |
 | `isPthPower_iff` | (3.6) the p-th power test | sorry (finite-field half is `PthPower`) |
-| `alpha_fermat` | (4.2) | sorry |
+| `alpha_fermat` | (4.2) α_p = ∗(p−1) for Fermat primes | **proved** from (3.6) and `isField_two_two_pow` |
 | `rule_4_3` | (4.3) excess ≥ 1: soundness of guess 1 | **proved** from (1.6)–(1.8), (2.1) + `Excess.excess_guess_one_sound` |
 | `alpha_three`, `kappaSet_two_mul_three_pow` | α_3 = ∗2; Q(2·3^k) = {3^k} | **proved** from (3.6), `deg_natCast`, `deg_kappa_odd` |
 | `rule_4_4_zero` | (4.4), m = 0 | **proved** from `rule_4_3` |
@@ -167,9 +169,13 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    is *not* proven, only checked (item 6 below).
 3. `excess()` tests p-th powers in GF(2^T) with T = term_count, while Lenstra tests in
    2(β) = GF(2^d), d = d(β). **Proved** (`FieldSize`): the two tests agree whenever p ∤ T/d.
-   **Not proved:** that p ∤ T/d. The argument is that every prime of T is a component prime,
-   and all of those are < p. That depends on how the C++ builds its component list, which isn't
-   modeled in Lean. It is checked for all 1023 records (item 6).
+   **Now also proved** (`Components`): p ∤ T, hence p ∤ T/d. `Components` models
+   `q_set` / `primitive_components` / `finite_components` / `term_count_calc` (the component
+   relation is the least set closed under `primitive_components`' three clauses, and
+   `degree()` stays abstract). Every component prime of `excess(p)` is < p, by induction:
+   Q-set primes divide f(p) ∣ p − 1, and finite components are powers of 2.
+   `excess_test_eq_lenstra_test` combines this with `FieldSize`. (Item 6 still checks it
+   against the records.)
 4. `excess_guess_one_sound` still assumes two things: Lenstra's relation κ_q^q = α_ℓ, and
    ℓ ∤ deg α_ℓ. Its other hypotheses (ℓ ∣ f(p), α ≠ 0, α^(2^d) = α) are now proven.
    `not_dvd_deg_sum` reduces ℓ ∤ deg α_ℓ to the same fact for each summand of α_ℓ: the
