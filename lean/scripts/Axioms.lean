@@ -30,6 +30,9 @@ open TransfiniteNim
 #print axioms kappa_lt_omega_opow_omega_opow_omega
 #print axioms pow_eq_self_of_isField
 #print axioms deg_natCast_of_isField
+#print axioms enumField_natCast
+#print axioms isField_two_two_pow
+#print axioms deg_natCast
 #print axioms mem_qSet
 #print axioms PrimComp.minFac_le
 #print axioms ExcessComp.minFac_lt

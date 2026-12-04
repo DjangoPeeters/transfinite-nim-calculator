@@ -45,6 +45,8 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Kappa.kappa_lt_kappa_of_prime_lt`, `kappa_lt_omega_opow_omega_opow_omega` | κ_{ℓ^n} < κ_p for primes ℓ < p; every κ_q < ω^(ω^ω) | — |
 | `FiniteNimber.pow_eq_self_of_isField` | if `∗N` is a field, `y^N = y` for `y < ∗N` | — |
 | `FiniteNimber.deg_natCast_of_isField` | if every `∗(2^2^n)` is a field, `2^(2^(j−1)) ≤ x < 2^(2^j)` ⇒ `deg ∗x = 2^j` | `nim_finite_degree`, used by the `kappa_set` shortcut |
+| `FiniteNimber.isField_two_two_pow` | Conway: `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`); `enumField n = ∗(2^2^n)`. Key step: `natDegree_leastNoRoots_of_finite`. Upstreaming notes in the section docstring | — |
+| `FiniteNimber.deg_natCast` | `deg_natCast_of_isField` without the hypothesis | `nim_finite_degree` |
 | `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
 | `Components.ExcessComp.minFac_lt` | every component of `excess(p)`'s algebra is a prime power ≥ 2 whose prime is < p | `q_set`, `primitive_components`, `finite_components` |
@@ -84,7 +86,7 @@ The finished modules above don't import this file and stay sorry-free.
 | Statement | L1977 | Status |
 |---|---|---|
 | `deg_ne_zero_iff_lt_closure` | Conway: `[ω^ω^ω]` = algebraic nimbers | sorry |
-| `isField_two_two_pow` | Conway / L1978 (4.1): `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`) | sorry |
+| `isField_two_two_pow` | Conway / L1978 (4.1): `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`) | **proved** (`FiniteNimber`): over a finite field the least root-free polynomial is some `X² + X + c` |
 | `isField_kappa_odd` | p. 391: κ_{p^n} is a field, p odd | sorry |
 | `isField_kappa` | p. 391 | **proved** from the two above |
 | `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | after (1.3) | **proved outright** (ordinal arithmetic in `Kappa`) |
@@ -171,8 +173,9 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
 1. `deg κ_q = q · deg α_p` for odd q is proven as `KappaDegree.deg_kappa_eq` from explicit
    hypotheses, and as `Lenstra.deg_kappa_odd` from the skeleton's (1.6), (1.7), (3.6). Those
    three are still `sorry`. The 2-power case `deg_kappa_two_pow` and the finite degrees
-   `deg_natCast` are proven from the single fact that `∗(2^2^n)` is a field, which
-   CombinatorialGames doesn't prove yet (a `proof_wanted` there), so it is `sorry` here.
+   `deg_natCast` are proven from the fact that `∗(2^2^n)` is a field (a `proof_wanted` in
+   CombinatorialGames), which is now proven too (`FiniteNimber.isField_two_two_pow`), so both
+   are `sorry`-free.
 2. By `isPthPower_of_coprime`: if `div_2_pow_min_1(p, T)` ever failed, *every* element of
    GF(2^T) would be a p-th power, so accepting the candidate there (as the old `done = true`
    did) would be wrong. By `dvd_two_pow_sub_one_iff` the branch is unreachable exactly when

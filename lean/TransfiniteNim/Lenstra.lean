@@ -52,9 +52,10 @@ theorem deg_ne_zero_iff_lt_closure (a : Nimber) : deg a ≠ 0 ↔ a < closure :=
   sorry
 
 /-- Conway (ONAG ch. 6): `∗(2^(2^n))` is a field. This is CombinatorialGames'
-`proof_wanted IsField.two_two_pow`, and the only input `FiniteNimber` needs. -/
-theorem isField_two_two_pow (n : ℕ) : IsField (∗((2 ^ 2 ^ n : ℕ) : Ordinal.{0})) := by
-  sorry
+`proof_wanted IsField.two_two_pow`. **Proved** in `FiniteNimber` (least root-free polynomial over a
+finite field is quadratic). -/
+theorem isField_two_two_pow (n : ℕ) : IsField (∗((2 ^ 2 ^ n : ℕ) : Ordinal.{0})) :=
+  TransfiniteNim.isField_two_two_pow n
 
 /-- `L1977` p. 391, odd case: `κ_{p^n}` (`p` odd) is a field. -/
 theorem isField_kappa_odd {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : n ≠ 0) :
