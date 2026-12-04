@@ -80,3 +80,24 @@ open TransfiniteNim
 #print axioms isField_kappa_of_prime_pow
 #print axioms deg_ne_zero_iff_lt
 #print axioms not_pthPower_of_primitive
+-- Phase 4: the term algebra is a tower of field extensions (TermAlgebra)
+#print axioms linearIndependent_pow_of_dvd
+#print axioms kummerStep_of_dvd
+#print axioms card_fixField
+#print axioms kummerStep_kappa
+#print axioms towerSteps_kappaSet
+#print axioms towerSteps_alpha
+#print axioms combine2_sound'
+#print axioms combine2_sound_kappaH
+#print axioms combine2_sound_alpha
+#print axioms deg_kappa_dvd_termCount
+#print axioms hD_true
+#print axioms ordTwo_dvd_termCount_excess_true
+#print axioms tower_indep
+#print axioms tower_sum_injective
+#print axioms tower_towerList
+#print axioms termBasis
+#print axioms eq_ppDivisors
+#print axioms algSet_spec
+#print axioms excess_algebra_termBasis
+#print axioms kappaSet_algebra_termBasis

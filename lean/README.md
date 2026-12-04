@@ -73,6 +73,9 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `AlphaDegree.deg_dvd_of_pow_eq` | κ^(ℓ^n) = a ⇒ deg κ ∣ ℓ^n · deg a · (ℓ − 1) | — |
 | `KummerSum.pow_two_pow_add_kummer`, `deg_add_kummer` | z ∈ E, y^r ∈ E, 1, …, y^(r−1) independent over E: Frobenius^m fixes z + y only if it fixes both, so `deg(z + y) = lcm(deg z, deg y)` | ties in `combine_deg_vals` |
 | `KummerSum.combine2_sound` | `combine_deg_vals` without the unique-maximum condition is sound for sums built by Kummer steps | the default tie rule (`NIM_STRICT_TIES` restores the old one) |
+| `TermAlgebra.combine2_sound_kappaH`, `combine2_sound_alpha` | the sums κ(g) = Σ κ_q and α_p = F + Σ κ_q *are* Kummer-step sums (`towerSteps_kappaSet`, `towerSteps_alpha`), so the tie rule is sound with no assumption | the default tie rule |
+| `TermAlgebra.hD_true`, `ordTwo_dvd_termCount_excess_true` | with true degrees and excesses, `deg κ(g) ∣ T_g`, so `f(p) ∣ T` unconditionally | caveat 2 |
+| `TermAlgebra.termBasis`, `excess_algebra_termBasis`, `kappaSet_algebra_termBasis` | the C++ terms (mixed-radix monomials ∏ κ_c^(e_c), components sorted by (prime, exponent)) are an 𝔽₂-basis of GF(2^T); the components are the prime-power divisors of T | `impartial_term_algebra` is a field, with the `kappa_table` reductions |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
 
@@ -190,7 +193,8 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    (`Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one`), given one
    assumption about the algebra: each `degree(κ(g))` divides the term count T_g of the algebra
    it is computed in. That holds whenever `impartial_term_algebra` really is GF(2^T_g)
-   (`deg_dvd_of_card`), a Phase 4 correctness property. Degrees from the shortcut and from
+   (`deg_dvd_of_card`), a Phase 4 correctness property. **Now proved** for the true degrees
+   (`TermAlgebra.hD_true`, `ordTwo_dvd_termCount_excess_true`, given the true excesses). Degrees from the shortcut and from
    `degree_kappa_records.txt` are the same numbers, so they satisfy it too. The proof follows
    `kappa_set`: the prime-power part q of h either stays in the Q-set (its chain ℓ, …, q gives
    q ∣ T) or is dropped because q ∣ deg κ(h/q) ∣ T_{h/q} ∣ T. Item 6 still checks it on the
@@ -256,11 +260,11 @@ on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
   α_ℓ = finite summand + Σ κ_q (ascending primes), are built by Kummer steps of the algebra's
   monomial basis: 1, κ_q, …, κ_q^(q−1) are independent over the subfield E of smaller-prime
   components, and κ_q^q = α ∈ E. If Frobenius^m fixes z + y (z ∈ E, y = κ_q), comparing
-  coefficients of y^(2^m) = b^k · y^s forces s = 1, so it fixes both. This assumes the
-  algebra's term basis really is a basis of a field, the same assumption as caveat 2.
+  coefficients of y^(2^m) = b^k · y^s forces s = 1, so it fixes both. **Proved** for these
+  sums (`TermAlgebra.towerSteps_kappaSet`, `towerSteps_alpha`): over E = GF(2^d),
+  d = lcm(deg z, deg α_ℓ), κ_q^q = α_ℓ ∈ E and ℓ ∤ d, so degree counting gives [E(κ_q) : E] = q.
   `NIM_STRICT_TIES=1` falls back to trusting only a unique maximum
-  (`Degree.factorization_deg_sum_of_unique_max`), which needs no assumption about the
-  algebra. Either way this is applied recursively through α_ℓ.
+  (`Degree.factorization_deg_sum_of_unique_max`). Either way this is applied recursively through α_ℓ.
 - A finite nimber F ≥ 2 has degree 2^j, with j minimal such that F < 2^(2^j). This is Conway's
   field structure of the finite nimbers. Proved as `DegreeShortcut.deg_finite_summand`
   (including the C++ `j` loop, `finJ_spec`) *from* that field structure, which is **still
@@ -356,10 +360,18 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
 - Also upstreamable: `FermatSquare` (`F² = F + F/2` and `F/2 = ∏_{i<m} F_i`), the formula CGT's
   `Nimber/Nat.lean` multiplication algorithm uses (its "TODO: prove correctness"). Same
   generalization as above applies (`exists_sq_eq`, `sq_eq_add_of_asData` for any finite field).
-- Phase 4 (started): Lenstra's definition of α_p over `Nimber`, and correctness of the
-  `kappa_set` / `primitive_components` / `finite_components` construction. In particular,
-  that `impartial_term_algebra`'s term basis is a basis of a field (a tower of Kummer steps):
-  `Components` (caveat 2) and `KummerSum` (ties) take this as a hypothesis.
+- Phase 4 (done): Lenstra's definition of α_p over `Nimber`, and correctness of the
+  `kappa_set` / `primitive_components` / `finite_components` construction.
+  - Done: `impartial_term_algebra`'s term basis is a basis of a field (`TermAlgebra`). The tower
+    `towerList T` adds the components in C++ order. Each step adds κ_{ℓ^n} by its `kappa_table`
+    rule over E = GF(2^(T/ℓ)), and `d(κ_{ℓ^n}) = ℓ^n d(α_ℓ)` forces `[E(κ) : E] = ℓ`
+    (`linearIndependent_pow_of_dvd`, plain degree counting). So the T terms have distinct
+    subset sums, and those sums are all of GF(2^T) (`termBasis`). The C++ algebras for
+    `excess(p)` and `kappa_set(g)` have this form (`algSet_spec`): their components are the
+    prime-power divisors of T, and T is α-closed. This discharges the hypotheses of
+    `Components` (caveat 2: `hD_true`) and `KummerSum` (ties: `combine2_sound_kappaH`,
+    `combine2_sound_alpha`). The only inputs are that `degree()` and `excess()` returned the
+    true values for smaller arguments, which is the induction the C++ runs.
   - Done: `Lenstra.alpha_eq_oddSum_add_finiteSummand` (sorry-free, given the excess m): the
     α_p that `excess()` tests, i.e. the sum of the odd κ_q (q ∈ Q(f(p))) plus the bits of
     `finite_summand(p, m) = 2^(q₀/2) + m`, is α_p = [κ_{f(p)} + m]. Key lemma

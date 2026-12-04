@@ -32,7 +32,8 @@ algebra built for `kappa_set(g)`, which is where the C++ computes it. That holds
 algebra is the field `GF(2^T)` (`deg_dvd_of_card`), i.e. it is a correctness property of
 `impartial_term_algebra`, not of the recursion. The proof follows `kappa_set`: the prime-power
 part `q` of `h` either stays in the Q-set (its chain `ℓ, …, q` gives `q ∣ T`) or is dropped
-because `q ∣ D(h/q) ∣ T(h/q)`.
+because `q ∣ D(h/q) ∣ T(h/q)`. **`hD` is proved** in `TermAlgebra` (`hD_true`) for the true
+degrees, given the true excesses: `ordTwo_dvd_termCount_excess_true`.
 -/
 
 namespace TransfiniteNim

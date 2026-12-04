@@ -175,13 +175,15 @@ namespace important_funcs {
         //  - v_l0(deg(a + b + ...)) = max of the terms' valuations, even when several terms
         //    attain it: the sums here (kappa(g) = kappa_q1 + kappa_q2 + ..., alpha_p = F + kappa_q1
         //    + ..., ascending primes) are built by Kummer steps of the algebra's monomial basis, so
-        //    deg(z + y) = lcm(deg z, deg y) (Lean KummerSum.lean, `deg_add_kummer`). This relies on
-        //    impartial_term_algebra's basis really being a basis of a field. Set
+        //    deg(z + y) = lcm(deg z, deg y) (Lean KummerSum.lean, `deg_add_kummer`). Lean proves
+        //    these sums are Kummer steps (TermAlgebra.lean, `towerSteps_kappaSet`,
+        //    `towerSteps_alpha`, `combine2_sound_kappaH`, `combine2_sound_alpha`), and that
+        //    impartial_term_algebra's term basis is a basis of GF(2^T) (`termBasis`). Set
         //    NIM_STRICT_TIES=1 to only trust a unique maximum (Lean
-        //    `factorization_deg_sum_of_unique_max`), which needs no assumption about the algebra;
+        //    `factorization_deg_sum_of_unique_max`);
         //  - a finite nimber F >= 2 has degree 2^j, j minimal with F < 2^(2^j) (Lean
         //    `deg_finite_summand`, from Conway's fact that the nimbers below 2^(2^j) form the
-        //    field GF(2^(2^j)); that fact itself is still assumed in Lean).
+        //    field GF(2^(2^j)), proved as `FiniteNimber.isField_two_two_pow`).
         // Every value computed below is an upper bound on the true valuation; `exact` records
         // whether it is also equal to it.
         // The bookkeeping (combine_deg_vals, kappa_q_deg_val, valuation, the j loop and both
