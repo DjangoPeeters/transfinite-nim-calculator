@@ -14,7 +14,10 @@
 #include "../src/misc.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <random>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -25,6 +28,23 @@ using important_funcs::excess;
 using important_funcs::q_set;
 using std::cout;
 using std::vector;
+
+// A fresh, empty logs directory for one test (acutest runs each test in its own process), so
+// nothing is read from a cache left by an earlier run: every excess / Q-set / algebra value below
+// is really computed. Never the repo's real logs/, which holds genuinely accumulated data.
+static std::string fresh_logs_dir() {
+    ensure_dir_exists("test_logs");
+    char tmpl[] = "test_logs/run_XXXXXX";
+    char* dir = mkdtemp(tmpl);
+    TEST_ASSERT(dir != nullptr);
+    return std::string(dir);
+}
+
+static void remove_logs_dir(const std::string& dir) {
+    if (std::system(("rm -rf '" + dir + "'").c_str()) != 0) {
+        cout << "warning: could not remove " << dir << "\n";
+    }
+}
 
 void test_miscelaneous(void) {
     TEST_CHECK(strtou16("123") == (uint16_t)123);
@@ -162,6 +182,8 @@ void test_www(void) {
 }
 
 void test_www_nim(void) {
+    logs_dir = fresh_logs_dir(); // alpha() computes excesses; never use the real logs/
+    important_funcs::init();
     TEST_CHECK(alpha(2).result == 0);
     TEST_CHECK(alpha(3).result == 2);
     TEST_CHECK(alpha(5).result == 4);
@@ -191,23 +213,30 @@ void test_www_nim(void) {
     TEST_CHECK(www_nim_pow(ww(), 4) == ww()*2);
     TEST_CHECK(www_nim_pow(www(), 5) == 4);
     TEST_CHECK(www_nim_pow(www()*ww(), 15) == 9);
+
+    remove_logs_dir(logs_dir);
 }
 
 void test_important_funcs(void) {
-    // A fresh, gitignored directory of our own — never the repo's real logs/, which has
-    // genuinely accumulated data. init() would otherwise load that real cache and these tests
-    // would just be checking "the committed file has the right value" instead of "the
-    // computation itself produces the right value".
-    logs_dir = "test_logs";
+    logs_dir = fresh_logs_dir();
     important_funcs::init();
-    TEST_CHECK(excess(2).result == 0);
-    TEST_CHECK(excess(3).result == 0);
-    TEST_CHECK(excess(5).result == 0);
-    TEST_CHECK(excess(7).result == 1);
-    TEST_CHECK(excess(11).result == 1);
-    TEST_CHECK(excess(13).result == 0);
-    TEST_CHECK(excess(17).result == 0);
-    TEST_CHECK(excess(19).result == 4);
+
+    // Excess of alpha_p over kappa_{f(p)}: Lenstra's table (4.1) for p < 43, the logs beyond.
+    const vector<std::pair<uint16_t, uint8_t>> expected_excess{
+        {2, 0}, {3, 0}, {5, 0}, {7, 1}, {11, 1}, {13, 0}, {17, 0}, {19, 4}, {23, 1}, {29, 0},
+        {31, 1}, {37, 0}, {41, 1}, {43, 1}, {47, 1}, {53, 1}};
+    for (const auto& pe : expected_excess) {
+        const excess_return first = excess(pe.first);
+        TEST_CHECK(!first.failed);
+        TEST_CHECK_(first.result == pe.second, "excess(%u) = %u, expected %u",
+                    (unsigned)pe.first, (unsigned)first.result, (unsigned)pe.second);
+        TEST_CHECK_(!first.used_cache, "excess(%u) was computed, not cached", (unsigned)pe.first);
+        const excess_return again = excess(pe.first); // now from the in-process cache
+        TEST_CHECK(again.result == first.result);
+        if (pe.first != 2) { // excess(2) = 0 is a constant, never cached
+            TEST_CHECK_(again.used_cache, "excess(%u) cached on second call", (unsigned)pe.first);
+        }
+    }
 
     TEST_CHECK(q_set(2).second == vector<uint16_t>{});
     TEST_CHECK(q_set(3).second == vector<uint16_t>{2});
@@ -217,30 +246,117 @@ void test_important_funcs(void) {
     TEST_CHECK(q_set(13).second == vector<uint16_t>({4, 3}));
     TEST_CHECK(q_set(17).second == vector<uint16_t>{8});
     TEST_CHECK(q_set(19).second == vector<uint16_t>{9});
+    TEST_CHECK(q_set(31).second == vector<uint16_t>{5});   // f(31) = 5
+    TEST_CHECK(q_set(37).second == vector<uint16_t>({4, 9})); // f(37) = 36
+
+    remove_logs_dir(logs_dir);
+}
+
+// --- impartial_term_algebra checks ---------------------------------------------------------
+
+static term_array alg_add(const term_array& a, const term_array& b) {
+    term_array r(a);
+    b.for_each_set_bit([&](uint32_t i) { r.flip(i); });
+    return r;
+}
+
+static term_array alg_one(uint32_t term_count) {
+    term_array r(term_count);
+    r.set(0);
+    return r;
+}
+
+static bool alg_eq(const term_array& a, const term_array& b) { return !(a != b); }
+
+static bool alg_is_zero(const term_array& a) { return a.recompute_bit_count() == 0; }
+
+// A random element with up to `max_terms` terms (deterministic: fixed-seed generator).
+static term_array alg_random(uint32_t term_count, std::mt19937& rng, unsigned max_terms) {
+    term_array r(term_count);
+    const unsigned k = 1 + rng() % max_terms;
+    for (unsigned j = 0; j < k; j++) r.flip(rng() % term_count);
+    return r;
+}
+
+// The nimber a term array stands for, computed with the independent www_nim arithmetic: term t
+// is the monomial prod_i kappa(c_i)^(e_i), e_i the mixed-radix digits of t.
+static www alg_to_www(const impartial_term_algebra& algebra, const term_array& a) {
+    const vector<uint16_t>& comps = algebra.get_q_components();
+    const uint32_t* basis = algebra.get_basis();
+    www sum(0u);
+    a.for_each_set_bit([&](uint32_t t) {
+        www mono(1u);
+        for (size_t i = 0; i < comps.size(); i++) {
+            const uint32_t radix = basis[i + 1] / basis[i];
+            const uint32_t e = (t / basis[i]) % radix;
+            if (e != 0) mono = www_nim_mul(mono, www_nim_pow(kappa(comps[i]), e));
+        }
+        sum = www_nim_add(sum, mono);
+    });
+    return sum;
+}
+
+// Field and consistency checks on the algebra generated by the kappa(q), q in `components`
+// (which must be closed under primitive_components). `cross_terms` bounds the size of the
+// random elements that are also cross-checked against www_nim (that arithmetic is slow).
+static void check_algebra(vector<uint16_t> components, unsigned samples, unsigned cross_terms) {
+    ring_buffer_calculation_queue log_queue;
+    std::atomic<bool> calculation_done{false};
+    impartial_term_algebra algebra(log_queue, calculation_done, components);
+    calculation_logger logger(log_queue, calculation_done, logs_dir + "/calculation.log");
+
+    const uint32_t T = algebra.get_term_count();
+    TEST_ASSERT(T != 0); // construction succeeded
+    TEST_CHECK(T == term_count_calc(components));
+    const cpp_int field_size = cpp_int(1) << T;
+    const term_array one = alg_one(T);
+    std::mt19937 rng(12345u + T);
+
+    // Generators: kappa(q)^l is what Lenstra says, checked in www_nim (independent of the table).
+    const vector<uint16_t>& comps = algebra.get_q_components();
+    const uint32_t* basis = algebra.get_basis();
+    for (size_t i = 0; i < comps.size(); i++) {
+        term_array k(T);
+        k.set(basis[i]);
+        TEST_CHECK(alg_to_www(algebra, k) == kappa(comps[i]));
+        const uint16_t l = (uint16_t)(basis[i + 1] / basis[i]);
+        TEST_CHECK_(alg_to_www(algebra, algebra.power(k, l)) == www_nim_pow(kappa(comps[i]), l),
+                    "kappa(%u)^%u", (unsigned)comps[i], (unsigned)l);
+    }
+
+    for (unsigned s = 0; s < samples; s++) {
+        const term_array a = alg_random(T, rng, 1 + T / 3);
+        const term_array b = alg_random(T, rng, 1 + T / 3);
+        const term_array c = alg_random(T, rng, 1 + T / 3);
+        const term_array ab = algebra.multiply(a, b);
+        TEST_CHECK(alg_eq(ab, algebra.multiply(b, a)));                                // commutative
+        TEST_CHECK(alg_eq(algebra.multiply(ab, c), algebra.multiply(a, algebra.multiply(b, c)))); // associative
+        TEST_CHECK(alg_eq(algebra.multiply(a, alg_add(b, c)),
+                          alg_add(ab, algebra.multiply(a, c))));                          // distributive
+        TEST_CHECK(alg_eq(algebra.multiply(a, one), a));                               // unit
+        TEST_CHECK(alg_eq(algebra.square(a, true), algebra.multiply(a, a)));
+        TEST_CHECK(alg_eq(algebra.power(a, field_size), a));                           // a^(2^T) = a
+        if (!alg_is_zero(a)) {
+            TEST_CHECK(alg_eq(algebra.power(a, field_size - 1), one));                // a field
+        }
+        // Products agree with www_nim on small elements.
+        const term_array x = alg_random(T, rng, cross_terms);
+        const term_array y = alg_random(T, rng, cross_terms);
+        TEST_CHECK(alg_to_www(algebra, algebra.multiply(x, y)) ==
+                   www_nim_mul(alg_to_www(algebra, x), alg_to_www(algebra, y)));
+    }
 }
 
 void test_impartial_term_algebra(void) {
-    logs_dir = "test_logs"; // see test_important_funcs() for why
+    logs_dir = fresh_logs_dir();
     important_funcs::init();
-    vector<uint16_t> q_components{2, 4, 3, 5}; // closed under primitive_components
 
-    // Shared resources
-    ring_buffer_calculation_queue log_queue;
-    std::atomic<bool> calculation_done{false};
+    check_algebra({2, 4, 3, 5}, 20, 4);       // kappa(5)^5 = alpha_5 = 4
+    check_algebra({2, 3, 7}, 20, 4);          // alpha_7 = omega + 1 (excess 1)
+    check_algebra({2, 4, 3, 9, 19}, 6, 2);    // alpha_19 = omega^3 + 4 (excess 4)
+    check_algebra({2, 4, 8, 16}, 10, 4);      // finite field 2^(2^4)
 
-    // Create objects
-    impartial_term_algebra algebra(log_queue, calculation_done, q_components); //TODO make constructor faster?
-    calculation_logger logger(log_queue, calculation_done, logs_dir + "/calculation.log");
-
-    cpp_int poww = cpp_int(1) << algebra.get_term_count();
-    term_array random(algebra.get_term_count());
-    for (int i = 0; i < 8; i++) {
-        random.set(1+i);
-        random.set(2+i);
-        random.set(3+i);
-
-        TEST_CHECK(!(algebra.power(random, poww) != random));
-    }
+    remove_logs_dir(logs_dir);
 }
 
 // should we constants.hpp, calculation_logger.hpp, ring_buffer_queue.hpp?
@@ -253,7 +369,7 @@ TEST_LIST = {
     { "test kappa components", test_kappa_component },
     { "test ordinals below w^w", test_ww },
     { "test ordinals below w^(w^w)", test_www },
-    { "test nimbers below w^(w^w)", test_fin_nim },
+    { "test nimbers below w^(w^w)", test_www_nim },
     { "test important functions", test_important_funcs },
     { "test impartial term algebra", test_impartial_term_algebra },
     { NULL, NULL }     /* zeroed record marking the end of the list */
