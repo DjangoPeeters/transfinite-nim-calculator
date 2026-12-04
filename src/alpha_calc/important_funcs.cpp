@@ -495,8 +495,10 @@ namespace important_funcs {
             + " and term_count = " + to_string(term_count_calc(components)));
 
         // Starting guess. The loop below only counts *up*, so every value below the guess is
-        // assumed (never checked) to make the candidate a p-th power — this is a correctness
-        // assumption, not just a speed-up:
+        // assumed (never checked) to make the candidate a p-th power. Both guesses are proved
+        // sound (lean/TransfiniteNim/ExcessSearch.lean `guess_le`, from Lenstra.lean `rule_4_3`
+        // and `rule_4_4`), and the whole search is proved to return Lenstra's excess
+        // (`isSearchResult_iff`, `cpp_excess_correct`):
         //  - guess 1 (Q-set = {q}, q = l^n odd): kappa_q itself is a p-th power. Proved in
         //    lean/TransfiniteNim/Excess.lean (`kappa_isPthPower`) from Lenstra's kappa_q^q = alpha_l
         //    and l ∤ deg(alpha_l). The latter is proved for the alpha this code assembles
@@ -622,9 +624,9 @@ namespace important_funcs {
                 // provided p does not divide T/d (`pow_test_eq_of_not_dvd`,
                 // `pow_test_eq_one_of_not_dvd`); `respow != one` means "not a p-th power in
                 // GF(2^T)" (PthPower.lean, `isPthPower_iff_pow_eq_one`).
-                // NOT PROVED, only checked on all records (lean/scripts/check_conjectures.py,
-                // section 5): p ∤ T/d, argued from every prime factor of T being a component
-                // prime < p. (In the records T = d always.)
+                // Also PROVED: p ∤ T, every component prime being < p
+                // (ExcessSearch.lean `not_dvd_trialT`), so the C++ test is Lenstra's
+                // (`cppTest_iff`).
                 term_array one(respow.capacity_bits);
                 one.set(0);
                 if (respow != one) done = true;
@@ -635,8 +637,8 @@ namespace important_funcs {
                 // The branch should be unreachable: p | 2^T - 1 ⇔ f(p) | T (PROVED:
                 // Basic.lean `dvd_two_pow_sub_one_iff`), and f(p) | T because the algebra
                 // contains kappa_{f(p)}, whose degree is divisible by f(p) (Lenstra 1977, §2).
-                // That last step is NOT PROVED in Lean, only checked on all records
-                // (check_conjectures.py, section 5). Hence a hard error rather than a guess.
+                // PROVED in Lean (ExcessSearch.lean `dvd_two_pow_trialT_sub_one`, from
+                // TermAlgebra.lean `hD_true`). Kept as a hard error rather than a guess.
                 calc_trace::log(what + ": p = " + to_string(p) + " does not divide 2^T - 1 (T = term_count = "
                     + to_string(algebra.get_term_count()) + ", f(p) = " + to_string(fp)
                     + "), so every element of GF(2^T) is a p-th power and no candidate can be certified"

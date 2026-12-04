@@ -15,8 +15,10 @@ Proved here, for any field (the finite-field meaning of each side is
 * `pow_test_eq_one_of_not_dvd`: if `p ∤ 2^d - 1` (so `β` is a `p`-th power in `2(β)`) but
   `p ∣ 2^T - 1`, the C++ test also returns `1` ("is a `p`-th power"). Again the same answer.
 
-**Not proved** (the C++ side relies on these, and they are only checked against the records by
-`scripts/check_conjectures.py`, section 5):
+The C++ side also relies on the two facts below. They were first only checked against the records
+(`scripts/check_conjectures.py`, section 5). **Both are now proved**: `Components.not_dvd_termCount`
+and `ExcessSearch.not_dvd_trialT` for `p ∤ r`, and `TermAlgebra.hD_true` with
+`ExcessSearch.dvd_two_pow_trialT_sub_one` for `f(p) ∣ T`.
 
 * `p ∤ r`. Argument: every prime factor of `T` is a component prime, and all component primes
   are `< p`. That depends on how `excess()` builds its component list.

@@ -75,6 +75,9 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `KummerSum.combine2_sound` | `combine_deg_vals` without the unique-maximum condition is sound for sums built by Kummer steps | the default tie rule (`NIM_STRICT_TIES` restores the old one) |
 | `TermAlgebra.combine2_sound_kappaH`, `combine2_sound_alpha` | the sums κ(g) = Σ κ_q and α_p = F + Σ κ_q *are* Kummer-step sums (`towerSteps_kappaSet`, `towerSteps_alpha`), so the tie rule is sound with no assumption | the default tie rule |
 | `TermAlgebra.hD_true`, `ordTwo_dvd_termCount_excess_true` | with true degrees and excesses, `deg κ(g) ∣ T_g`, so `f(p) ∣ T` unconditionally | caveat 2 |
+| `ExcessSearch.cppTest_iff` | the C++ stopping test `cand^((2^T−1)/p) ≠ 1` in the trial algebra holds iff `cand = [κ_{f(p)} + m]` (`cand_eq`) is not a p-th power below κ_p | each iteration of the `excess` loop |
+| `ExcessSearch.guess_le`, `isSearchResult_iff` | the starting guess is at most the excess, and the first m ≥ guess passing the test is exactly Lenstra's excess (given the true excesses of smaller primes) | `important_funcs::excess` |
+| `ExcessSearch.cpp_excess_correct` | by strong induction over primes: every excess the C++ returns is Lenstra's, assuming only (3.1) (existence, which makes the search terminate) | `excess_records.txt` |
 | `TermAlgebra.termBasis`, `excess_algebra_termBasis`, `kappaSet_algebra_termBasis` | the C++ terms (mixed-radix monomials ∏ κ_c^(e_c), components sorted by (prime, exponent)) are an 𝔽₂-basis of GF(2^T); the components are the prime-power divisors of T | `impartial_term_algebra` is a field, with the `kappa_table` reductions |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
@@ -360,6 +363,15 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
 - Also upstreamable: `FermatSquare` (`F² = F + F/2` and `F/2 = ∏_{i<m} F_i`), the formula CGT's
   `Nimber/Nat.lean` multiplication algorithm uses (its "TODO: prove correctness"). Same
   generalization as above applies (`exists_sq_eq`, `sq_eq_add_of_asData` for any finite field).
+- Phase 5 (done): `excess()` returns Lenstra's excess (`ExcessSearch`). In the trial algebra for
+  candidate m, the C++ test is Lenstra's (3.6) test (`cppTest_iff`: `p ∤ T`, `f(p) ∣ T`, d ∣ T).
+  The candidate is [κ_{f(p)} + m] (`cand_eq`). Every candidate below the excess is a p-th
+  power by the definition of α_p, and the starting guesses are sound ((4.3), (4.4)). So the
+  loop returns exactly the excess (`isSearchResult_iff`). Strong induction over primes gives
+  `cpp_excess_correct`: the recorded excesses are Lenstra's, and `ExcessTrue` (the hypothesis of
+  `TermAlgebra`) holds for them. The only remaining input is (3.1), the existence of the excess,
+  which makes the search terminate. `cpp_excess_correct_of_3_4` supplies it from
+  `exists_excess`, so it rests on the (3.4) `sorry`.
 - Phase 4 (done): Lenstra's definition of α_p over `Nimber`, and correctness of the
   `kappa_set` / `primitive_components` / `finite_components` construction.
   - Done: `impartial_term_algebra`'s term basis is a basis of a field (`TermAlgebra`). The tower

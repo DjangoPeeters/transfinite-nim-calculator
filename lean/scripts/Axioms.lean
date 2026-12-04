@@ -101,3 +101,14 @@ open TransfiniteNim
 #print axioms algSet_spec
 #print axioms excess_algebra_termBasis
 #print axioms kappaSet_algebra_termBasis
+-- Phase 5: C++ excess() returns Lenstra's excess (ExcessSearch)
+#print axioms cand_eq
+#print axioms cand_lt_kappa
+#print axioms deg_cand_dvd
+#print axioms not_dvd_trialT
+#print axioms dvd_two_pow_trialT_sub_one
+#print axioms cppTest_iff
+#print axioms isPthPower_cand_iff
+#print axioms guess_le
+#print axioms isSearchResult_iff
+#print axioms cpp_excess_correct

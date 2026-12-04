@@ -3,6 +3,7 @@
 -- Proved-from-skeleton results (kappaH_eq_sum, kappa_pow_self, rule_4_3) show which
 -- unproved facts they rest on only indirectly; `lemma_2_5` must stay sorry-free.
 import TransfiniteNim.Lenstra
+import TransfiniteNim.ExcessSearch
 open TransfiniteNim.Lenstra
 #print axioms lemma_2_5
 #print axioms kappaH_eq_oddSum_add
@@ -39,3 +40,4 @@ open TransfiniteNim.Lenstra
 #print axioms three_pow_dvd_two_pow_add_one
 #print axioms exists_pow_eq_of_pow_eq
 #print axioms alpha_fermat
+#print axioms TransfiniteNim.cpp_excess_correct_of_3_4
