@@ -12,10 +12,16 @@ Reads the C++ calculator's record files (default: ../logs relative to the repo r
        deg(kappa(g))  = lcm(deg(kappa_q) for q in kappa_set(g))
      where the finite part is 2^(q0/2) + excess (q0 = the 2-power in Q(p), if any), a finite nimber
      whose degree is the least 2^j with x < 2^(2^j).
-     The lcm step is only *provable* when, at every prime l, the l-adic valuation of the degree is
-     attained by exactly one summand (see Lean `TransfiniteNim.Degree`); the script reports whether
-     that "unique max valuation" condition held at every lcm step, i.e. whether the record is
-     covered by the theorem rather than merely agreeing with the formula.
+     The whole model is now PROVED in Lean: deg(kappa_q) is `Lenstra.deg_kappa_two_pow` /
+     `deg_kappa_odd`, and the lcm steps hold even with tied valuations because these sums are
+     Kummer-step sums (`KummerSum.deg_add_kummer`, `TermAlgebra.towerSteps_kappaSet`,
+     `towerSteps_alpha`). The script still reports where the older "unique max valuation"
+     condition (`Degree.factorization_deg_sum_of_unique_max`) fails, i.e. which records need the
+     tie theorem.
+
+Sections 4 and 5 check hypotheses that Lean has since proved (`ExcessSearch.guess_le`,
+`not_dvd_trialT`, `dvd_two_pow_trialT_sub_one`); they are kept as regression checks of the
+records.
 
   3. Q-set reconstruction: recomputing kappa_set(f(p)) using the lcm-model degree in place of the
      brute-force `degree()` — does it reproduce every recorded Q-set?
@@ -227,7 +233,7 @@ def main():
     print(f"  agree {agree}/{total}; skipped {len(skipped)} (missing records for a needed prime)")
     if disagree:
         print(f"  disagreements (g, recorded, predicted): {disagree[:20]}")
-    print(f"  lcm steps lacking the unique-max-valuation condition: {sorted(m.unprovable)[:20]}"
+    print(f"  lcm steps with a tied valuation (need KummerSum, proved): {sorted(m.unprovable)[:20]}"
           f" ({len(m.unprovable)} total)")
     print()
 
@@ -250,11 +256,12 @@ def main():
     print(f"  agree {ok}/{ok + len(bad)}; skipped {skip}")
     if bad:
         print(f"  mismatches (p, recorded, predicted): {bad[:20]}")
-    print(f"  lcm steps lacking the condition: {len(m2.unprovable)}")
+    print(f"  lcm steps with a tied valuation (need KummerSum, proved): {len(m2.unprovable)}")
     print()
 
     # --- 4. hypotheses of Lean `Excess.kappa_isPthPower` --------------------------------------
-    print("== 4. hypotheses of Excess.kappa_isPthPower (S = kappa_q is a p-th power, so guess 1 is sound)")
+    print("== 4. hypotheses of Excess.kappa_isPthPower (S = kappa_q is a p-th power, so guess 1 is sound;"
+          " proved in general: Lenstra.rule_4_3, ExcessSearch.guess_le)")
     print("     needs l | f(p) and l not dividing d = deg(alpha_l), where q = l^n is the single odd element of Q(p)")
     cases, fails, all_small = 0, [], True
     for p in primes:
@@ -280,8 +287,9 @@ def main():
     # --- 5. field size T = term_count used by excess() ----------------------------------------
     # Rebuilds excess()'s component list (primitive_components of each q in Q(p), plus
     # finite_components) and T = product of the component primes (term_count_calc). The facts
-    # below are what FieldSize.lean does NOT prove but the C++ relies on.
-    print("== 5. field size T = term_count in excess() (unproved facts behind FieldSize.lean)")
+    # below are what the C++ relies on beyond FieldSize.lean; all are now proved in Lean
+    # (ExcessSearch.not_dvd_trialT, dvd_two_pow_trialT_sub_one, deg_cand_dvd).
+    print("== 5. field size T = term_count in excess() (facts behind FieldSize.lean, proved in ExcessSearch)")
 
     def fin_comps(p):
         Q = qsets[p]

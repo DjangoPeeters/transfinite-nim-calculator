@@ -633,11 +633,11 @@ theorem kappaH_eq_sum {h : ℕ} (hh : 2 ≤ h) :
     · have hg := mem_kappaSet.two_le_div_of_ne hc
       have hlt : h / maxPowMinPrimeDiv h < h :=
         Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
-      rw [kappaH_eq hc.1 hc.2, if_pos hdvd, ih _ hlt hg]
+      rw [kappaH_eq hc.1 hc.2, ite_eq_left hdvd, ih _ hlt hg]
     · have hg := mem_kappaSet.two_le_div_of_ne hc
       have hlt : h / maxPowMinPrimeDiv h < h :=
         Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
-      rw [kappaH_eq hc.1 hc.2, if_neg hdvd, ih _ hlt hg, List.map_cons, List.sum_cons, add_comm]
+      rw [kappaH_eq hc.1 hc.2, ite_eq_right hdvd, ih _ hlt hg, List.map_cons, List.sum_cons, add_comm]
     · have hqh : maxPowMinPrimeDiv h = h := by
         by_contra hne; exact hc ⟨hh, hne⟩
       have hpp : IsPrimePow h := hqh ▸ isPrimePow_maxPowMinPrimeDiv hh
@@ -878,12 +878,12 @@ theorem kappaH_eq_oddSum_add {h : ℕ} (hh : 2 ≤ h) :
   by_cases hqh : maxPowMinPrimeDiv h = h
   · -- `h = 2^e`
     have hQ : kappaSet degKappaH h = [h] := by
-      rw [kappaSet, dif_neg (by rintro ⟨-, h'⟩; exact h' hqh)]
+      rw [kappaSet, dite_eq_right (by rintro ⟨-, h'⟩; exact h' hqh)]
     have hh2 : h = 2 ^ e := hqh.symm.trans hqe
     rw [hQ, kappaH_prime_pow (hqh ▸ isPrimePow_maxPowMinPrimeDiv hh)]
     have hodd : oddSum [h] = 0 := by simp [oddSum, heven]
     refine ⟨?_, 0, by rw [hodd]; simp⟩
-    rw [hodd, headFin, if_pos heven]
+    rw [hodd, headFin, ite_eq_left heven]
     conv_lhs => rw [hh2, hκq]
     simp [hh2]
   · -- `h = 2^e g`, `g` odd
@@ -900,7 +900,7 @@ theorem kappaH_eq_oddSum_add {h : ℕ} (hh : 2 ≤ h) :
     obtain ⟨z, hz⟩ := omega_dvd_kappaH_odd hg hgodd
     have hKS : kappaSet degKappaH h = if maxPowMinPrimeDiv h ∣ degKappaH g
         then kappaSet degKappaH g else maxPowMinPrimeDiv h :: kappaSet degKappaH g := by
-      rw [kappaSet, dif_pos ⟨hh, hqh⟩]
+      rw [kappaSet, dite_eq_left ⟨hh, hqh⟩]
     rw [hKS, kappaH_eq hh hqh]
     split_ifs with hd
     · refine ⟨?_, z, by rw [hsumS, hz]⟩
@@ -909,7 +909,7 @@ theorem kappaH_eq_oddSum_add {h : ℕ} (hh : 2 ≤ h) :
         rw [← hsumS, oddSum, oddSum, List.filter_cons_of_neg (by rw [hqe]; simp [he])]
       refine ⟨?_, z, by rw [hoddq, hz]⟩
       have he0 : 0 < e := Nat.pos_of_ne_zero he
-      rw [hoddq, headFin, if_pos (by rw [hqe]; simp [he0]), hqe]
+      rw [hoddq, headFin, ite_eq_left (by rw [hqe]; simp [he0]), hqe]
       have hg' : h / 2 ^ e = g := by rw [hgdef, hqe]
       rw [hg', hκq, hz, isGroup_omega.mul_add_eq_of_lt' (natCast_lt_omega0 _) z, ← hz, of_val]
 
@@ -1105,9 +1105,9 @@ theorem kappaSet_two_mul_three_pow {k : ℕ} (hk : 1 ≤ k) :
     rw [degKappaH, kappaH_prime_pow (Nat.prime_three.isPrimePow.pow hk0),
       deg_kappa_odd Nat.prime_three (by norm_num) hk, deg_alpha_three]
     exact dvd_mul_left 2 _
-  rw [kappaSet, dif_pos ⟨by omega, by rw [maxPowMinPrimeDiv_two_mul_three_pow]; omega⟩]
-  simp only [maxPowMinPrimeDiv_two_mul_three_pow, hdiv, if_pos hdeg]
-  rw [kappaSet, dif_neg (by rw [maxPowMinPrimeDiv_three_pow hk0]; simp)]
+  rw [kappaSet, dite_eq_left ⟨by omega, by rw [maxPowMinPrimeDiv_two_mul_three_pow]; omega⟩]
+  simp only [maxPowMinPrimeDiv_two_mul_three_pow, hdiv, ite_eq_left hdeg]
+  rw [kappaSet, dite_eq_right (by rw [maxPowMinPrimeDiv_three_pow hk0]; simp)]
 
 /-- `L1977 (4.4)`, case `m = 0`: if `f(p) = 2·3^k`, `κ_{f(p)}` is a `p`-th power in `κ_p`.
 **Proved** from `rule_4_3`, since `Q(2·3^k) = {3^k}`. -/

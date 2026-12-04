@@ -137,7 +137,7 @@ theorem exists_root_lt_of_natDegree_lt {κ : Nimber} {p N : ℕ} (hp : p.Prime) 
 
 /-! ### `κ^p = a` from the least root-free polynomial -/
 
-theorem coeff_X_pow_add_C {p : ℕ} (hp : p ≠ 0) (a : Nimber) (k : ℕ) :
+theorem coeff_X_pow_add_C {p : ℕ} (_hp : p ≠ 0) (a : Nimber) (k : ℕ) :
     ((X : Nimber[X]) ^ p + C a).coeff k = (if k = p then 1 else 0) + (if k = 0 then a else 0) := by
   rw [coeff_add, coeff_X_pow, coeff_C]
 
@@ -172,7 +172,7 @@ theorem leastNoRoots_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ 
     rcases lt_trichotomy n p with hnp | rfl | hnp
     · rcases Nat.eq_zero_or_pos n with rfl | hn0
       · -- `q = X^p + C c` with `c < a`
-        simp only [if_neg hp0.symm, zero_add] at hlt
+        simp only [ite_eq_right hp0.symm, zero_add] at hlt
         have hqe : q = X ^ p + C (q.coeff 0) := by
           ext k
           rcases Nat.eq_zero_or_pos k with rfl | hk
@@ -183,20 +183,20 @@ theorem leastNoRoots_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ 
         rw [hqe, IsRoot, eval_add, eval_pow, eval_X, eval_C, hrc, add_self]
       · simp [hnp.ne, hn0.ne'] at hlt
     · -- leading coefficient `< 1`: degree `< p`
-      simp only [if_neg hp0] at hlt
+      simp only [ite_eq_right hp0] at hlt
       have hqn : q.coeff n = 0 := Nimber.lt_one_iff.mp (by simpa using hlt)
       have hzero : ∀ k, n ≤ k → q.coeff k = 0 := by
         intro k hk
         rcases hk.eq_or_lt with rfl | hk
         · exact hqn
-        · rw [hn k hk, hPc, if_neg hk.ne', if_neg (by omega : k ≠ 0), add_zero]
+        · rw [hn k hk, hPc, ite_eq_right hk.ne', ite_eq_right (by omega : k ≠ 0), add_zero]
       have hnat : q.natDegree < n := by
         have hq0 : q ≠ 0 := by rintro rfl; simp at hqdeg
         by_contra h
         replace h := not_lt.mp h
         exact leadingCoeff_ne_zero.mpr hq0 (hzero _ h)
       exact hlow q (natDegree_pos_iff_degree_pos.mpr hqdeg) hnat hqc
-    · simp only [if_neg hnp.ne', if_neg (by omega : n ≠ 0), add_zero] at hlt
+    · simp only [ite_eq_right hnp.ne', ite_eq_right (by omega : n ≠ 0), add_zero] at hlt
       exact absurd hlt (not_lt.mpr bot_le)
   exact le_antisymm hle hge
 

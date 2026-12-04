@@ -242,7 +242,7 @@ theorem dvd_termCount_kappaSet (hFfin : ∀ ℓ, (F ℓ).Finite)
       have hlt : h / q < h := Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
       have hK : kappaSet D h =
           if q ∣ D (h / q) then kappaSet D (h / q) else q :: kappaSet D (h / q) := by
-        rw [kappaSet, dif_pos hc]
+        rw [kappaSet, dite_eq_left hc]
       have hsub : ∀ x ∈ kappaSet D (h / q), x ∈ kappaSet D h := by
         intro x hx; rw [hK]; split_ifs <;> simp [hx]
       have hTgh : termCountSet (compSet D F (kappaSet D (h / q))) ∣
@@ -252,11 +252,11 @@ theorem dvd_termCount_kappaSet (hFfin : ∀ ℓ, (F ℓ).Finite)
       have hqT : q ∣ termCountSet (compSet D F (kappaSet D h)) := by
         by_cases hdvd : q ∣ D (h / q)
         · exact (hdvd.trans (hD _ hg2)).trans hTgh
-        · exact dvd_termCountSet_of_mem hFfin hQh (by rw [hK, if_neg hdvd]; simp)
+        · exact dvd_termCountSet_of_mem hFfin hQh (by rw [hK, ite_eq_right hdvd]; simp)
       have hcop := coprime_maxPowMinPrimeDiv (n := h) (by omega)
       have := hcop.mul_dvd_of_dvd_of_dvd hqT hgT
       rwa [Nat.mul_div_cancel' (maxPowMinPrimeDiv_dvd h)] at this
-    · have hK : kappaSet D h = [h] := by rw [kappaSet, dif_neg hc]
+    · have hK : kappaSet D h = [h] := by rw [kappaSet, dite_eq_right hc]
       exact dvd_termCountSet_of_mem hFfin hQh (by rw [hK]; simp)
 
 /-- Why `hD` holds: in a ring of characteristic 2 where every `x` satisfies `x^(2^T) = x`

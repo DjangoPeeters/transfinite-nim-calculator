@@ -59,7 +59,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Components.not_dvd_termCount`, `excess_test_eq_lenstra_test` | `p ∤ term_count`, so the GF(2^T) test equals Lenstra's (3.6) test in GF(2^d) for every `d ∣ T` with `p ∣ 2^d − 1` | `term_count_calc`, the `respow != one` test |
 | `Components.primComp_finite` | `primitive_components(q)` is finite (the recursion terminates: the prime drops along `q_set`) | `primitive_components` |
 | `Components.dvd_termCount_kappaSet` | `h ∣ term_count` of the algebra for `kappa_set(h)`, if each `degree(κ(g))` divides its algebra's term count | `kappa_set` + `term_count_calc` |
-| `Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one` | `f(p) ∣ T`, so `div_2_pow_min_1(p, T)` succeeds (same assumption) | the `exit(1)` branch of `excess` is unreachable |
+| `Components.ordTwo_dvd_termCount_excess`, `dvd_two_pow_termCount_sub_one` | `f(p) ∣ T`, so `div_2_pow_min_1(p, T)` succeeds (same assumption, discharged by `TermAlgebra.hD_true`) | the `exit(1)` branch of `excess` is unreachable |
 | `Components.deg_dvd_of_card` | in a field with 2^T elements, `deg x ∣ T` | why the assumption holds for `impartial_term_algebra::degree` |
 | `DegreeShortcut.combine_sound`, `decide_in`, `decide_out` | `combine_deg_vals` of sound parts is sound for the sum's degree; both settled decisions agree with `q ∣ degree()` | the `kappa_set` shortcut |
 | `DegreeShortcut.kappaQ_sound`, `valLoop_eq`, `finJ_spec`, `deg_finite_summand` | the `kappa_q_deg_val` step, the `valuation` loop, and the finite-summand `j` loop | `kappa_q_deg_val`, `valuation`, `alpha_deg_val` |
@@ -147,8 +147,8 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    it matches the recorded excess for all 1023 primes. Excess 4 occurs only at p = 19, 163,
    1459. **Caveat:** this agreement is partly built in. `excess()` starts at the guess and only
    counts *up*, so an over-guess would never show up as a mismatch. The guess is therefore
-   something the C++ relies on for correctness, not just a speed-up. Phase 3 now covers the
-   guess-1 case (see section 4 below).
+   something the C++ relies on for correctness, not just a speed-up. **Both guesses are now
+   proved sound** (`ExcessSearch.guess_le`, from `Lenstra.rule_4_3` and `rule_4_4`).
 2. **Degree closed form (lcm model):**
    `deg κ_q = q · deg α_p` (with α_2 := 1),
    `deg α_p = lcm(deg(finite part), deg κ_q for odd q ∈ Q(p))`, and
@@ -163,7 +163,9 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    - **α_p level:** 96 of the 103 α_p degrees used meet it. The 7 with a tie are p = 131, 191,
      379, 547, 761, 883, 1093.
 
-   The tied cases still agree with the data, but proving them needs a stronger lemma.
+   The tied cases still agree with the data. **The whole model is now proved**, ties included:
+   `deg_kappa_two_pow` / `deg_kappa_odd`, and the lcm steps through `KummerSum.deg_add_kummer`
+   with `TermAlgebra.towerSteps_kappaSet` / `towerSteps_alpha`.
 3. **Q-set reconstruction:** recomputing `kappa_set(f(p))` with lcm-model degrees in place of the
    brute-force `degree()` reproduces all 1149 recorded Q-sets.
 4. **Hypotheses of `kappa_isPthPower`:** ℓ ∣ f(p) and ℓ ∤ deg α_ℓ hold in all 344 cases they
@@ -178,8 +180,8 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    - every prime factor of T is < p;
    - p ∤ T/d, so the C++ test is Lenstra's (3.6).
 
-   Here d is the lcm-model degree (itself not proven), so these are checks against the records,
-   not proofs.
+   Here d is the lcm-model degree. These are record checks; all three facts are now proved in
+   general (`ExcessSearch.dvd_two_pow_trialT_sub_one`, `not_dvd_trialT`, `cppTest_iff`).
 
 ## Caveats found while formalizing
 
@@ -211,7 +213,9 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
    Q-set primes divide f(p) ∣ p − 1, and finite components are powers of 2.
    `excess_test_eq_lenstra_test` combines this with `FieldSize`. (Item 6 still checks it
    against the records.)
-4. `excess_guess_one_sound` still assumes Lenstra's relation κ_q^q = α_ℓ. Its other
+4. `excess_guess_one_sound` (stated for any field) still takes Lenstra's relation κ_q^q = α_ℓ
+   as a hypothesis. In `Nimber` it is proved (`Lenstra.kappa_pow_self`), and so is guess 1
+   (`Lenstra.rule_4_3`, `ExcessSearch.guess_le`). Its other
    hypotheses are now proven: ℓ ∣ f(p), α ≠ 0, α^(2^d) = α, and **ℓ ∤ deg α_ℓ**
    (`AlphaDegree.not_dvd_deg_alpha`). The latter holds for α, κ assembled the way the C++ does
    it (α_ℓ = finite summand of degree 2^j + Σ κ_q over odd q ∈ q_set(ℓ), and κ_q^q = α_ℓ'),
@@ -254,7 +258,8 @@ and from proving guesses, not from this side.
 on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
 (`deg_val` / `combine_deg_vals` in `important_funcs.cpp`):
 
-- deg κ_q = q · deg α_ℓ for odd q (`KappaDegree.deg_kappa_eq`). Its hypotheses are:
+- deg κ_q = q · deg α_ℓ for odd q (`KappaDegree.deg_kappa_eq`; in `Nimber` unconditionally
+  `Lenstra.deg_kappa_odd`). Its hypotheses are:
   - κ_q^q = α_ℓ, which is how `impartial_term_algebra` builds its κ table;
   - α_ℓ is not an ℓ-th power in GF(2^T) with ℓ ∣ 2^T − 1, which `excess(ℓ)` verified (the
     shortcut re-checks `div_2_pow_min_1(ℓ, T)`).
@@ -270,8 +275,8 @@ on v_ℓ0(deg κ(g)), which the C++ now reads off without computing deg κ(g)
   (`Degree.factorization_deg_sum_of_unique_max`). Either way this is applied recursively through α_ℓ.
 - A finite nimber F ≥ 2 has degree 2^j, with j minimal such that F < 2^(2^j). This is Conway's
   field structure of the finite nimbers. Proved as `DegreeShortcut.deg_finite_summand`
-  (including the C++ `j` loop, `finJ_spec`) *from* that field structure, which is **still
-  assumed** (CombinatorialGames lists `IsField.two_two_pow` as `proof_wanted`).
+  (including the C++ `j` loop, `finJ_spec`) *from* that field structure, which is now **proved**
+  (`FiniteNimber.isField_two_two_pow`; CombinatorialGames lists it as `proof_wanted`).
 
 **The bookkeeping is proved sound** (`DegreeShortcut`). `DegVal.Sound ℓ x n` says a `deg_val`
 is correct for the degree n: if `ok`, then `v ≥ v_ℓ(n)`, and `v = v_ℓ(n)` when `exact`.
@@ -282,8 +287,10 @@ is correct for the degree n: if `ok`, then `v ≥ v_ℓ(n)`, and `v = v_ℓ(n)` 
 - `finite_part_sound`, `deg_finite_summand`: the finite-summand part.
 - `decide_in`, `decide_out`: both settled outcomes agree with `q ∣ degree()`.
 
-So the shortcut can only disagree with `degree()` through a domain fact: the κ_q^q = α_ℓ and
-summand decompositions of κ(g) and α_ℓ, or the finite-nimber field structure.
+So the shortcut could only disagree with `degree()` through a domain fact: κ_q^q = α_ℓ, the
+summand decompositions of κ(g) and α_ℓ, or the finite-nimber field structure. All of these are
+now proved in `Nimber` (`kappa_pow_self`, `kappaH_eq_sum`, `alpha_eq_oddSum_add_finiteSummand`,
+`isField_two_two_pow`). `termBasis` shows the C++ algebra computes them faithfully.
 
 There are two outcomes:
 - **Settled:** if the upper bound is below e, q ∉ the set. If the bound is exact and at least e,
@@ -347,7 +354,9 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
     would need the other direction, which is not available (see the section above).
 - Skeleton (`Lenstra.lean`): 1 sorry left, Lenstra's Lemma (3.4) `lemma_3_4`. Everything in
   §1–§2 is proved (including (2.1) `kappaH_eq`, hence (2.2) `kappaH_eq_sum`), and so are §4
-  `rule_4_3`/`rule_4_4`. Only (3.1) `exists_excess` rests on (3.4). Removing that sorry needs
+  `rule_4_3`/`rule_4_4`. Only (3.1) `exists_excess` rests on (3.4), and through it the
+  termination of the `excess()` search (`ExcessSearch.cpp_excess_correct_of_3_4`; the
+  correctness statement `cpp_excess_correct` takes (3.1) as a hypothesis). Removing that sorry needs
   the Kornblum–Artin theorem (Dirichlet for F_q[X]) or some other argument that a coset
   `κ + ω` contains a non-p-th power (e.g. Weil-type character-sum bounds); neither is in
   Mathlib.
