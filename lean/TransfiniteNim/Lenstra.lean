@@ -7,6 +7,7 @@ import TransfiniteNim.FiniteNimber
 import TransfiniteNim.FermatSquare
 import TransfiniteNim.AlphaDegree
 import TransfiniteNim.KummerRoot
+import TransfiniteNim.KappaField
 
 /-!
 # Skeleton of Lenstra, "On the algebraic closure of two" (Indag. Math. 39, 1977, 389–396)
@@ -48,11 +49,12 @@ noncomputable def kappaH (h : ℕ) : Nimber.{0} := sInf {a | deg a ≠ 0 ∧ h �
 /-- The degree oracle that makes our `kappaSet` *be* Lenstra's `Q(h)`. -/
 noncomputable def degKappaH (g : ℕ) : ℕ := deg (kappaH g)
 
-/-! ## §1: The field `[ω^(ω^ω)]` — not yet formalized -/
+/-! ## §1: The field `[ω^(ω^ω)]` (proved in `KappaField`) -/
 
-/-- Conway: the elements of `[ω^(ω^ω)]` are exactly the algebraic nimbers. -/
-theorem deg_ne_zero_iff_lt_closure (a : Nimber) : deg a ≠ 0 ↔ a < closure := by
-  sorry
+/-- Conway: the elements of `[ω^(ω^ω)]` are exactly the algebraic nimbers. **Proved** in
+`KappaField` from (1.8). -/
+theorem deg_ne_zero_iff_lt_closure (a : Nimber) : deg a ≠ 0 ↔ a < closure :=
+  TransfiniteNim.deg_ne_zero_iff_lt a
 
 /-- Conway (ONAG ch. 6): `∗(2^(2^n))` is a field. This is CombinatorialGames'
 `proof_wanted IsField.two_two_pow`. **Proved** in `FiniteNimber` (least root-free polynomial over a
@@ -60,10 +62,10 @@ finite field is quadratic). -/
 theorem isField_two_two_pow (n : ℕ) : IsField (∗((2 ^ 2 ^ n : ℕ) : Ordinal.{0})) :=
   TransfiniteNim.isField_two_two_pow n
 
-/-- `L1977` p. 391, odd case: `κ_{p^n}` (`p` odd) is a field. -/
-theorem isField_kappa_odd {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : n ≠ 0) :
-    IsField (kappa (p ^ n) : Nimber.{0}) := by
-  sorry
+/-- `L1977` p. 391, odd case: `κ_{p^n}` (`p` odd) is a field. **Proved** in `KappaField`. -/
+theorem isField_kappa_odd {p n : ℕ} (hp : p.Prime) (_hp2 : p ≠ 2) (hn : n ≠ 0) :
+    IsField (kappa (p ^ n) : Nimber.{0}) :=
+  isField_kappa_of_prime_pow hp hn
 
 /-- `L1977` p. 391: the subfields of `[ω^(ω^ω)]` that are beginning segments are exactly the
 `κ_q`. (For `q = 2^n` this is `IsField (∗(2^(2^(n-1))))`, a `proof_wanted` in
@@ -101,10 +103,13 @@ theorem kappa_two_pow_sq {n : ℕ} (hn : 1 ≤ n) :
   exact fermat_sq (n - 1)
 
 /-- `L1977 (1.8)`: for `q = p^n`, `κ_q = {α algebraic : every prime dividing d(α) is ≤ p, and
-`q ∤ d(α)`}`. (In the scan `≤` looks like `<`; `≤` is confirmed against the paper.) -/
-theorem lt_kappa_iff {p n : ℕ} (hp : p.Prime) (hn : n ≠ 0) {a : Nimber} (ha : deg a ≠ 0) :
+`q ∤ d(α)`}`. (In the scan `≤` looks like `<`; `≤` is confirmed against the paper.) **Proved** in
+`KappaField` (`lt_kappa_iff_goodDeg`) by one induction over prime powers in `κ` order, which proves
+the field property along the way. -/
+theorem lt_kappa_iff {p n : ℕ} (hp : p.Prime) (hn : n ≠ 0) {a : Nimber.{0}} (ha : deg a ≠ 0) :
     a < kappa (p ^ n) ↔ (∀ ℓ, ℓ.Prime → ℓ ∣ deg a → ℓ ≤ p) ∧ ¬ p ^ n ∣ deg a := by
-  sorry
+  rw [lt_kappa_iff_goodDeg hp hn, GoodDeg]
+  exact ⟨fun h => h.2, fun h => ⟨ha, h⟩⟩
 
 /-- `(1.8)` for `n = 1`, with `deg a ≠ 0` from `a < κ_p`. -/
 theorem lt_kappa_prime_iff {p : ℕ} (hp : p.Prime) {a : Nimber.{0}} (ha : deg a ≠ 0) :

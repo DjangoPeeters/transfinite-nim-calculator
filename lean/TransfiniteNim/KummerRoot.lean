@@ -141,13 +141,13 @@ theorem coeff_X_pow_add_C {p : ℕ} (hp : p ≠ 0) (a : Nimber) (k : ℕ) :
     ((X : Nimber[X]) ^ p + C a).coeff k = (if k = p then 1 else 0) + (if k = 0 then a else 0) := by
   rw [coeff_add, coeff_X_pow, coeff_C]
 
-/-- **`κ^p = a`** when `X^p + a` is the least polynomial without roots below the field `κ`:
-it has no root, while every `X^p + c` (`c < a`) and every polynomial of degree `< p` has one. -/
-theorem pow_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ : IsField κ) (ha : a < κ)
-    (hno : ∀ r < κ, r ^ p ≠ a) (hsmall : ∀ c < a, ∃ r < κ, r ^ p = c)
+/-- `X^p + a` is the least polynomial without roots below the field `κ` when it has no root,
+while every `X^p + c` (`c < a`) and every polynomial of degree `< p` has one. -/
+theorem leastNoRoots_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ : IsField κ)
+    (ha : a < κ) (hno : ∀ r < κ, r ^ p ≠ a) (hsmall : ∀ c < a, ∃ r < κ, r ^ p = c)
     (hlow : ∀ q : Nimber[X], 0 < q.natDegree → q.natDegree < p → (∀ k, q.coeff k < κ) →
       ∃ r < κ, q.IsRoot r) :
-    κ ^ p = a := by
+    leastNoRoots κ = ((X ^ p + C a : Nimber[X]) : WithTop Nimber[X]) := by
   have h0 : (0 : Nimber) < κ := hκ.toIsRing.toIsGroup.zero_lt
   have h1 : (1 : Nimber) < κ := hκ.toIsRing.one_lt
   set P : Nimber[X] := X ^ p + C a with hPdef
@@ -198,9 +198,18 @@ theorem pow_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ : IsField
       exact hlow q (natDegree_pos_iff_degree_pos.mpr hqdeg) hnat hqc
     · simp only [if_neg hnp.ne', if_neg (by omega : n ≠ 0), add_zero] at hlt
       exact absurd hlt (not_lt.mpr bot_le)
-  have heq : leastNoRoots κ = P := le_antisymm hle hge
-  have hroot := hκ.toIsRing.isRoot_leastNoRoots_of_eq heq
-  rw [IsRoot, hPdef, eval_add, eval_pow, eval_X, eval_C] at hroot
+  exact le_antisymm hle hge
+
+/-- **`κ^p = a`** when `X^p + a` is the least polynomial without roots below the field `κ`:
+it has no root, while every `X^p + c` (`c < a`) and every polynomial of degree `< p` has one. -/
+theorem pow_eq_of_least {κ a : Nimber} {p : ℕ} (hp0 : p ≠ 0) (hκ : IsField κ) (ha : a < κ)
+    (hno : ∀ r < κ, r ^ p ≠ a) (hsmall : ∀ c < a, ∃ r < κ, r ^ p = c)
+    (hlow : ∀ q : Nimber[X], 0 < q.natDegree → q.natDegree < p → (∀ k, q.coeff k < κ) →
+      ∃ r < κ, q.IsRoot r) :
+    κ ^ p = a := by
+  have hroot := hκ.toIsRing.isRoot_leastNoRoots_of_eq
+    (leastNoRoots_eq_of_least hp0 hκ ha hno hsmall hlow)
+  rw [IsRoot, eval_add, eval_pow, eval_X, eval_C] at hroot
   exact add_eq_zero.mp hroot
 
 end TransfiniteNim

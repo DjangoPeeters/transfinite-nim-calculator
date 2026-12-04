@@ -49,6 +49,9 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `FiniteNimber.deg_natCast` | `deg_natCast_of_isField` without the hypothesis | `nim_finite_degree` |
 | `KummerRoot.pow_eq_of_least` | if `X^p + a` has no root below the field `κ`, but every `X^p + c` (`c < a`) and every polynomial of degree `< p` does, then `κ^p = a` (CGT's simplest-extension theorem) | — |
 | `KummerRoot.exists_root_lt_of_natDegree_lt` | if `a < κ` ⇔ (1.8)-style degree condition, polynomials of degree `< p` over `κ` have roots below `κ` (Frobenius permutes roots: `deg r ∣ D·m`, `m ≤ deg q`) | — |
+| `KappaField.lt_kappa_iff_goodDeg` | **L1977 (1.8)**: `a < κ_{p^n}` ⇔ `d(a) ≠ 0`, every prime of `d(a)` is `≤ p`, `p^n ∤ d(a)`. One induction over prime powers in κ order: `p = 2` by counting roots of `X^(2^M) − X`; limit `κ_ℓ = sup κ_{P^n}`; successor via CGT's simplest extension (`leastNoRoots = X^p + β`, β the least non-p-th power) | the degree bookkeeping behind `kappa_set`, `excess` |
+| `KappaField.isField_kappa_of_prime_pow`, `deg_ne_zero_iff_lt` | every κ_q is a field; algebraic ⇔ below `ω^(ω^ω)` (CGT `proof_wanted algClosure_zero`, up to stating it with `algClosure`) | — |
+| `KappaField.mem_of_deg_dvd_lcm` | a subfield containing `x, w` contains every `y` with `d(y) ∣ lcm(d(x), d(w))` (finite subfields are `{y \| y^(2^t) = y}`) | — |
 | `FermatSquare.fermat_sq`, `prod_fermat` | `F² = F + ∗(2^(2^m−1))` for `F = ∗(2^(2^m))` (Conway's `F² = 3F/2`), and `∗(2^(2^m−1)) = ∏_{i<m} F_i` | the finite multiplication rule behind `nim_finite` arithmetic |
 | `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
@@ -88,15 +91,15 @@ The finished modules above don't import this file and stay sorry-free.
 
 | Statement | L1977 | Status |
 |---|---|---|
-| `deg_ne_zero_iff_lt_closure` | Conway: `[ω^ω^ω]` = algebraic nimbers | sorry |
+| `deg_ne_zero_iff_lt_closure` | Conway: `[ω^ω^ω]` = algebraic nimbers | **proved** (`KappaField.deg_ne_zero_iff_lt`, from (1.8)) |
 | `isField_two_two_pow` | Conway / L1978 (4.1): `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`) | **proved** (`FiniteNimber`): over a finite field the least root-free polynomial is some `X² + X + c` |
-| `isField_kappa_odd` | p. 391: κ_{p^n} is a field, p odd | sorry |
+| `isField_kappa_odd` | p. 391: κ_{p^n} is a field, p odd | **proved** (`KappaField`, together with (1.8)) |
 | `isField_kappa` | p. 391 | **proved** from the two above |
 | `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | after (1.3) | **proved outright** (ordinal arithmetic in `Kappa`) |
 | `kappa_two_pow_sq` | (1.5) Artin–Schreier | **proved**, `sorry`-free (`FermatSquare`: least value missed by `r ↦ r² + r` is `∗(2^(2^m−1))`, by induction on `F = G²`) |
 | `kappa_pow_prime`, `kappa_prime_pow_self` | (1.6), (1.7) Kummer | **proved** from (1.8), the field property and the definition of α_p (`KummerRoot.pow_eq_of_least`: `X^p + α_p`, resp. `X^p + κ_{p^n}`, is the least root-free polynomial; for (1.6) a root would have `p^(n+1) ∣` degree by `deg_kappa_eq`) |
 | `exists_non_pthPower` | proof of (3.1): α_p exists | **proved** from (1.8) and (3.6): a primitive (2^f(p) − 1)-th root of unity g has d(g) = f(p), so g < κ_p, and g fails the (3.6) test |
-| `lt_kappa_iff` | (1.8) | sorry |
+| `lt_kappa_iff` | (1.8) | **proved** (`KappaField.lt_kappa_iff_goodDeg`): the successor step finds `κ_{p^n}^p = β` from scratch (a primitive (2^D−1)-th root of unity is a non-p-th power), so it does not use (1.6)/(1.7) |
 | `kappaH_prime_pow` | start of §2: κ_q is the least nimber with q ∣ d | **proved** from (1.8), `deg_kappa_two_pow`, `deg_kappa_odd`, `deg_ne_zero_iff_lt_closure` |
 | `kappaH_eq` | (2.1) | sorry |
 | `kappaH_eq_sum` | (2.2): κ_h = Σ_{q∈Q(h)} κ_q, with Q(h) = our `kappaSet` | **proved** from (2.1) |
@@ -175,7 +178,7 @@ Results on the current `logs/` (1023 odd primes with excess and Q-set recorded):
 
 1. `deg κ_q = q · deg α_p` for odd q is proven as `KappaDegree.deg_kappa_eq` from explicit
    hypotheses, and as `Lenstra.deg_kappa_odd` from the skeleton's (1.6), (1.7), (3.6). Those
-   three are still `sorry`. The 2-power case `deg_kappa_two_pow` and the finite degrees
+   are now proved, so `deg_kappa_odd` is `sorry`-free. The 2-power case `deg_kappa_two_pow` and the finite degrees
    `deg_natCast` are proven from the fact that `∗(2^2^n)` is a field (a `proof_wanted` in
    CombinatorialGames), which is now proven too (`FiniteNimber.isField_two_two_pow`), so both
    are `sorry`-free.
@@ -334,13 +337,12 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
     f(p) = 2·3^k (p = 19, 163, 1459, …), modulo the same skeleton facts as `rule_4_3`.
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
-- Skeleton (`Lenstra.lean`), 5 sorrys left: `isField_two_two_pow` (Conway), (1.5)
-  `kappa_two_pow_sq`, (1.6) `kappa_pow_prime`, (1.7) `kappa_prime_pow_self`, (3.6)
-  `isPthPower_iff` and `exists_non_pthPower` are proved. The rest are (1.8) `lt_kappa_iff`,
-  (2.1) `kappaH_eq`, (3.1) `exists_excess`, "κ_{p^n} is a field" for odd p
-  (`isField_kappa_odd`), and "algebraic ⇔ below `[ω^ω^ω]`" (CGT `proof_wanted
-  algClosure_zero`). Most proved results now rest only on (1.8), the field property and the
-  closure fact.
+- Skeleton (`Lenstra.lean`), 2 sorrys left: (2.1) `kappaH_eq` and (3.1) `exists_excess`.
+  All of §1 is proved: `isField_two_two_pow` (Conway), (1.5) `kappa_two_pow_sq`, (1.6)
+  `kappa_pow_prime`, (1.7) `kappa_prime_pow_self`, (1.8) `lt_kappa_iff`, the field property
+  `isField_kappa_odd`, and "algebraic ⇔ below `[ω^ω^ω]`" (`KappaField`). So are (3.6)
+  `isPthPower_iff` and `exists_non_pthPower`. Only results using (2.1)/(3.1) (`kappaH_eq_sum`,
+  `rule_4_3`, `rule_4_4*`) still show `sorryAx`.
 - Upstreaming `isField_two_two_pow` to CombinatorialGames (answers `proof_wanted
   IsField.two_two_pow`; key step `FiniteNimber.natDegree_leastNoRoots_of_finite`). Clean-ups first:
   - state `exists_ne_sq_add_self` / `natDegree_leastNoRoots_of_finite` for any `IsField x` with

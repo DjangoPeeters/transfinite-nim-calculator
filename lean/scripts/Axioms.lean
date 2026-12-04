@@ -67,3 +67,15 @@ open TransfiniteNim
 #print axioms deg_add_kummer
 #print axioms factorization_deg_add_kummer
 #print axioms combine2_sound
+#print axioms leastNoRoots_eq_of_least
+#print axioms goodField
+#print axioms isField_of_goodDeg
+#print axioms mem_of_deg_dvd_lcm
+#print axioms exists_primitive_deg
+#print axioms pow_two_pow_mul_eq_of_pow_eq
+#print axioms lt_kappa_two_pow_iff
+#print axioms lt_kappa_prime_iff_of
+#print axioms kappa_succ_spec
+#print axioms lt_kappa_iff_goodDeg
+#print axioms isField_kappa_of_prime_pow
+#print axioms deg_ne_zero_iff_lt
