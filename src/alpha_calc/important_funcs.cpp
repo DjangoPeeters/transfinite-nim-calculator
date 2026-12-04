@@ -501,8 +501,9 @@ namespace important_funcs {
         //    (lean/TransfiniteNim/AlphaDegree.lean, `not_dvd_deg_alpha`); kappa_q^q = alpha_l is how
         //    impartial_term_algebra builds its kappa table. Also checked against the records by
         //    lean/scripts/check_conjectures.py.
-        //  - guess 4 (f(p) = 2*3^k): m = 0 is covered by the same theorem; m = 1, 2, 3 are not yet
-        //    proven (only p = 19, 163, 1459 so far).
+        //  - guess 4 (f(p) = 2*3^k): m = 0 is covered by the same theorem. m = 1, 2, 3 is
+        //    lean/TransfiniteNim/Lenstra.lean `rule_4_4_pos`: x -> x^(2^(3^k)) sends kappa_{3^k} + m
+        //    to (kappa_{3^k} + m) * m^2 / kappa_{3^k}, and p ∤ 2^(3^k) - 1 since f(p) = 2*3^k.
         uint8_t excess1 = 0;
         const uint16_t fp = f(p);
         if (fp != 2 && (fp & 1) == 0 && is_3_pow(fp >> 1)) {

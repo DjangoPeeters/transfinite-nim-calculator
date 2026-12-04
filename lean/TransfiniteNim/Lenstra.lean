@@ -466,15 +466,159 @@ theorem rule_4_4_zero {p k : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hk : 1 ≤ k)
   refine rule_4_3 hp2 (q := 3 ^ k) ?_ (Odd.pow (by decide))
   rw [hf]; exact kappaSet_two_mul_three_pow hk
 
+/-- `3^(j+1) ∣ 2^(3^j) + 1`, i.e. `2^(3^j) ≡ -1 (mod 3^(j+1))`. -/
+theorem three_pow_dvd_two_pow_add_one (j : ℕ) : 3 ^ (j + 1) ∣ 2 ^ 3 ^ j + 1 := by
+  induction j with
+  | zero => norm_num
+  | succ j ih =>
+    obtain ⟨t, ht⟩ := ih
+    have ha : ((2 : ℤ) ^ 3 ^ j) = 3 ^ (j + 1) * t - 1 := by
+      have := congrArg (fun n : ℕ => (n : ℤ)) ht
+      push_cast at this; linarith
+    have h : ((2 ^ 3 ^ (j + 1) + 1 : ℕ) : ℤ) =
+        ((3 ^ (j + 1 + 1) : ℕ) : ℤ) * (3 ^ (2 * j + 1) * t ^ 3 - 3 ^ (j + 1) * t ^ 2 + t) := by
+      push_cast
+      rw [pow_succ 3 j, pow_mul, ha]; ring
+    exact Int.natCast_dvd_natCast.mp ⟨_, h⟩
+
+/-- Bezout for `p`-th powers: if `x^e = w^p` with `gcd(p, e) = 1` and `x ≠ 0`, then `x` is the
+`p`-th power of `w^u / x^v` for some `u, v`. -/
+theorem exists_pow_eq_of_pow_eq {K : Type*} [Field K] {x w : K} {p e : ℕ} (hp : 1 < p)
+    (hcop : Nat.Coprime e p) (hx : x ≠ 0) (he : x ^ e = w ^ p) :
+    ∃ u v : ℕ, (w ^ u / x ^ v) ^ p = x := by
+  obtain ⟨u, -, hu⟩ := Nat.exists_mul_mod_eq_one_of_coprime hcop hp
+  obtain ⟨v, hv⟩ : ∃ v, e * u = p * v + 1 :=
+    ⟨e * u / p, by have := Nat.div_add_mod (e * u) p; rw [hu] at this; omega⟩
+  refine ⟨u, v, ?_⟩
+  rw [div_pow, ← pow_mul, ← pow_mul, mul_comm u p, pow_mul, ← he, ← pow_mul,
+    mul_comm v p, div_eq_iff (pow_ne_zero _ hx), hv, pow_succ, mul_comm]
+
+/-- The small nonzero nimbers `1, 2, 3` (the field `2^2`) are cube roots of unity. -/
+theorem natCast_pow_three {m : ℕ} (hm0 : m ≠ 0) (hm : m < 4) :
+    (∗(m : Ordinal) : Nimber.{0}) ^ 3 = 1 := by
+  have h0 : (∗(m : Ordinal) : Nimber.{0}) ≠ 0 := by
+    intro h; have := congrArg Nimber.val h; simp at this; omega
+  rcases eq_or_ne m 1 with rfl | hm1
+  · simp
+  have hdeg : deg (∗(m : Ordinal) : Nimber.{0}) = 2 ^ 1 :=
+    deg_natCast le_rfl (by norm_num; omega) (by norm_num; omega)
+  have h4 : (∗(m : Ordinal) : Nimber.{0}) ^ 2 ^ 2 = ∗(m : Ordinal) :=
+    (pow_two_pow_eq_self_iff _ _).mpr (by rw [hdeg]; norm_num)
+  simpa using pow_two_pow_sub_one_eq_one h0 h4
+
+/-- `L1977 (4.4)`, cases `m = 1, 2, 3`. With `κ = κ_{3^k}`, `κ^(3^k) = α_3 = ∗2` and
+`2^(3^k) ≡ -1 (mod 3^(k+1))` give `κ^(2^(3^k)) = κ⁻¹`, so the automorphism `x ↦ x^(2^(3^k))`
+sends `x = κ + m` to `κ⁻¹ + m² = x · m² / κ`. Hence `x^(2^(3^k) - 1) = m² / κ`, a `p`-th power
+(`κ` by the `m = 0` case, `m²` since `m³ = 1`), and `p ∤ 2^(3^k) - 1` because `f(p) = 2·3^k`. -/
+theorem rule_4_4_pos {p k m : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hk : 1 ≤ k)
+    (hf : ordTwo p = 2 * 3 ^ k) (hm0 : m ≠ 0) (hm : m < 4) :
+    ∃ b < kappa p, b ^ p = ∗((kappaH (ordTwo p)).val + m) := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hk0 : k ≠ 0 := by omega
+  have hF := isField_kappa hp.isPrimePow
+  set κ : Nimber := kappa (3 ^ k) with hκdef
+  -- `κ_{f(p)} = κ_{3^k}`
+  have hK : kappaH (ordTwo p) = κ := by
+    rw [kappaH_eq_sum (by rw [hf]; have := Nat.one_le_pow k 3 (by norm_num); omega), hf,
+      kappaSet_two_mul_three_pow hk]
+    simp [hκdef]
+  -- `∗(κ.val + m) = κ + ∗m`
+  have hsum : ∗((kappaH (ordTwo p)).val + m) = κ + ∗(m : Ordinal) := by
+    rw [hK, hκdef, kappa_odd_prime_pow Nat.prime_three (by norm_num) hk0]
+    simp only [val_of]
+    refine of_omega0_opow_add ?_
+    refine lt_of_lt_of_le (natCast_lt_omega0 m) (left_le_opow _ ?_)
+    exact mul_pos (pow_pos omega0_pos _) (by exact_mod_cast pow_pos (by norm_num) _)
+  rw [hsum]
+  set x : Nimber := κ + ∗(m : Ordinal) with hxdef
+  set c : Nimber := ∗(m : Ordinal) with hcdef
+  -- 3 < p, since `f(3) = 2`
+  have hp3 : 3 < p := by
+    have h1 := Nat.le_of_dvd (by have := hp.two_le; omega) (hf ▸ ordTwo_dvd_sub_one hp2)
+    have h2 : 3 ≤ 3 ^ k := by
+      calc 3 = 3 ^ 1 := by norm_num
+        _ ≤ 3 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+    omega
+  -- facts about κ
+  have hκ3 : κ ^ 3 ^ k = ∗2 := by
+    rw [hκdef, kappa_pow_self Nat.prime_three (by norm_num) hk, alpha_three]
+  have h23 : (∗2 : Nimber.{0}) ^ 3 = 1 := by
+    simp
+  have hc3 : c ^ 3 = 1 := natCast_pow_three hm0 hm
+  set N : ℕ := 2 ^ 3 ^ k with hNdef
+  obtain ⟨t, ht⟩ := three_pow_dvd_two_pow_add_one k
+  have hκN : κ ^ N * κ = 1 := by
+    rw [← pow_succ, ht, pow_mul, pow_succ, pow_mul, hκ3, h23, one_pow]
+  have ht0 : 1 ≤ t := by
+    rcases Nat.eq_zero_or_pos t with rfl | h
+    · simp at ht
+    · exact h
+  have hcN : c ^ N = c ^ 2 := by
+    have : N = 3 * (3 ^ k * t - 1) + 2 := by
+      have h1 : 1 ≤ 3 ^ k * t := Nat.one_le_iff_ne_zero.mpr (by positivity)
+      rw [pow_succ] at ht
+      have : N + 1 = 3 * (3 ^ k * t) := by rw [ht]; ring
+      omega
+    rw [this, pow_add, pow_mul, hc3, one_pow, one_mul]
+  -- `x ≠ 0`, since `κ ≥ ω > ∗m`
+  have hκω : ∗ω ≤ κ := omega_le_kappa_odd Nat.prime_three (by norm_num) hk0
+  have hcω : c < ∗ω := by rw [hcdef, OrderIso.lt_iff_lt]; exact natCast_lt_omega0 m
+  have hx0 : x ≠ 0 := by
+    intro h
+    have : κ = c := by rw [← add_add_cancel κ c, ← hxdef, h, zero_add]
+    exact absurd (this ▸ hκω) (not_le.mpr hcω)
+  -- the key identity `x^N · κ = x · c²`
+  have hxN : x ^ N = κ ^ N + c ^ N := pow_two_pow_add (3 ^ k) κ c
+  have hkey : x ^ N * κ = x * c ^ 2 := by
+    rw [hxN, hcN, hxdef]; linear_combination hκN - hc3
+  have hN1 : 1 ≤ N := Nat.one_le_two_pow
+  have hkey' : x ^ (N - 1) * κ = c ^ 2 := by
+    have : x * (x ^ (N - 1) * κ) = x * c ^ 2 := by
+      rw [← hkey, ← mul_assoc, ← pow_succ', Nat.sub_add_cancel hN1]
+    exact mul_left_cancel₀ hx0 this
+  -- `κ = b^p` (case `m = 0`) and `c² = d^p` (`c⁶ = 1`, `3 ∤ p`)
+  obtain ⟨b, hbp, hb⟩ := rule_4_4_zero hp hp2 hk hf
+  rw [hK] at hb
+  have hκ0 : κ ≠ 0 := by
+    intro h; rw [h] at hκω; exact absurd hκω (not_le.mpr (by simp [hcω.trans_le']))
+  have hb0 : b ≠ 0 := by rintro rfl; exact hκ0 (by rw [← hb, zero_pow hp.ne_zero])
+  have hc6 : (c ^ 2) ^ 3 = 1 := by rw [← pow_mul, mul_comm, pow_mul, hc3, one_pow]
+  have hcop3 : Nat.Coprime p 3 :=
+    (Nat.coprime_primes hp Nat.prime_three).mpr (by omega)
+  obtain ⟨j, hj⟩ := exists_pow_pow_eq_of_pow_eq_one hc6 hcop3
+  have hxe : x ^ (N - 1) = ((c ^ 2) ^ j / b) ^ p := by
+    rw [div_pow, hj, hb, eq_div_iff hκ0, hkey']
+  -- `p ∤ 2^(3^k) - 1`
+  have hcopN : Nat.Coprime (N - 1) p := by
+    refine Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd hp).mpr ?_)
+    rw [hNdef, dvd_two_pow_sub_one_iff, hf]
+    intro h
+    have := Nat.le_of_dvd (by positivity) h
+    have : 0 < 3 ^ k := by positivity
+    omega
+  obtain ⟨u, v, huv⟩ := exists_pow_eq_of_pow_eq hp.one_lt hcopN hx0 hxe
+  refine ⟨_, ?_, huv⟩
+  -- everything lies below the field `κ_p`
+  have hωp : ∗ω ≤ kappa p := by
+    simpa using omega_le_kappa_odd hp hp2 one_ne_zero
+  have hcp : c < kappa p := hcω.trans_le hωp
+  have hκp : κ < kappa p := kappa_lt_kappa_of_lt Nat.prime_three hp hk0 hp3
+  have hxp : x < kappa p := hF.toIsRing.toIsGroup.add_lt hκp hcp
+  have hbp' : b < kappa p := hbp
+  exact hF.div_lt (hF.toIsRing.pow_lt (hF.div_lt (hF.toIsRing.pow_lt
+    (hF.toIsRing.pow_lt hcp)) hbp')) (hF.toIsRing.pow_lt hxp)
+
 /-- `L1977 (4.4)`: if `f(p) = 2·3^k` (`k ≥ 1`), the excess is `≥ 4`: `[κ_{f(p)} + m]` is a
-`p`-th power in `κ_p` for `m = 0, 1, 2, 3`. (`m = 0` is `rule_4_4_zero`, proved; `m = 1, 2, 3`
-are open.) -/
+`p`-th power in `κ_p` for `m = 0, 1, 2, 3`. **Proved**: `m = 0` is `rule_4_4_zero`, and
+`m = 1, 2, 3` is `rule_4_4_pos`. -/
 theorem rule_4_4 {p k : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hk : 1 ≤ k)
     (hf : ordTwo p = 2 * 3 ^ k) :
     ∀ m < 4, ∃ b < kappa p, b ^ p = ∗((kappaH (ordTwo p)).val + m) := by
   intro m hm
-  rcases eq_or_ne m 0 with rfl | hm0
+  obtain ⟨n, rfl⟩ := Ordinal.lt_omega0.mp (hm.trans (by exact_mod_cast natCast_lt_omega0 4))
+  have hn : n < 4 := by exact_mod_cast hm
+  rcases eq_or_ne n 0 with rfl | hn0
   · simpa using rule_4_4_zero hp hp2 hk hf
-  · sorry
+  · exact rule_4_4_pos hp hp2 hk hf hn0 hn
 
 end TransfiniteNim.Lenstra

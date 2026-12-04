@@ -103,7 +103,8 @@ The finished modules above don't import this file and stay sorry-free.
 | `rule_4_3` | (4.3) excess ≥ 1: soundness of guess 1 | **proved** from (1.6)–(1.8), (2.1) + `Excess.excess_guess_one_sound` |
 | `alpha_three`, `kappaSet_two_mul_three_pow` | α_3 = ∗2; Q(2·3^k) = {3^k} | **proved** from (3.6), `deg_natCast`, `deg_kappa_odd` |
 | `rule_4_4_zero` | (4.4), m = 0 | **proved** from `rule_4_3` |
-| `rule_4_4` | (4.4) excess ≥ 4: soundness of guess 4 | m = 0 proved; sorry for m = 1, 2, 3 |
+| `rule_4_4_pos` | (4.4), m = 1, 2, 3 | **proved** from `rule_4_4_zero`: `x ↦ x^(2^(3^k))` maps `κ_{3^k} + m` to `(κ_{3^k} + m)·m²/κ_{3^k}`, and `p ∤ 2^(3^k) - 1` |
+| `rule_4_4` | (4.4) excess ≥ 4: soundness of guess 4 | **proved** from the two cases above |
 | `deg_natCast`, `deg_kappa_two_pow` | not in the paper: finite degrees 2^j (C++ `nim_finite_degree`) | **proved** from `isField_two_two_pow` via `FiniteNimber.deg_natCast_of_isField` (Frobenius + root count) |
 | `dvd_two_pow_deg_alpha_sub_one` | `p ∣ 2^(d(α_p)) − 1`, i.e. f(p) ∣ d(α_p) | **proved** from the definition of α_p and `isField_kappa` |
 | `deg_kappa_odd` | not in the paper: d(κ_{p^n}) = p^n · d(α_p) (lcm model) | **proved** from (1.6), (1.7), (3.6) and `KappaDegree.deg_kappa_eq` |
@@ -323,7 +324,8 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
   - Done: ℓ ∤ deg α_ℓ in general (`AlphaDegree`).
   - Done: ties at the maximum valuation (`KummerSum`); `degree()` is now only needed when a
     value is missing.
-  - Open: m = 1, 2, 3 for guess 4 (p = 19, 163, 1459).
+  - Done: m = 1, 2, 3 for guess 4 (`rule_4_4_pos`), so guess 4 is sound for every
+    f(p) = 2·3^k (p = 19, 163, 1459, …), modulo the same skeleton facts as `rule_4_3`.
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
 - Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
