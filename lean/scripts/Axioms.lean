@@ -79,3 +79,4 @@ open TransfiniteNim
 #print axioms lt_kappa_iff_goodDeg
 #print axioms isField_kappa_of_prime_pow
 #print axioms deg_ne_zero_iff_lt
+#print axioms not_pthPower_of_primitive

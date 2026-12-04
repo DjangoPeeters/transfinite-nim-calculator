@@ -433,34 +433,6 @@ theorem kappaH_prime_pow {q : ℕ} (hq : IsPrimePow q) : kappaH q = kappa q := b
 
 /-! ## §2: The numbers `κ_h` -/
 
-/-- `L1977 (2.1)`, for `h` not a prime power (the prime-power case is `kappaH_prime_pow`). -/
-theorem kappaH_eq {h : ℕ} (hh : 2 ≤ h) (hq : maxPowMinPrimeDiv h ≠ h) :
-    kappaH h = if maxPowMinPrimeDiv h ∣ degKappaH (h / maxPowMinPrimeDiv h)
-      then kappaH (h / maxPowMinPrimeDiv h)
-      else kappaH (h / maxPowMinPrimeDiv h) + kappa (maxPowMinPrimeDiv h) := by
-  sorry
-
-/-- **`L1977 (2.2)` — proved from (2.1).** `κ_h = Σ_{q ∈ Q(h)} κ_q`, where `Q(h)` is exactly
-what C++ `kappa_set(h)` computes when `degree()` returns `d(κ_g)`. -/
-theorem kappaH_eq_sum {h : ℕ} (hh : 2 ≤ h) :
-    kappaH h = ((kappaSet degKappaH h).map kappa).sum := by
-  induction h using Nat.strong_induction_on with
-  | _ h ih =>
-    rw [kappaSet]
-    split_ifs with hc hdvd
-    · have hg := mem_kappaSet.two_le_div_of_ne hc
-      have hlt : h / maxPowMinPrimeDiv h < h :=
-        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
-      rw [kappaH_eq hc.1 hc.2, if_pos hdvd, ih _ hlt hg]
-    · have hg := mem_kappaSet.two_le_div_of_ne hc
-      have hlt : h / maxPowMinPrimeDiv h < h :=
-        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
-      rw [kappaH_eq hc.1 hc.2, if_neg hdvd, ih _ hlt hg, List.map_cons, List.sum_cons, add_comm]
-    · have hqh : maxPowMinPrimeDiv h = h := by
-        by_contra hne; exact hc ⟨hh, hne⟩
-      have hpp : IsPrimePow h := hqh ▸ isPrimePow_maxPowMinPrimeDiv hh
-      simp [kappaH_prime_pow hpp]
-
 /-- **`L1977 (2.5)` — proved.** A prime power dividing `d(β)` but not `d(γ)` divides
 `d(β + γ)` (in any commutative ring of characteristic 2, for elements of nonzero degree). -/
 theorem lemma_2_5 {K : Type*} [CommRing K] [CharP K 2] {β γ : K} (hβ : deg β ≠ 0)
@@ -487,13 +459,297 @@ theorem lemma_2_5 {K : Type*} [CommRing K] [CharP K 2] {β γ : K} (hβ : deg β
     · rw [max_eq_right h] at hle; omega
     · rw [max_eq_left h] at hle; omega)
 
-/-! ## §3: The numbers `α_p` — not yet formalized -/
+/-! ### Proof of (2.1)
+
+Lenstra's proof: write `h = q g` with `q` the full power of the smallest prime `p` of `h`.
+`κ_g` is an ordinal multiple of the field `Γ = κ_r` (`r` the smallest prime of `g`), so
+`κ_g + α = [κ_g + α]` for `α < κ_q < Γ` (Lenstra's (2.4)). If `q ∣ d(κ_g)` then `κ_h = κ_g`.
+Otherwise `h ∣ d(κ_g + κ_q)` by (2.5), and an element `[κ_g + α]`, `α < κ_q`, below it has
+`q ∤ d` by (1.8). -/
+
+/-- `κ_g` is algebraic with `g ∣ d(κ_g)`. -/
+theorem kappaH_spec {g : ℕ} (hg : g ≠ 0) : deg (kappaH g) ≠ 0 ∧ g ∣ deg (kappaH g) := by
+  obtain ⟨a, -, ha⟩ := exists_primitive_deg hg
+  exact csInf_mem (s := {a : Nimber.{0} | deg a ≠ 0 ∧ g ∣ deg a})
+    ⟨a, by rw [ha]; exact hg, by rw [ha]⟩
+
+theorem kappaH_le {g : ℕ} {a : Nimber.{0}} (ha : deg a ≠ 0) (hga : g ∣ deg a) : kappaH g ≤ a :=
+  csInf_le' ⟨ha, hga⟩
+
+/-- Below `κ_r`, `r` the smallest prime of `g`, degrees are coprime to `g` (by (1.8)). -/
+theorem coprime_deg_of_lt_kappa {g r : ℕ} (hr : r.Prime)
+    (hgr : ∀ ℓ, ℓ.Prime → ℓ ∣ g → r ≤ ℓ) {Z : Nimber.{0}} (hZ : Z < kappa r) :
+    Nat.Coprime g (deg Z) := by
+  have hZ' := (lt_kappa_iff_goodDeg hr one_ne_zero Z).mp (by rwa [pow_one])
+  apply Nat.coprime_of_dvd
+  intro k hk hkg hkZ
+  have : k = r := le_antisymm (hZ'.2.1 k hk hkZ) (hgr k hk hkg)
+  subst this
+  exact hZ'.2.2 (by simpa using hkZ)
+
+theorem prime_pow_dvd_lcm {p e x y : ℕ} (hp : p.Prime) (hx : x ≠ 0) (hy : y ≠ 0)
+    (h : p ^ e ∣ Nat.lcm x y) : p ^ e ∣ x ∨ p ^ e ∣ y := by
+  rw [hp.pow_dvd_iff_le_factorization (Nat.lcm_ne_zero hx hy), Nat.factorization_lcm hx hy,
+    Finsupp.sup_apply] at h
+  rcases le_max_iff.mp h with h | h
+  · exact Or.inl ((hp.pow_dvd_iff_le_factorization hx).mpr h)
+  · exact Or.inr ((hp.pow_dvd_iff_le_factorization hy).mpr h)
+
+theorem dvd_of_dvd_lcm_of_coprime {g x y : ℕ} (h : g ∣ Nat.lcm x y) (hc : Nat.Coprime g y) :
+    g ∣ x :=
+  hc.dvd_of_dvd_mul_right (h.trans (Nat.lcm_dvd (dvd_mul_right x y) (dvd_mul_left y x)))
+
+/-- **`L1977 (2.1)`**, with `h = q g`, `q = p^e`, all primes of `g` larger than `p`. -/
+theorem kappaH_mul_eq {p e g q : ℕ} (hp : p.Prime) (he : e ≠ 0) (hqe : q = p ^ e) (hg : 2 ≤ g)
+    (hgp : ∀ ℓ, ℓ.Prime → ℓ ∣ g → p < ℓ) :
+    kappaH (q * g) = if q ∣ degKappaH g then kappaH g else kappaH g + kappa q := by
+  subst hqe
+  set q := p ^ e with hqdef
+  set G := kappaH g with hGdef
+  have hG := kappaH_spec (g := g) (by omega)
+  have hcop : Nat.Coprime q g := Nat.Coprime.pow_left e
+    ((Nat.Prime.coprime_iff_not_dvd hp).mpr fun h => lt_irrefl p (hgp p hp h))
+  have hqg0 : q * g ≠ 0 := mul_ne_zero (pow_ne_zero _ hp.ne_zero) (by omega)
+  have hGle : ∀ a : Nimber.{0}, deg a ≠ 0 → q * g ∣ deg a → G ≤ a :=
+    fun a h0 h => kappaH_le h0 ((dvd_mul_left g q).trans h)
+  have hlow : G ≤ kappaH (q * g) := by
+    obtain ⟨a, -, ha⟩ := exists_primitive_deg hqg0
+    exact le_csInf ⟨a, by rw [ha]; exact hqg0, by rw [ha]⟩ fun a ⟨h0, h⟩ => hGle a h0 h
+  unfold degKappaH
+  split_ifs with hqd
+  · exact le_antisymm (kappaH_le hG.1 (hcop.mul_dvd_of_dvd_of_dvd hqd hG.2)) hlow
+  have hg1 : g ≠ 1 := by omega
+  set r := g.minFac
+  have hr : r.Prime := Nat.minFac_prime hg1
+  have hgr : ∀ ℓ, ℓ.Prime → ℓ ∣ g → r ≤ ℓ := fun ℓ hℓ h => Nat.minFac_le_of_dvd hℓ.two_le h
+  have hpr : p < r := hgp r hr (Nat.minFac_dvd g)
+  set Γ : Nimber.{0} := kappa r with hΓdef
+  have hΓ : IsField Γ := isField_kappa hr.isPrimePow
+  set K : Nimber.{0} := kappa q with hKdef
+  have hKΓ : K < Γ := kappa_lt_kappa_of_prime_lt hp hr he hpr
+  have hcopZ : ∀ Z < Γ, Nat.Coprime g (deg Z) := fun Z hZ => coprime_deg_of_lt_kappa hr hgr hZ
+  have hK : deg K ≠ 0 ∧ q ∣ deg K := by
+    have := kappaH_spec (g := q) (pow_ne_zero _ hp.ne_zero)
+    rwa [kappaH_prime_pow (hp.isPrimePow.pow he)] at this
+  have hGcl : G < closure := (deg_ne_zero_iff_lt_closure G).mp hG.1
+  -- (2.4): `κ_g` is an ordinal multiple of `Γ`
+  have hΓ0 : Γ.val ≠ 0 := by
+    intro h
+    exact hΓ.toIsRing.toIsGroup.ne_zero (by rw [← of_val Γ, h]; rfl)
+  set y := G.val / Γ.val with hydef
+  have hmul : ∗(Γ.val * y) = G := by
+    set z := G.val % Γ.val with hzdef
+    have hz : ∗z < Γ := by
+      rw [← OrderIso.lt_iff_lt Nimber.val, val_of]; exact Ordinal.mod_lt _ hΓ0
+    have hdec : G = ∗(Γ.val * y) + ∗z := by
+      rw [← hΓ.toIsRing.toIsGroup.mul_add_eq_of_lt hz y, val_of, hydef, hzdef,
+        Ordinal.div_add_mod, of_val]
+    by_contra hne
+    set G' := ∗(Γ.val * y) with hG'def
+    have hG'le : G' ≤ G := by
+      rw [← OrderIso.le_iff_le Nimber.val, hG'def, val_of]
+      calc Γ.val * y ≤ Γ.val * y + z := le_self_add
+        _ = G.val := Ordinal.div_add_mod _ _
+    have hG'lt : G' < G := lt_of_le_of_ne hG'le hne
+    have hsum : G + ∗z = G' := by rw [hdec, add_assoc, add_self, add_zero]
+    have h1 : g ∣ Nat.lcm (deg G') (deg (∗z)) := by
+      rw [← hsum]; exact hG.2.trans (deg_dvd_lcm_deg_add G (∗z))
+    have hg' : g ∣ deg G' := dvd_of_dvd_lcm_of_coprime h1 (hcopZ _ hz)
+    have hG'0 : deg G' ≠ 0 := (deg_ne_zero_iff_lt_closure G').mpr (hG'lt.trans hGcl)
+    exact absurd (kappaH_le hG'0 hg') (not_le.mpr hG'lt)
+  have hadd : ∀ c < Γ, G + c = ∗(G.val + c.val) := by
+    intro c hc
+    rw [← hmul, val_of, hΓ.toIsRing.toIsGroup.mul_add_eq_of_lt hc y]
+  -- `h ∣ d(κ_g + κ_q)` by (2.5)
+  have hGK0 : deg (G + K) ≠ 0 := fun h =>
+    Nat.lcm_ne_zero hG.1 hK.1 (zero_dvd_iff.mp (h ▸ deg_add_dvd_lcm G K))
+  have hqGK : q ∣ deg (G + K) := by
+    have := lemma_2_5 hK.1 hG.1 (hp.isPrimePow.pow he) hK.2 hqd
+    rwa [add_comm] at this
+  have hgGK : g ∣ deg (G + K) :=
+    dvd_of_dvd_lcm_of_coprime (hG.2.trans (deg_dvd_lcm_deg_add G K)) (hcopZ K hKΓ)
+  have hhGK := hcop.mul_dvd_of_dvd_of_dvd hqGK hgGK
+  refine le_antisymm (kappaH_le hGK0 hhGK) (le_csInf ⟨_, hGK0, hhGK⟩ ?_)
+  rintro a ⟨ha0, hha⟩
+  by_contra hlt
+  push Not at hlt
+  rcases lt_or_ge a G with haG | haG
+  · exact absurd (hGle a ha0 hha) (not_le.mpr haG)
+  -- `a = [κ_g + α]` with `α < κ_q`
+  have hGa : G.val ≤ a.val := (OrderIso.le_iff_le Nimber.val).mpr haG
+  have haK : a.val < G.val + K.val := by
+    have := (OrderIso.lt_iff_lt Nimber.val).mpr hlt
+    rwa [hadd K hKΓ, val_of] at this
+  set c : Nimber.{0} := ∗(a.val - G.val) with hcdef
+  have hcK : c < K := by
+    rw [← OrderIso.lt_iff_lt Nimber.val, hcdef, val_of]
+    exact (add_lt_add_iff_left G.val).mp (by rw [Ordinal.add_sub_cancel_of_le hGa]; exact haK)
+  have hac : a = G + c := by
+    rw [hadd c (hcK.trans hKΓ), hcdef, val_of, Ordinal.add_sub_cancel_of_le hGa, of_val]
+  have hc := (lt_kappa_iff_goodDeg hp he c).mp hcK
+  have hqa : q ∣ Nat.lcm (deg G) (deg c) := by
+    have h1 : q ∣ deg a := (dvd_mul_right q g).trans hha
+    rw [hac] at h1
+    exact h1.trans (deg_add_dvd_lcm G c)
+  rcases prime_pow_dvd_lcm hp hG.1 hc.1 hqa with h | h
+  · exact hqd h
+  · exact hc.2.2 h
+
+/-- `L1977 (2.1)`, for `h` not a prime power (the prime-power case is `kappaH_prime_pow`).
+**Proved** (`kappaH_mul_eq`). -/
+theorem kappaH_eq {h : ℕ} (hh : 2 ≤ h) (hq : maxPowMinPrimeDiv h ≠ h) :
+    kappaH h = if maxPowMinPrimeDiv h ∣ degKappaH (h / maxPowMinPrimeDiv h)
+      then kappaH (h / maxPowMinPrimeDiv h)
+      else kappaH (h / maxPowMinPrimeDiv h) + kappa (maxPowMinPrimeDiv h) := by
+  have hh0 : h ≠ 0 := by omega
+  have hp : h.minFac.Prime := Nat.minFac_prime (by omega)
+  have he : h.factorization h.minFac ≠ 0 :=
+    (hp.factorization_pos_of_dvd hh0 (Nat.minFac_dvd h)).ne'
+  have hqh : maxPowMinPrimeDiv h * (h / maxPowMinPrimeDiv h) = h :=
+    Nat.mul_div_cancel' (maxPowMinPrimeDiv_dvd h)
+  have hg : 2 ≤ h / maxPowMinPrimeDiv h := mem_kappaSet.two_le_div_of_ne ⟨hh, hq⟩
+  have hcop := coprime_maxPowMinPrimeDiv hh0
+  have hgp : ∀ ℓ, ℓ.Prime → ℓ ∣ h / maxPowMinPrimeDiv h → h.minFac < ℓ := by
+    intro ℓ hℓ hℓg
+    have h1 : h.minFac ≤ ℓ := Nat.minFac_le_of_dvd hℓ.two_le
+      (hℓg.trans (Nat.div_dvd_of_dvd (maxPowMinPrimeDiv_dvd h)))
+    refine lt_of_le_of_ne h1 fun heq => ?_
+    have hdq : h.minFac ∣ maxPowMinPrimeDiv h := by
+      unfold maxPowMinPrimeDiv; exact dvd_pow_self _ he
+    exact (Nat.Prime.coprime_iff_not_dvd hp).mp (Nat.Coprime.coprime_dvd_left hdq hcop)
+      (heq ▸ hℓg)
+  have key := kappaH_mul_eq hp he rfl hg hgp
+  rw [show h.minFac ^ h.factorization h.minFac = maxPowMinPrimeDiv h from rfl, hqh] at key
+  exact key
+
+/-- **`L1977 (2.2)` — proved from (2.1).** `κ_h = Σ_{q ∈ Q(h)} κ_q`, where `Q(h)` is exactly
+what C++ `kappa_set(h)` computes when `degree()` returns `d(κ_g)`. -/
+theorem kappaH_eq_sum {h : ℕ} (hh : 2 ≤ h) :
+    kappaH h = ((kappaSet degKappaH h).map kappa).sum := by
+  induction h using Nat.strong_induction_on with
+  | _ h ih =>
+    rw [kappaSet]
+    split_ifs with hc hdvd
+    · have hg := mem_kappaSet.two_le_div_of_ne hc
+      have hlt : h / maxPowMinPrimeDiv h < h :=
+        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
+      rw [kappaH_eq hc.1 hc.2, if_pos hdvd, ih _ hlt hg]
+    · have hg := mem_kappaSet.two_le_div_of_ne hc
+      have hlt : h / maxPowMinPrimeDiv h < h :=
+        Nat.div_lt_self (by omega) (one_lt_maxPowMinPrimeDiv hc.1)
+      rw [kappaH_eq hc.1 hc.2, if_neg hdvd, ih _ hlt hg, List.map_cons, List.sum_cons, add_comm]
+    · have hqh : maxPowMinPrimeDiv h = h := by
+        by_contra hne; exact hc ⟨hh, hne⟩
+      have hpp : IsPrimePow h := hqh ▸ isPrimePow_maxPowMinPrimeDiv hh
+      simp [kappaH_prime_pow hpp]
+
+/-! ## §3: The numbers `α_p` -/
+
+/-- **`L1977 (3.4)`**: the multiplicative group of `ω(κ)` is generated by the `κ + m`, `m ∈ ω`
+(in the form used: every nonzero element is a finite product of them).
+
+**Not formalized.** Lenstra's proof needs the Kornblum–Artin analogue of Dirichlet's theorem
+for primes in arithmetic progressions in `F_q[X]` (an irreducible `H` of every large 2-power
+degree in a residue class mod the minimal polynomial; such `H` splits over `ω`). Mathlib does
+not have that theorem. -/
+theorem lemma_3_4 {x β : Nimber.{0}} (hx : deg x ≠ 0)
+    (hβ : β ∈ Subfield.closure (insert x (Set.Iio (∗ω)))) (hβ0 : β ≠ 0) :
+    ∃ l : List ℕ, β = (l.map fun m : ℕ => x + ∗(m : Ordinal)).prod := by
+  sorry
 
 /-- `L1977 (3.1)`: `α_p = [κ_{f(p)} + m]` for some finite `m` (the **excess**, as stored in
-`logs/excess_records.txt`). -/
+`logs/excess_records.txt`). **Proved** from (3.4), following Lenstra:
+`f(p) ∣ d(α_p)` gives `α_p ≥ κ_{f(p)}` (3.2). A primitive `(2^D − 1)`-th root of unity
+`β ∈ 2(κ_{f(p)})`, `D = d(κ_{f(p)})`, is not a `p`-th power in `κ_p`, so by (3.4) some factor
+`κ_{f(p)} + m₀` is not either, and `α_p ≤ κ_{f(p)} + m₀` (3.3). -/
 theorem exists_excess {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
     ∃ m : ℕ, alpha p = ∗((kappaH (ordTwo p)).val + m) := by
-  sorry
+  have : Fact p.Prime := ⟨hp⟩
+  set f := ordTwo p with hfdef
+  set K := kappaH f with hKdef
+  have hf0 : f ≠ 0 := (ordTwo_pos hp2).ne'
+  have hK := kappaH_spec hf0
+  have IH1 : ∀ a : Nimber.{0}, a < kappa (p ^ 1) ↔ GoodDeg p 1 (deg a) :=
+    lt_kappa_iff_goodDeg hp one_ne_zero
+  have hκ : IsField (kappa p : Nimber.{0}) := isField_kappa hp.isPrimePow
+  have hflt : f < p := by
+    have := Nat.le_of_dvd (by have := hp.two_le; omega) (ordTwo_dvd_sub_one hp2); omega
+  have hfgood : GoodDeg p 1 f := ⟨hf0,
+    fun r _ hr => (Nat.le_of_dvd (Nat.pos_of_ne_zero hf0) hr).trans hflt.le,
+    fun h => absurd (Nat.le_of_dvd (Nat.pos_of_ne_zero hf0) (by simpa using h)) (by omega)⟩
+  -- `κ_{f(p)} < κ_p`
+  obtain ⟨g0, -, hg0⟩ := exists_primitive_deg hf0
+  have hKlt : K < kappa p := by
+    have : g0 < kappa (p ^ 1) := (IH1 g0).mpr (hg0 ▸ hfgood)
+    rw [pow_one] at this
+    exact (kappaH_le (by rw [hg0]; exact hf0) (by rw [hg0])).trans_lt this
+  -- a non-`p`-th power `β ∈ 2(κ_{f(p)})`
+  set D := deg K with hDdef
+  have hDgood : GoodDeg p 1 D := (IH1 K).mp (by rwa [pow_one])
+  have hpD : p ∣ 2 ^ D - 1 := (dvd_two_pow_sub_one_iff D).mpr hK.2
+  obtain ⟨β, hβprim, hβdeg⟩ := exists_primitive_deg hDgood.1
+  have hβnot : ∀ γ < kappa p, γ ^ p ≠ β := by
+    have := not_pthPower_of_primitive hp IH1 hDgood hpD (by simp) hβprim
+    simpa using this
+  have hβmem : β ∈ Subfield.closure (insert K (Set.Iio (∗ω))) :=
+    mem_of_deg_dvd_lcm (Subfield.subset_closure (Set.mem_insert _ _))
+      (Subfield.subset_closure (Set.mem_insert _ _)) hK.1 hK.1 (by rw [hβdeg, Nat.lcm_self])
+  have hN0 : 2 ^ D - 1 ≠ 0 := by have := Nat.one_lt_two_pow hDgood.1; omega
+  obtain ⟨l, hl⟩ := lemma_3_4 hK.1 hβmem (hβprim.ne_zero hN0)
+  -- (3.3): some `κ_{f(p)} + m₀` is not a `p`-th power
+  have hω : ∗ω ≤ kappa p := by simpa using omega_le_kappa_odd hp hp2 one_ne_zero
+  have hfin : ∀ m : ℕ, K + ∗(m : Ordinal) < kappa p := fun m =>
+    hκ.toIsRing.toIsGroup.add_lt hKlt
+      ((by rw [OrderIso.lt_iff_lt]; exact natCast_lt_omega0 m : ∗(m : Ordinal) < ∗ω).trans_le hω)
+  obtain ⟨m0, hm0⟩ : ∃ m0 : ℕ, ∀ γ < kappa p, γ ^ p ≠ K + ∗(m0 : Ordinal) := by
+    by_contra hall
+    push Not at hall
+    choose γ hγlt hγ using hall
+    have key : ∀ l : List ℕ, ∃ δ < kappa p,
+        δ ^ p = (l.map fun m : ℕ => K + ∗(m : Ordinal)).prod := by
+      intro l
+      induction l with
+      | nil => exact ⟨1, hκ.toIsRing.one_lt, by simp⟩
+      | cons m l ih =>
+        obtain ⟨δ, hδ, hδp⟩ := ih
+        exact ⟨γ m * δ, hκ.toIsRing.mul_lt (hγlt m) hδ,
+          by rw [List.map_cons, List.prod_cons, mul_pow, hγ, hδp]⟩
+    obtain ⟨δ, hδ, hδp⟩ := key l
+    exact hβnot δ hδ (hδp.trans hl.symm)
+  have hαle : alpha p ≤ K + ∗(m0 : Ordinal) := csInf_le' ⟨hfin m0, hm0⟩
+  -- (3.2): `κ_{f(p)} ≤ α_p`
+  have hαge : K ≤ alpha p := kappaH_le
+    (deg_ne_zero_of_lt_kappa hp (alpha_spec hp hp2).1)
+    ((dvd_two_pow_sub_one_iff _).mp (dvd_two_pow_deg_alpha_sub_one hp hp2))
+  -- ordinal arithmetic: `κ_{f(p)} = [λ + m₁]` with `λ` a multiple of `ω`
+  have hωg : IsGroup (∗ω) := by
+    have := isField_kappa (q := 3) Nat.prime_three.isPrimePow
+    rw [kappa_three] at this
+    exact this.toIsRing.toIsGroup
+  set z := K.val / ω with hzdef
+  obtain ⟨k1, hk1⟩ := lt_omega0.mp (Ordinal.mod_lt K.val omega0_ne_zero)
+  have hKval : K.val = ω * z + k1 := by rw [← hk1, hzdef, Ordinal.div_add_mod]
+  have hKdec : K = ∗(ω * z) + ∗(k1 : Ordinal) := by
+    rw [← hωg.mul_add_eq_of_lt' (natCast_lt_omega0 k1) z, ← hKval, of_val]
+  have hu : ∗(k1 : Ordinal) + ∗(m0 : Ordinal) < ∗ω := by
+    apply hωg.add_lt <;> rw [OrderIso.lt_iff_lt] <;> exact natCast_lt_omega0 _
+  obtain ⟨k2, hk2⟩ := lt_omega0.mp ((OrderIso.lt_iff_lt Nimber.val).mpr hu)
+  have hKm : K + ∗(m0 : Ordinal) = ∗(ω * z + k2) := by
+    rw [hKdec, add_assoc, hωg.mul_add_eq_of_lt' (natCast_lt_omega0 k2) z, ← hk2, of_val]
+  have h1 : K.val ≤ (alpha p).val := (OrderIso.le_iff_le Nimber.val).mpr hαge
+  have h2 : (alpha p).val ≤ ω * z + k2 := by
+    have := (OrderIso.le_iff_le Nimber.val).mpr hαle
+    rwa [hKm, val_of] at this
+  set t := (alpha p).val - K.val with htdef
+  have ht : (alpha p).val = K.val + t := (Ordinal.add_sub_cancel_of_le h1).symm
+  have htω : t < ω := by
+    have h3 : ω * z + (k1 + t) ≤ ω * z + k2 := by rw [← add_assoc, ← hKval, ← ht]; exact h2
+    have h4 := (add_le_add_iff_left _).mp h3
+    calc t ≤ k1 + t := le_add_self
+      _ ≤ k2 := h4
+      _ < ω := natCast_lt_omega0 k2
+  obtain ⟨m, hm⟩ := lt_omega0.mp htω
+  exact ⟨m, by rw [← hm, ← ht, of_val]⟩
 
 /-! ## §4: Rules (4.2)–(4.4) ("We leave the reader the pleasure of finding the proofs") -/
 

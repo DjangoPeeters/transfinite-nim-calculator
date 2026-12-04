@@ -358,6 +358,33 @@ theorem lt_kappa_prime_iff_of {ℓ : ℕ} (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2)
     exact ((IH P hPℓ hP _ (Nat.succ_ne_zero _) a).mpr hgood).trans
       (kappa_lt_kappa_of_prime_lt hP hℓ (Nat.succ_ne_zero _) hPℓ)
 
+/-- A primitive `(2^D - 1)`-th root of unity (`D` good for `p^n`, `p ∣ 2^D - 1`,
+`p^(n-1) ∣ D`) is not a `p`-th power below `κ_{p^n}`: a `p`-th root `γ` below `κ_{p^n}` would have
+`d(γ) ∣ D`, so `g^((2^D-1)/p) = γ^(2^D-1) = 1`. -/
+theorem not_pthPower_of_primitive {p n D : ℕ} (hp : p.Prime)
+    (IH : ∀ a : Nimber.{0}, a < kappa (p ^ n) ↔ GoodDeg p n (deg a)) (hDgood : GoodDeg p n D)
+    (hpD : p ∣ 2 ^ D - 1) (hpD' : p ^ (n - 1) ∣ D) {g : Nimber.{0}}
+    (hg : IsPrimitiveRoot g (2 ^ D - 1)) : ∀ γ < kappa (p ^ n), γ ^ p ≠ g := by
+  intro γ hγ hγg
+  have hN0 : 2 ^ D - 1 ≠ 0 := by
+    have := Nat.one_lt_two_pow hDgood.1; omega
+  have hgfix : g ^ 2 ^ D = g := by
+    rw [← Nat.sub_add_cancel (Nat.one_le_two_pow (n := D)), pow_succ, hg.pow_eq_one, one_mul]
+  have hγD : deg γ ∣ D := dvd_of_dvd_mul_prime hp hDgood.1
+    ((pow_two_pow_eq_self_iff _ _).mp (pow_two_pow_mul_eq_of_pow_eq hpD hgfix hγg))
+    ((IH γ).mp hγ).2.2 hpD'
+  have hγ0 : γ ≠ 0 := by
+    rintro rfl; exact hg.ne_zero hN0 (by rw [← hγg, zero_pow hp.ne_zero])
+  have hγ1 := pow_two_pow_sub_one_eq_one hγ0 ((pow_two_pow_eq_self_iff _ _).mpr hγD)
+  have h1 : g ^ ((2 ^ D - 1) / p) = 1 := by
+    rw [← hγg, ← pow_mul, Nat.mul_div_cancel' hpD, hγ1]
+  rw [hg.pow_eq_one_iff_dvd] at h1
+  have hpos : 0 < (2 ^ D - 1) / p :=
+    Nat.div_pos (Nat.le_of_dvd (Nat.pos_of_ne_zero hN0) hpD) hp.pos
+  have := Nat.le_of_dvd hpos h1
+  have : (2 ^ D - 1) / p < 2 ^ D - 1 := Nat.div_lt_self (Nat.pos_of_ne_zero hN0) hp.one_lt
+  omega
+
 /-! ## Successor step `κ_{p^n} → κ_{p^(n+1)}` -/
 
 theorem kappa_pow_succ_eq {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : n ≠ 0) :
@@ -396,25 +423,8 @@ theorem kappa_succ_spec {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : n ≠ 0
     have hDgood : GoodDeg p n D := GoodDeg.lcm hp hfgood hpgood
     have hpD : p ∣ 2 ^ D - 1 := (dvd_two_pow_sub_one_iff D).mpr (Nat.dvd_lcm_left _ _)
     obtain ⟨g, hg, hgdeg⟩ := exists_primitive_deg hDgood.1
-    have hgF : g < F := (IH g).mpr (hgdeg ▸ hDgood)
-    refine ⟨g, hgF, fun γ hγ hγg => ?_⟩
-    have hgfix : g ^ 2 ^ D = g := (pow_two_pow_eq_self_iff _ _).mpr hgdeg.dvd
-    have hγD : deg γ ∣ D := dvd_of_dvd_mul_prime hp hDgood.1
-      ((pow_two_pow_eq_self_iff _ _).mp (pow_two_pow_mul_eq_of_pow_eq hpD hgfix hγg))
-      ((IH γ).mp hγ).2.2 (Nat.dvd_lcm_right _ _)
-    have hN0 : 2 ^ D - 1 ≠ 0 := by
-      have := Nat.one_lt_two_pow hDgood.1; omega
-    have hγ0 : γ ≠ 0 := by
-      rintro rfl; exact hg.ne_zero hN0 (by rw [← hγg, zero_pow hp.ne_zero])
-    have hγ1 := pow_two_pow_sub_one_eq_one hγ0 ((pow_two_pow_eq_self_iff _ _).mpr hγD)
-    have h1 : g ^ ((2 ^ D - 1) / p) = 1 := by
-      rw [← hγg, ← pow_mul, Nat.mul_div_cancel' hpD, hγ1]
-    rw [hg.pow_eq_one_iff_dvd] at h1
-    have hpos : 0 < (2 ^ D - 1) / p :=
-      Nat.div_pos (Nat.le_of_dvd (Nat.pos_of_ne_zero hN0) hpD) hp.pos
-    have := Nat.le_of_dvd hpos h1
-    have : (2 ^ D - 1) / p < 2 ^ D - 1 := Nat.div_lt_self (Nat.pos_of_ne_zero hN0) hp.one_lt
-    omega
+    exact ⟨g, (IH g).mpr (hgdeg ▸ hDgood),
+      not_pthPower_of_primitive hp IH hDgood hpD (Nat.dvd_lcm_right _ _) hg⟩
   -- (b) the least non-`p`-th power `β`, and `leastNoRoots F = X^p + β`
   set B := {b | b < F ∧ ∀ γ < F, γ ^ p ≠ b} with hBdef
   have hBne : B.Nonempty := let ⟨b, hb, hb'⟩ := hnon; ⟨b, hb, hb'⟩

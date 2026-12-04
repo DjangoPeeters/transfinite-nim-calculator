@@ -5,6 +5,10 @@
 import TransfiniteNim.Lenstra
 open TransfiniteNim.Lenstra
 #print axioms lemma_2_5
+#print axioms kappaH_mul_eq
+#print axioms kappaH_eq
+#print axioms exists_excess
+#print axioms lemma_3_4
 #print axioms lt_kappa_iff
 #print axioms isField_kappa_odd
 #print axioms deg_ne_zero_iff_lt_closure
