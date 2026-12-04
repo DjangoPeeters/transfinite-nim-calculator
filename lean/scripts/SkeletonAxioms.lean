@@ -5,6 +5,8 @@
 import TransfiniteNim.Lenstra
 open TransfiniteNim.Lenstra
 #print axioms lemma_2_5
+#print axioms kappaH_eq_oddSum_add
+#print axioms alpha_eq_oddSum_add_finiteSummand
 #print axioms kappaH_mul_eq
 #print axioms kappaH_eq
 #print axioms exists_excess

@@ -751,6 +751,180 @@ theorem exists_excess {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
   obtain ⟨m, hm⟩ := lt_omega0.mp htω
   exact ⟨m, by rw [← hm, ← ht, of_val]⟩
 
+/-! ## Phase 4: the encoding of `α_p` used by C++ `excess()`
+
+`excess(p)` represents `α_p = [κ_{f(p)} + m]` in the term algebra as the sum of the odd `κ_q`,
+`q ∈ Q(f(p))`, plus the finite nimber `finite_summand(p, m) = 2^(q₀/2) + m` (the first element
+`q₀` of `Q(f(p))` when it is even, i.e. `κ_{q₀}`, plus the excess), written in binary. The
+theorem below shows this nim-sum is `α_p`: the odd part is an ordinal multiple of `ω`, so the
+ordinal sum `[κ_{f(p)} + m]` splits off the finite part. -/
+
+/-- C++ `finite_summand(p, m) - m`: `2^(q₀/2)` (`= κ_{q₀}`) if the first element `q₀` of the
+Q-set is even, else `0`. -/
+def headFin : List ℕ → ℕ
+  | q0 :: _ => if q0 % 2 = 0 then 2 ^ (q0 / 2) else 0
+  | [] => 0
+
+/-- The sum of `κ_q` over the odd elements `q` of a Q-set. -/
+noncomputable def oddSum (Q : List ℕ) : Nimber.{0} :=
+  ((Q.filter fun q => decide (q % 2 = 1)).map kappa).sum
+
+theorem isGroup_omega : IsGroup (∗ω : Nimber.{0}) := by
+  have := isField_kappa (q := 3) Nat.prime_three.isPrimePow
+  rw [kappa_three] at this
+  exact this.toIsRing.toIsGroup
+
+/-- `κ_g` is an ordinal multiple of the field `κ_r`, `r` the smallest prime of `g` (Lenstra's
+(2.4), first half). -/
+theorem kappaH_eq_mul_kappa_minFac {g : ℕ} (hg : 2 ≤ g) :
+    ∃ y, kappaH g = ∗((kappa g.minFac : Nimber.{0}).val * y) := by
+  set G := kappaH g with hGdef
+  have hG := kappaH_spec (g := g) (by omega)
+  set r := g.minFac
+  have hr : r.Prime := Nat.minFac_prime (by omega)
+  have hgr : ∀ ℓ, ℓ.Prime → ℓ ∣ g → r ≤ ℓ := fun ℓ hℓ h => Nat.minFac_le_of_dvd hℓ.two_le h
+  set Γ : Nimber.{0} := kappa r with hΓdef
+  have hΓ : IsField Γ := isField_kappa hr.isPrimePow
+  have hcopZ : ∀ Z < Γ, Nat.Coprime g (deg Z) := fun Z hZ => coprime_deg_of_lt_kappa hr hgr hZ
+  have hGcl : G < closure := (deg_ne_zero_iff_lt_closure G).mp hG.1
+  have hΓ0 : Γ.val ≠ 0 := by
+    intro h
+    exact hΓ.toIsRing.toIsGroup.ne_zero (by rw [← of_val Γ, h]; rfl)
+  set y := G.val / Γ.val with hydef
+  refine ⟨y, ?_⟩
+  set z := G.val % Γ.val with hzdef
+  have hz : ∗z < Γ := by
+    rw [← OrderIso.lt_iff_lt Nimber.val, val_of]; exact Ordinal.mod_lt _ hΓ0
+  have hdec : G = ∗(Γ.val * y) + ∗z := by
+    rw [← hΓ.toIsRing.toIsGroup.mul_add_eq_of_lt hz y, val_of, hydef, hzdef,
+      Ordinal.div_add_mod, of_val]
+  by_contra hne
+  have hne : ∗(Γ.val * y) ≠ G := Ne.symm hne
+  set G' := ∗(Γ.val * y) with hG'def
+  have hG'le : G' ≤ G := by
+    rw [← OrderIso.le_iff_le Nimber.val, hG'def, val_of]
+    calc Γ.val * y ≤ Γ.val * y + z := le_self_add
+      _ = G.val := Ordinal.div_add_mod _ _
+  have hG'lt : G' < G := lt_of_le_of_ne hG'le hne
+  have hsum : G + ∗z = G' := by rw [hdec, add_assoc, add_self, add_zero]
+  have h1 : g ∣ Nat.lcm (deg G') (deg (∗z)) := by
+    rw [← hsum]; exact hG.2.trans (deg_dvd_lcm_deg_add G (∗z))
+  have hg' : g ∣ deg G' := dvd_of_dvd_lcm_of_coprime h1 (hcopZ _ hz)
+  have hG'0 : deg G' ≠ 0 := (deg_ne_zero_iff_lt_closure G').mpr (hG'lt.trans hGcl)
+  exact absurd (kappaH_le hG'0 hg') (not_le.mpr hG'lt)
+
+/-- `κ_r` (`r` an odd prime) is an ordinal multiple of `ω`. -/
+theorem omega_dvd_kappa_odd_prime {r : ℕ} (hr : r.Prime) (hr2 : r ≠ 2) :
+    ∃ w, (kappa r : Nimber.{0}).val = ω * w := by
+  rw [← pow_one r, kappa_odd_prime_pow hr hr2 one_ne_zero, val_of]
+  set b : Ordinal.{0} := ω ^ (oddPrimeIndex r - 1) * ((r ^ (1 - 1) : ℕ) : Ordinal) with hbdef
+  have hb : 1 ≤ b := by
+    rw [hbdef, Order.one_le_iff_pos]
+    exact mul_pos (pow_pos omega0_pos _) (by simp)
+  refine ⟨ω ^ (b - 1), ?_⟩
+  rw [← opow_one_add, Ordinal.add_sub_cancel_of_le hb]
+
+/-- For odd `g ≥ 2`, `κ_g` is an ordinal multiple of `ω`. -/
+theorem omega_dvd_kappaH_odd {g : ℕ} (hg : 2 ≤ g) (hodd : g % 2 = 1) :
+    ∃ z, (kappaH g).val = ω * z := by
+  obtain ⟨y, hy⟩ := kappaH_eq_mul_kappa_minFac hg
+  have hr2 : g.minFac ≠ 2 := by
+    intro h
+    have := Nat.minFac_dvd g
+    rw [h] at this
+    omega
+  obtain ⟨w, hw⟩ := omega_dvd_kappa_odd_prime (Nat.minFac_prime (by omega)) hr2
+  exact ⟨w * y, by rw [hy, val_of, hw, mul_assoc]⟩
+
+theorem odd_of_mem_kappaSet {h x : ℕ} (hodd : h % 2 = 1) (hx : x ∈ kappaSet degKappaH h) :
+    x % 2 = 1 := by
+  obtain ⟨k, hk⟩ := (mem_kappaSet degKappaH hx).1
+  subst hk
+  rcases Nat.mod_two_eq_zero_or_one x with h0 | h1
+  · rw [Nat.mul_mod, h0, zero_mul] at hodd; simp at hodd
+  · exact h1
+
+theorem oddSum_of_odd {Q : List ℕ} (hQ : ∀ x ∈ Q, x % 2 = 1) : oddSum Q = (Q.map kappa).sum := by
+  rw [oddSum, List.filter_eq_self.mpr (fun x hx => by simpa using hQ x hx)]
+
+theorem headFin_of_odd {Q : List ℕ} (hQ : ∀ x ∈ Q, x % 2 = 1) : headFin Q = 0 := by
+  cases Q with
+  | nil => rfl
+  | cons q0 Q =>
+    have := hQ q0 (List.mem_cons_self ..)
+    simp [headFin, this]
+
+/-- **`κ_h` = (sum of the odd `κ_q`, `q ∈ Q(h)`) `+` `headFin Q(h)`, as an ordinal sum**, and the
+odd part is an ordinal multiple of `ω`. -/
+theorem kappaH_eq_oddSum_add {h : ℕ} (hh : 2 ≤ h) :
+    kappaH h = ∗((oddSum (kappaSet degKappaH h)).val + headFin (kappaSet degKappaH h)) ∧
+      ∃ z, (oddSum (kappaSet degKappaH h)).val = ω * z := by
+  rcases Nat.mod_two_eq_zero_or_one h with heven | hodd
+  swap
+  · -- `h` odd: everything is odd
+    have hQ := fun x (hx : x ∈ kappaSet degKappaH h) => odd_of_mem_kappaSet hodd hx
+    rw [oddSum_of_odd hQ, headFin_of_odd hQ, ← kappaH_eq_sum hh]
+    exact ⟨by simp, omega_dvd_kappaH_odd hh hodd⟩
+  have hmin : h.minFac = 2 := (Nat.minFac_eq_two_iff h).mpr (Nat.dvd_of_mod_eq_zero heven)
+  set e := h.factorization 2 with hedef
+  have hqe : maxPowMinPrimeDiv h = 2 ^ e := by rw [maxPowMinPrimeDiv, hmin]
+  have he : e ≠ 0 := by
+    have := Nat.prime_two.factorization_pos_of_dvd (by omega) (Nat.dvd_of_mod_eq_zero heven)
+    omega
+  have hfin : (2 ^ e / 2 : ℕ) = 2 ^ (e - 1) := by
+    rw [← Nat.pow_div (by omega) (by norm_num), pow_one]
+  have hκq : (kappa (2 ^ e) : Nimber.{0}) = ∗((2 ^ (2 ^ e / 2) : ℕ) : Ordinal) := by
+    rw [hfin, kappa_two_pow he]
+  by_cases hqh : maxPowMinPrimeDiv h = h
+  · -- `h = 2^e`
+    have hQ : kappaSet degKappaH h = [h] := by
+      rw [kappaSet, dif_neg (by rintro ⟨-, h'⟩; exact h' hqh)]
+    have hh2 : h = 2 ^ e := hqh.symm.trans hqe
+    rw [hQ, kappaH_prime_pow (hqh ▸ isPrimePow_maxPowMinPrimeDiv hh)]
+    have hodd : oddSum [h] = 0 := by simp [oddSum, heven]
+    refine ⟨?_, 0, by rw [hodd]; simp⟩
+    rw [hodd, headFin, if_pos heven]
+    conv_lhs => rw [hh2, hκq]
+    simp [hh2]
+  · -- `h = 2^e g`, `g` odd
+    set g := h / maxPowMinPrimeDiv h with hgdef
+    have hg : 2 ≤ g := mem_kappaSet.two_le_div_of_ne ⟨hh, hqh⟩
+    have hgodd : g % 2 = 1 := by
+      have hcop : Nat.Coprime (maxPowMinPrimeDiv h) g := coprime_maxPowMinPrimeDiv (by omega)
+      rw [hqe] at hcop
+      exact Nat.odd_iff.mp (Nat.coprime_two_left.mp
+        (Nat.Coprime.coprime_dvd_left (dvd_pow_self 2 he) hcop))
+    have hS := fun x (hx : x ∈ kappaSet degKappaH g) => odd_of_mem_kappaSet hgodd hx
+    have hsumS : oddSum (kappaSet degKappaH g) = kappaH g := by
+      rw [oddSum_of_odd hS, ← kappaH_eq_sum hg]
+    obtain ⟨z, hz⟩ := omega_dvd_kappaH_odd hg hgodd
+    have hKS : kappaSet degKappaH h = if maxPowMinPrimeDiv h ∣ degKappaH g
+        then kappaSet degKappaH g else maxPowMinPrimeDiv h :: kappaSet degKappaH g := by
+      rw [kappaSet, dif_pos ⟨hh, hqh⟩]
+    rw [hKS, kappaH_eq hh hqh]
+    split_ifs with hd
+    · refine ⟨?_, z, by rw [hsumS, hz]⟩
+      rw [hsumS, headFin_of_odd hS]; simp [hgdef]
+    · have hoddq : oddSum (maxPowMinPrimeDiv h :: kappaSet degKappaH g) = kappaH g := by
+        rw [← hsumS, oddSum, oddSum, List.filter_cons_of_neg (by rw [hqe]; simp [he])]
+      refine ⟨?_, z, by rw [hoddq, hz]⟩
+      have he0 : 0 < e := Nat.pos_of_ne_zero he
+      rw [hoddq, headFin, if_pos (by rw [hqe]; simp [he0]), hqe]
+      have hg' : h / 2 ^ e = g := by rw [hgdef, hqe]
+      rw [hg', hκq, hz, isGroup_omega.mul_add_eq_of_lt' (natCast_lt_omega0 _) z, ← hz, of_val]
+
+/-- **Phase 4: the `α_p` that C++ `excess()` tests is `α_p`.** If `α_p = [κ_{f(p)} + m]`, then
+`α_p` is the nim-sum of the odd `κ_q` (`q ∈ Q(f(p))`) and the finite nimber
+`finite_summand(p, m) = headFin Q(f(p)) + m`. -/
+theorem alpha_eq_oddSum_add_finiteSummand {p m : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (hm : alpha p = ∗((kappaH (ordTwo p)).val + m)) :
+    alpha p = oddSum (kappaSet degKappaH (ordTwo p)) +
+      ∗((headFin (kappaSet degKappaH (ordTwo p)) + m : ℕ) : Ordinal) := by
+  have : Fact p.Prime := ⟨hp⟩
+  obtain ⟨h1, z, hz⟩ := kappaH_eq_oddSum_add (two_le_ordTwo hp2)
+  rw [hm, h1, val_of, add_assoc, ← Nat.cast_add, hz,
+    isGroup_omega.mul_add_eq_of_lt' (natCast_lt_omega0 _) z, ← hz, of_val]
+
 /-! ## §4: Rules (4.2)–(4.4) ("We leave the reader the pleasure of finding the proofs") -/
 
 /-- `Q + 1` and `Q - 1` are coprime for even `Q ≥ 2`. -/

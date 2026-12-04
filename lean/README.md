@@ -356,7 +356,18 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
 - Also upstreamable: `FermatSquare` (`F² = F + F/2` and `F/2 = ∏_{i<m} F_i`), the formula CGT's
   `Nimber/Nat.lean` multiplication algorithm uses (its "TODO: prove correctness"). Same
   generalization as above applies (`exists_sq_eq`, `sq_eq_add_of_asData` for any finite field).
-- Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
+- Phase 4 (started): Lenstra's definition of α_p over `Nimber`, and correctness of the
   `kappa_set` / `primitive_components` / `finite_components` construction. In particular,
   that `impartial_term_algebra`'s term basis is a basis of a field (a tower of Kummer steps):
   `Components` (caveat 2) and `KummerSum` (ties) take this as a hypothesis.
+  - Done: `Lenstra.alpha_eq_oddSum_add_finiteSummand` (sorry-free, given the excess m): the
+    α_p that `excess()` tests, i.e. the sum of the odd κ_q (q ∈ Q(f(p))) plus the bits of
+    `finite_summand(p, m) = 2^(q₀/2) + m`, is α_p = [κ_{f(p)} + m]. Key lemma
+    `kappaH_eq_oddSum_add`: κ_h is that odd part (an ordinal multiple of ω) plus `headFin`.
+  - Finding: the `impartial_term_algebra` constructor encodes α_ℓ for a prime component ℓ
+    differently, as all κ_q (q ∈ Q(f(ℓ))) plus the single term `msb(excess)`. That equals the
+    above only when the excess is 0 or a power of two 2^t ≠ κ_{q₀}. It holds for every recorded
+    prime (excess ∈ {0, 1, 4}, and excess 4 only with Q = {3^k}), but an excess like 3, or 4
+    with 4 ∈ Q(f(ℓ)), would have given a wrong κ_ℓ^ℓ table. **Fixed:** the constructor now
+    builds `kappa_table` from the odd q terms plus the bits of `finite_summand`, as `excess()`
+    does (identical tables for all recorded primes).

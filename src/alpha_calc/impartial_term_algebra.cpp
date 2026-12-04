@@ -89,14 +89,29 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
             const vector<uint16_t> q_set = q_set_r.second;
             const uint16_t excess = exr.result;
 
-            vector<uint32_t> kappa_blocks(vector<uint32_t>(q_set.size()));
-            for (size_t j = 0; j < q_set.size(); j++) {
-                kappa_blocks[j] = basis[find(q_components.begin(), q_components.end(), q_set[j]) - q_components.begin()];
+            // kappa(p)^p = alpha_p = (sum of kappa(q) over the odd q in q_set) + finite_summand,
+            // where finite_summand = kappa(q_0) + excess (as integers) if q_0 = q_set[0] is a
+            // power of 2, written in binary over the 2-power components (term i is the finite
+            // nimber 2^i). This is the same encoding excess() uses; Lean proves it equal to alpha_p
+            // (Lenstra.alpha_eq_oddSum_add_finiteSummand). Encoding the excess as the single
+            // term msb(excess) next to kappa(q_0) is only right when the excess is 0 or a power of
+            // two different from kappa(q_0) -- true for all recorded primes, but not in general.
+            vector<uint32_t> kappa_blocks;
+            cpp_int finite_part = excess;
+            for (const uint16_t q : q_set) {
+                if ((q & 1) != 0) {
+                    kappa_blocks.push_back(basis[find(q_components.begin(), q_components.end(), q) - q_components.begin()]);
+                } else {
+                    finite_part += cpp_int(1) << (q >> 1); // kappa(2^k) = 2^(2^(k-1)) = 2^(q >> 1)
+                }
             }
-            if (excess != 0) {
-                kappa_blocks.push_back(msb(excess));
-                sort(kappa_blocks.begin(), kappa_blocks.end()); // this sorting can be done smarter I think
+            for (uint32_t bit = 0; finite_part != 0; bit++, finite_part >>= 1) {
+                if ((finite_part & 1) != 0) {
+                    assert(bit < term_count); // finite_components(p, excess) supplies these terms
+                    kappa_blocks.push_back(bit);
+                }
             }
+            sort(kappa_blocks.begin(), kappa_blocks.end());
             kappa_table[i] = term_array(term_count);
             for (uint32_t j = 0; j < kappa_blocks.size(); j++) {
                 kappa_table[i].set(kappa_blocks[j]);
