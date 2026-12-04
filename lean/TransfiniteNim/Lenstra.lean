@@ -4,6 +4,7 @@ import TransfiniteNim.Degree
 import TransfiniteNim.Excess
 import TransfiniteNim.KappaDegree
 import TransfiniteNim.FiniteNimber
+import TransfiniteNim.FermatSquare
 
 /-!
 # Skeleton of Lenstra, "On the algebraic closure of two" (Indag. Math. 39, 1977, 389–396)
@@ -84,10 +85,18 @@ theorem kappa_lt_kappa_of_lt {ℓ p n : ℕ} (hℓ : ℓ.Prime) (hp : p.Prime) (
     (hlt : ℓ < p) : kappa (ℓ ^ n) < kappa p :=
   kappa_lt_kappa_of_prime_lt hℓ hp hn hlt
 
-/-- `L1977 (1.5)`: the Artin–Schreier equation for `κ_{2^n}`. -/
+/-- `L1977 (1.5)`: the Artin–Schreier equation for `κ_{2^n}`. **Proved** (`FermatSquare`):
+`F² = F + ∗(2^(2^m - 1))` for `F = ∗(2^(2^m))`, and `∗(2^(2^m - 1)) = ∏_{i<m} F_i`. -/
 theorem kappa_two_pow_sq {n : ℕ} (hn : 1 ≤ n) :
     kappa (2 ^ n) ^ 2 = kappa (2 ^ n) + ∏ i ∈ Finset.Ico 1 n, kappa (2 ^ i) := by
-  sorry
+  have hk : ∀ i, 1 ≤ i → kappa (2 ^ i) = fermat (i - 1) := fun i hi =>
+    kappa_two_pow (by omega)
+  have hprod : ∏ i ∈ Finset.Ico 1 n, kappa (2 ^ i) = fermatHalf (n - 1) := by
+    rw [Finset.prod_Ico_eq_prod_range, ← prod_fermat]
+    refine Finset.prod_congr rfl fun k _ => ?_
+    rw [hk (1 + k) (by omega)]; congr 1; omega
+  rw [hprod, hk n hn]
+  exact fermat_sq (n - 1)
 
 /-- `L1977 (1.6)`: the Kummer equation `κ_{p^(n+1)}^p = κ_{p^n}` (`p` odd, `n ≥ 1`). -/
 theorem kappa_pow_prime {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
@@ -99,30 +108,11 @@ theorem kappa_prime_pow_self {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
     kappa p ^ p = alpha p := by
   sorry
 
-/-- `α_p` exists: some element of `κ_p` is not a `p`-th power there (proof of `L1977 (3.1)`). -/
-theorem exists_non_pthPower {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
-    ∃ a < kappa p, ∀ b < kappa p, b ^ p ≠ a := by
-  sorry
-
 /-- `L1977 (1.8)`: for `q = p^n`, `κ_q = {α algebraic : every prime dividing d(α) is ≤ p, and
 `q ∤ d(α)`}`. (In the scan `≤` looks like `<`; `≤` is confirmed against the paper.) -/
 theorem lt_kappa_iff {p n : ℕ} (hp : p.Prime) (hn : n ≠ 0) {a : Nimber} (ha : deg a ≠ 0) :
     a < kappa (p ^ n) ↔ (∀ ℓ, ℓ.Prime → ℓ ∣ deg a → ℓ ≤ p) ∧ ¬ p ^ n ∣ deg a := by
   sorry
-
-/-- `α_p` is a non-`p`-th power below `κ_p` (from the definition and `exists_non_pthPower`). -/
-theorem alpha_spec {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
-    alpha p < kappa p ∧ ∀ b < kappa p, b ^ p ≠ alpha p := by
-  obtain ⟨a, ha, hna⟩ := exists_non_pthPower hp hp2
-  unfold alpha
-  exact csInf_mem (s := {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a}) ⟨a, ha, hna⟩
-
-/-- `α_p ≠ 0`, since `0 = 0^p`. -/
-theorem alpha_ne_zero {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) : alpha p ≠ 0 := by
-  intro h0
-  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
-  rw [h0] at hlt hnot
-  exact hnot 0 hlt (zero_pow hp.ne_zero)
 
 /-- `(1.8)` for `n = 1`, with `deg a ≠ 0` from `a < κ_p`. -/
 theorem lt_kappa_prime_iff {p : ℕ} (hp : p.Prime) {a : Nimber.{0}} (ha : deg a ≠ 0) :
@@ -197,6 +187,75 @@ theorem isPthPower_iff {p : ℕ} (hp : p.Prime) (_hp2 : p ≠ 2) {β : Nimber.{0
     have hD0 : deg γ ≠ 0 := by rintro h0; rw [h0, zero_dvd_iff] at hDd; exact hd0 hDd
     refine ⟨γ, (lt_kappa_prime_iff hp hD0).mpr ⟨fun ℓ hℓ hℓD => hβl ℓ hℓ (hℓD.trans hDd),
       fun hpD => hβp (hpD.trans hDd)⟩, hγp⟩
+
+/-- **`exists_non_pthPower` — proved from (1.8) and (3.6).** Let `f = f(p)` and `g` a primitive
+`(2^f - 1)`-th root of unity (`Nimber` is algebraically closed, `2^f - 1` is odd). Then
+`d(g) = f`, every prime factor of `f ∣ p - 1` is `< p`, so `g < κ_p` by (1.8); and
+`g^((2^f - 1)/p) ≠ 1`, so `g` fails the (3.6) test. -/
+theorem exists_non_pthPower {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    ∃ a < (kappa p : Nimber.{0}), ∀ b < kappa p, b ^ p ≠ a := by
+  have : Fact p.Prime := ⟨hp⟩
+  set f := ordTwo p with hfdef
+  have hf0 : 0 < f := ordTwo_pos hp2
+  set N := 2 ^ f - 1 with hNdef
+  have hN1 : 1 ≤ 2 ^ f := Nat.one_le_two_pow
+  have hNodd : ¬ 2 ∣ N := by
+    have : 2 ∣ 2 ^ f := dvd_pow_self 2 hf0.ne'
+    omega
+  have : NeZero ((N : ℕ) : Nimber.{0}) :=
+    ⟨fun h => hNodd ((CharP.cast_eq_zero_iff Nimber.{0} 2 N).mp h)⟩
+  obtain ⟨g, hg⟩ := HasEnoughRootsOfUnity.exists_isPrimitiveRoot Nimber.{0} N
+  have hpN : p ∣ N := (dvd_two_pow_sub_one_iff f).mpr dvd_rfl
+  have hN0 : N ≠ 0 := by rintro h; rw [h] at hpN; exact hNodd (h ▸ dvd_zero 2)
+  have hg0 : g ≠ 0 := hg.ne_zero hN0
+  -- `g^(2^m) = g ↔ f ∣ m`
+  have hiff : ∀ m, g ^ 2 ^ m = g ↔ f ∣ m := by
+    intro m
+    have h1 : g ^ 2 ^ m = g ↔ g ^ (2 ^ m - 1) = 1 := by
+      constructor
+      · intro h
+        have : g ^ (2 ^ m - 1) * g = 1 * g := by
+          rw [← pow_succ, Nat.sub_add_cancel Nat.one_le_two_pow, h, one_mul]
+        exact mul_right_cancel₀ hg0 this
+      · intro h
+        rw [← Nat.sub_add_cancel (Nat.one_le_two_pow (n := m)), pow_succ, h, one_mul]
+    rw [h1, hg.pow_eq_one_iff_dvd, hNdef, Nat.pow_sub_one_dvd_pow_sub_one_iff (by norm_num)]
+  have hdeg : deg g = f := by
+    apply Nat.dvd_antisymm
+    · exact (pow_two_pow_eq_self_iff _ _).mp ((hiff f).mpr dvd_rfl)
+    · exact (hiff _).mp ((pow_two_pow_eq_self_iff _ _).mpr dvd_rfl)
+  -- `g < κ_p`
+  have hfp : f ∣ p - 1 := ordTwo_dvd_sub_one hp2
+  have hflt : f < p := by
+    have := Nat.le_of_dvd (by have := hp.two_le; omega) hfp; omega
+  have hgκ : g < kappa p := by
+    refine (lt_kappa_prime_iff hp (by rw [hdeg]; exact hf0.ne')).mpr ⟨?_, ?_⟩
+    · intro ℓ _ hℓ
+      rw [hdeg] at hℓ
+      exact (Nat.le_of_dvd hf0 hℓ).trans hflt.le
+    · rw [hdeg]; intro h; exact absurd (Nat.le_of_dvd hf0 h) (by omega)
+  refine ⟨g, hgκ, fun b hb hbg => ?_⟩
+  have hpd : p ∣ 2 ^ deg g - 1 := by rw [hdeg]; exact hpN
+  have h1 := (isPthPower_iff hp hp2 hgκ hg0 hpd).mp ⟨b, hb, hbg⟩
+  rw [hdeg, hg.pow_eq_one_iff_dvd] at h1
+  have hpos : 0 < N / p := Nat.div_pos (Nat.le_of_dvd (by omega) hpN) hp.pos
+  have := Nat.le_of_dvd hpos h1
+  have : N / p < N := Nat.div_lt_self (by omega) hp.one_lt
+  omega
+
+/-- `α_p` is a non-`p`-th power below `κ_p` (from the definition and `exists_non_pthPower`). -/
+theorem alpha_spec {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    alpha p < kappa p ∧ ∀ b < kappa p, b ^ p ≠ alpha p := by
+  obtain ⟨a, ha, hna⟩ := exists_non_pthPower hp hp2
+  unfold alpha
+  exact csInf_mem (s := {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a}) ⟨a, ha, hna⟩
+
+/-- `α_p ≠ 0`, since `0 = 0^p`. -/
+theorem alpha_ne_zero {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) : alpha p ≠ 0 := by
+  intro h0
+  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
+  rw [h0] at hlt hnot
+  exact hnot 0 hlt (zero_pow hp.ne_zero)
 
 /-- From `(1.6)` and `(1.7)`: `κ_{p^n}^(p^n) = α_p`. Proved from those two statements. -/
 theorem kappa_pow_self {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :

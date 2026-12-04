@@ -11,4 +11,5 @@ import TransfiniteNim.DegreeShortcut
 import TransfiniteNim.AlphaDegree
 import TransfiniteNim.KummerSum
 import TransfiniteNim.FiniteNimber
+import TransfiniteNim.FermatSquare
 import TransfiniteNim.Lenstra

@@ -33,6 +33,11 @@ open TransfiniteNim
 #print axioms enumField_natCast
 #print axioms isField_two_two_pow
 #print axioms deg_natCast
+#print axioms exists_sq_eq
+#print axioms sq_eq_add_of_asData
+#print axioms asData_sq
+#print axioms fermat_sq
+#print axioms prod_fermat
 #print axioms mem_qSet
 #print axioms PrimComp.minFac_le
 #print axioms ExcessComp.minFac_lt

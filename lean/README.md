@@ -47,6 +47,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `FiniteNimber.deg_natCast_of_isField` | if every `∗(2^2^n)` is a field, `2^(2^(j−1)) ≤ x < 2^(2^j)` ⇒ `deg ∗x = 2^j` | `nim_finite_degree`, used by the `kappa_set` shortcut |
 | `FiniteNimber.isField_two_two_pow` | Conway: `∗(2^2^n)` is a field (CGT `proof_wanted IsField.two_two_pow`); `enumField n = ∗(2^2^n)`. Key step: `natDegree_leastNoRoots_of_finite`. Upstreaming notes in the section docstring | — |
 | `FiniteNimber.deg_natCast` | `deg_natCast_of_isField` without the hypothesis | `nim_finite_degree` |
+| `FermatSquare.fermat_sq`, `prod_fermat` | `F² = F + ∗(2^(2^m−1))` for `F = ∗(2^(2^m))` (Conway's `F² = 3F/2`), and `∗(2^(2^m−1)) = ∏_{i<m} F_i` | the finite multiplication rule behind `nim_finite` arithmetic |
 | `FieldSize.pow_test_eq_of_not_dvd` | `x^(2^d) = x ≠ 0`, `p ∣ 2^d − 1`, `p ∤ r`: `x^((2^(dr)−1)/p) = 1 ↔ x^((2^d−1)/p) = 1` | the C++ test in GF(2^T) answers the same as Lenstra's (3.6) in 2(β), T = d·r |
 | `FieldSize.pow_test_eq_one_of_not_dvd` | `p ∤ 2^d − 1`, `p ∣ 2^(dr) − 1`: `x^((2^(dr)−1)/p) = 1` | same, in the case where β is trivially a p-th power |
 | `Components.ExcessComp.minFac_lt` | every component of `excess(p)`'s algebra is a prime power ≥ 2 whose prime is < p | `q_set`, `primitive_components`, `finite_components` |
@@ -90,9 +91,9 @@ The finished modules above don't import this file and stay sorry-free.
 | `isField_kappa_odd` | p. 391: κ_{p^n} is a field, p odd | sorry |
 | `isField_kappa` | p. 391 | **proved** from the two above |
 | `kappa_lt_closure`, `kappa_lt_kappa_of_lt` | after (1.3) | **proved outright** (ordinal arithmetic in `Kappa`) |
-| `kappa_two_pow_sq` | (1.5) Artin–Schreier | sorry |
+| `kappa_two_pow_sq` | (1.5) Artin–Schreier | **proved**, `sorry`-free (`FermatSquare`: least value missed by `r ↦ r² + r` is `∗(2^(2^m−1))`, by induction on `F = G²`) |
 | `kappa_pow_prime`, `kappa_prime_pow_self` | (1.6), (1.7) Kummer | sorry |
-| `exists_non_pthPower` | proof of (3.1) | sorry |
+| `exists_non_pthPower` | proof of (3.1): α_p exists | **proved** from (1.8) and (3.6): a primitive (2^f(p) − 1)-th root of unity g has d(g) = f(p), so g < κ_p, and g fails the (3.6) test |
 | `lt_kappa_iff` | (1.8) | sorry |
 | `kappaH_prime_pow` | start of §2: κ_q is the least nimber with q ∣ d | **proved** from (1.8), `deg_kappa_two_pow`, `deg_kappa_odd`, `deg_ne_zero_iff_lt_closure` |
 | `kappaH_eq` | (2.1) | sorry |
@@ -331,9 +332,9 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
     f(p) = 2·3^k (p = 19, 163, 1459, …), modulo the same skeleton facts as `rule_4_3`.
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
-- Skeleton (`Lenstra.lean`), 9 sorrys left: `isField_two_two_pow` (Conway) and (3.6)
-  `isPthPower_iff` are proved. The rest are (1.5)–(1.8), (2.1), (3.1), "κ_{p^n} is a field" for
-  odd p, and "algebraic ⇔ below `[ω^ω^ω]`" (CGT `proof_wanted algClosure_zero`).
+- Skeleton (`Lenstra.lean`), 7 sorrys left: `isField_two_two_pow` (Conway), (1.5)
+  `kappa_two_pow_sq`, (3.6) `isPthPower_iff` and `exists_non_pthPower` are proved. The rest are
+  (1.6)–(1.8), (2.1), (3.1) `exists_excess`, "κ_{p^n} is a field" for odd p, and "algebraic ⇔ below `[ω^ω^ω]`" (CGT `proof_wanted algClosure_zero`).
 - Upstreaming `isField_two_two_pow` to CombinatorialGames (answers `proof_wanted
   IsField.two_two_pow`; key step `FiniteNimber.natDegree_leastNoRoots_of_finite`). Clean-ups first:
   - state `exists_ne_sq_add_self` / `natDegree_leastNoRoots_of_finite` for any `IsField x` with
@@ -343,6 +344,9 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
   - CGT spells the statement `IsField (∗(2 ^ 2 ^ n))` with the power in `Ordinal`, so a
     `Nat.cast_pow` rewrite is needed at the end.
   Full notes: the section docstring "`∗(2^(2^n))` is a field" in `FiniteNimber.lean`.
+- Also upstreamable: `FermatSquare` (`F² = F + F/2` and `F/2 = ∏_{i<m} F_i`), the formula CGT's
+  `Nimber/Nat.lean` multiplication algorithm uses (its "TODO: prove correctness"). Same
+  generalization as above applies (`exists_sq_eq`, `sq_eq_add_of_asData` for any finite field).
 - Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
   `kappa_set` / `primitive_components` / `finite_components` construction. In particular,
   that `impartial_term_algebra`'s term basis is a basis of a field (a tower of Kummer steps):
