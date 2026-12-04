@@ -22,6 +22,7 @@ open TransfiniteNim.Lenstra
 #print axioms kappaSet_two_mul_three_pow
 #print axioms rule_4_4_zero
 #print axioms rule_4_4_pos
+#print axioms isPthPower_iff
 #print axioms three_pow_dvd_two_pow_add_one
 #print axioms exists_pow_eq_of_pow_eq
 #print axioms alpha_fermat

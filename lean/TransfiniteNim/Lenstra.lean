@@ -124,13 +124,79 @@ theorem alpha_ne_zero {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) : alpha p ≠ 0 :
   rw [h0] at hlt hnot
   exact hnot 0 hlt (zero_pow hp.ne_zero)
 
+/-- `(1.8)` for `n = 1`, with `deg a ≠ 0` from `a < κ_p`. -/
+theorem lt_kappa_prime_iff {p : ℕ} (hp : p.Prime) {a : Nimber.{0}} (ha : deg a ≠ 0) :
+    a < kappa p ↔ (∀ ℓ, ℓ.Prime → ℓ ∣ deg a → ℓ ≤ p) ∧ ¬ p ∣ deg a := by
+  simpa using lt_kappa_iff hp one_ne_zero ha
+
+theorem deg_ne_zero_of_lt_kappa {p : ℕ} (hp : p.Prime) {a : Nimber.{0}} (ha : a < kappa p) :
+    deg a ≠ 0 :=
+  (deg_ne_zero_iff_lt_closure _).mpr (ha.trans (kappa_lt_closure hp.isPrimePow))
+
 /-- `L1977 (3.6)`: inside `κ_p`, being a `p`-th power can be tested in the field `2(β)`.
-(The finite-field half is our `PthPower.isPthPower_iff_pow_eq_one`. What is missing is
-"`p`-th power in `κ_p` ↔ `p`-th power in `2(β)`".) -/
-theorem isPthPower_iff {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) {β : Nimber} (hβ : β < kappa p)
+**Proved** from (1.8) and `deg_ne_zero_iff_lt_closure`, using that `Nimber` is algebraically
+closed. (←): any `p`-th root `γ` of `β` has `γ^(q-1) = β^((q-1)/p) = 1` (`q = 2^d(β)`), so
+`d(γ) ∣ d(β)` and (1.8) puts `γ` below `κ_p`. (→): `ζ = γ^(q-1)` is a `p`-th root of unity with
+`γ^(q^j) = γ ζ^j`; if `ζ ≠ 1` then `p ∣ d(γ)`, contradicting (1.8). -/
+theorem isPthPower_iff {p : ℕ} (hp : p.Prime) (_hp2 : p ≠ 2) {β : Nimber.{0}} (hβ : β < kappa p)
     (hβ0 : β ≠ 0) (hpd : p ∣ 2 ^ deg β - 1) :
     (∃ γ < kappa p, γ ^ p = β) ↔ β ^ ((2 ^ deg β - 1) / p) = 1 := by
-  sorry
+  set d := deg β with hd
+  set q := 2 ^ d with hq
+  have hd0 : d ≠ 0 := deg_ne_zero_of_lt_kappa hp hβ
+  have hβq : β ^ q = β := (pow_two_pow_eq_self_iff _ _).mpr dvd_rfl
+  have hq1 : 1 ≤ q := Nat.one_le_two_pow
+  obtain ⟨hβl, hβp⟩ := (lt_kappa_prime_iff hp hd0).mp hβ
+  constructor
+  · rintro ⟨γ, hγ, rfl⟩
+    have hγ0 : γ ≠ 0 := by rintro rfl; exact hβ0 (zero_pow hp.ne_zero)
+    set D := deg γ with hD
+    have hD0 : D ≠ 0 := deg_ne_zero_of_lt_kappa hp hγ
+    have hpD : ¬ p ∣ D := ((lt_kappa_prime_iff hp hD0).mp hγ).2
+    -- `d ∣ D`
+    have hdD : d ∣ D := by
+      rw [hd, ← pow_two_pow_eq_self_iff, ← pow_mul, mul_comm, pow_mul,
+        (pow_two_pow_eq_self_iff _ _).mpr dvd_rfl]
+    obtain ⟨j, hj⟩ := hdD
+    -- `ζ = γ^(q-1)` is a `p`-th root of unity with `ζ^q = ζ`
+    set ζ := γ ^ (q - 1) with hζ
+    have hγq : γ ^ q = γ * ζ := by rw [hζ, ← pow_succ', Nat.sub_add_cancel hq1]
+    have hζp : ζ ^ p = 1 := by
+      have h1 : (γ ^ p) ^ (q - 1) = 1 := pow_two_pow_sub_one_eq_one (pow_ne_zero _ hγ0) hβq
+      rw [hζ, ← pow_mul, mul_comm, pow_mul, h1]
+    have hζq : ζ ^ q = ζ := by
+      obtain ⟨s, hs⟩ := hpd
+      rw [← Nat.sub_add_cancel hq1, pow_succ, hs, pow_mul, hζp, one_pow, one_mul]
+    -- `γ^(q^i) = γ ζ^i`
+    have hiter : ∀ i : ℕ, γ ^ q ^ i = γ * ζ ^ i := by
+      intro i
+      induction i with
+      | zero => simp
+      | succ i ih =>
+        rw [pow_succ, pow_mul, ih, mul_pow, hγq, ← pow_mul, mul_comm i q, pow_mul, hζq,
+          mul_assoc, ← pow_succ']
+    have hζj : ζ ^ j = 1 := by
+      have h := hiter j
+      rw [hq, ← pow_mul, ← hj, (pow_two_pow_eq_self_iff _ _).mpr dvd_rfl] at h
+      exact (mul_eq_left₀ hγ0).mp h.symm
+    have hζ1 : ζ = 1 := by
+      have := Fact.mk hp
+      by_contra hne
+      have hord : orderOf ζ = p := orderOf_eq_prime hζp hne
+      have : p ∣ j := hord ▸ orderOf_dvd_of_pow_eq_one hζj
+      exact hpD (hj ▸ dvd_mul_of_dvd_right this d)
+    rw [← pow_mul, Nat.mul_div_cancel' hpd, ← hζ, hζ1]
+  · intro h
+    obtain ⟨γ, hγp⟩ := IsAlgClosed.exists_pow_nat_eq β hp.pos
+    have hγ0 : γ ≠ 0 := by rintro rfl; exact hβ0 (by rw [← hγp, zero_pow hp.ne_zero])
+    have hγq1 : γ ^ (q - 1) = 1 := by
+      rw [← Nat.mul_div_cancel' hpd, pow_mul, hγp, h]
+    have hγq : γ ^ q = γ := by
+      rw [← Nat.sub_add_cancel hq1, pow_succ, hγq1, one_mul]
+    have hDd : deg γ ∣ d := (pow_two_pow_eq_self_iff _ _).mp hγq
+    have hD0 : deg γ ≠ 0 := by rintro h0; rw [h0, zero_dvd_iff] at hDd; exact hd0 hDd
+    refine ⟨γ, (lt_kappa_prime_iff hp hD0).mpr ⟨fun ℓ hℓ hℓD => hβl ℓ hℓ (hℓD.trans hDd),
+      fun hpD => hβp (hpD.trans hDd)⟩, hγp⟩
 
 /-- From `(1.6)` and `(1.7)`: `κ_{p^n}^(p^n) = α_p`. Proved from those two statements. -/
 theorem kappa_pow_self {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :

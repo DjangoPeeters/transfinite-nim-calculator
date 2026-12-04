@@ -100,7 +100,7 @@ The finished modules above don't import this file and stay sorry-free.
 | `lemma_2_5` | (2.5) | **proved outright** (no sorry) |
 | `alpha_spec`, `alpha_ne_zero`, `kappa_pow_self` | — | **proved** from the above |
 | `exists_excess` | (3.1) α_p = [κ_{f(p)} + m] | sorry |
-| `isPthPower_iff` | (3.6) the p-th power test | sorry (finite-field half is `PthPower`) |
+| `isPthPower_iff` | (3.6) the p-th power test | **proved** from (1.8) and `deg_ne_zero_iff_lt_closure` (`Nimber` is algebraically closed; a p-th root γ of β has γ^(q−1) = 1, and ζ = γ^(q−1) ≠ 1 would force p ∣ d(γ)) |
 | `alpha_fermat` | (4.2) α_p = ∗(p−1) for Fermat primes | **proved** from (3.6) and `isField_two_two_pow` |
 | `rule_4_3` | (4.3) excess ≥ 1: soundness of guess 1 | **proved** from (1.6)–(1.8), (2.1) + `Excess.excess_guess_one_sound` |
 | `alpha_three`, `kappaSet_two_mul_three_pow` | α_3 = ∗2; Q(2·3^k) = {3^k} | **proved** from (3.6), `deg_natCast`, `deg_kappa_odd` |
@@ -319,7 +319,7 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
 
 ## Roadmap
 
-- Phase 3 (in progress):
+- Phase 3 (done):
   - Done: the excess lower bound for guess 1 (`Excess.kappa_isPthPower`).
   - Done: `kappa_set` skips `degree()` when the per-prime valuation argument settles the
     decision (see "Skipping degree() in kappa_set" below).
@@ -331,6 +331,18 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
     f(p) = 2·3^k (p = 19, 163, 1459, …), modulo the same skeleton facts as `rule_4_3`.
   - The lower bound justifies *where* the search starts. Skipping the final `excess_power` run
     would need the other direction, which is not available (see the section above).
+- Skeleton (`Lenstra.lean`), 9 sorrys left: `isField_two_two_pow` (Conway) and (3.6)
+  `isPthPower_iff` are proved. The rest are (1.5)–(1.8), (2.1), (3.1), "κ_{p^n} is a field" for
+  odd p, and "algebraic ⇔ below `[ω^ω^ω]`" (CGT `proof_wanted algClosure_zero`).
+- Upstreaming `isField_two_two_pow` to CombinatorialGames (answers `proof_wanted
+  IsField.two_two_pow`; key step `FiniteNimber.natDegree_leastNoRoots_of_finite`). Clean-ups first:
+  - state `exists_ne_sq_add_self` / `natDegree_leastNoRoots_of_finite` for any `IsField x` with
+    `Finite (Iio x)` (or `x < ∗ω`) instead of `x = ∗N`, dropping `natCard_Iio_natCast`;
+  - `enumField_natCast` makes CGT's private `enumField_natCast_lt_omega0` (`Omega.lean`) a
+    corollary, matching its TODO about quadratic extensions;
+  - CGT spells the statement `IsField (∗(2 ^ 2 ^ n))` with the power in `Ordinal`, so a
+    `Nat.cast_pow` rewrite is needed at the end.
+  Full notes: the section docstring "`∗(2^(2^n))` is a field" in `FiniteNimber.lean`.
 - Phase 4: Lenstra's definition of α_p over `Nimber`, and correctness of the
   `kappa_set` / `primitive_components` / `finite_components` construction. In particular,
   that `impartial_term_algebra`'s term basis is a basis of a field (a tower of Kummer steps):
