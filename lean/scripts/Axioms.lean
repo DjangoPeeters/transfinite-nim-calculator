@@ -38,6 +38,9 @@ open TransfiniteNim
 #print axioms asData_sq
 #print axioms fermat_sq
 #print axioms prod_fermat
+#print axioms exists_pow_two_pow_mul_eq_self
+#print axioms exists_root_lt_of_natDegree_lt
+#print axioms pow_eq_of_least
 #print axioms mem_qSet
 #print axioms PrimComp.minFac_le
 #print axioms ExcessComp.minFac_lt

@@ -5,6 +5,8 @@ import TransfiniteNim.Excess
 import TransfiniteNim.KappaDegree
 import TransfiniteNim.FiniteNimber
 import TransfiniteNim.FermatSquare
+import TransfiniteNim.AlphaDegree
+import TransfiniteNim.KummerRoot
 
 /-!
 # Skeleton of Lenstra, "On the algebraic closure of two" (Indag. Math. 39, 1977, 389–396)
@@ -97,16 +99,6 @@ theorem kappa_two_pow_sq {n : ℕ} (hn : 1 ≤ n) :
     rw [hk (1 + k) (by omega)]; congr 1; omega
   rw [hprod, hk n hn]
   exact fermat_sq (n - 1)
-
-/-- `L1977 (1.6)`: the Kummer equation `κ_{p^(n+1)}^p = κ_{p^n}` (`p` odd, `n ≥ 1`). -/
-theorem kappa_pow_prime {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
-    kappa (p ^ (n + 1)) ^ p = kappa (p ^ n) := by
-  sorry
-
-/-- `L1977 (1.7)`: `κ_p^p = α_p` (`p` odd). -/
-theorem kappa_prime_pow_self {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
-    kappa p ^ p = alpha p := by
-  sorry
 
 /-- `L1977 (1.8)`: for `q = p^n`, `κ_q = {α algebraic : every prime dividing d(α) is ≤ p, and
 `q ∤ d(α)`}`. (In the scan `≤` looks like `<`; `≤` is confirmed against the paper.) -/
@@ -257,9 +249,115 @@ theorem alpha_ne_zero {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) : alpha p ≠ 0 :
   rw [h0] at hlt hnot
   exact hnot 0 hlt (zero_pow hp.ne_zero)
 
-/-- From `(1.6)` and `(1.7)`: `κ_{p^n}^(p^n) = α_p`. Proved from those two statements. -/
+/-- `p ∣ 2^(d(α_p)) - 1`, i.e. `f(p) ∣ d(α_p)`. Otherwise `p` is coprime to the order of `α_p`,
+so `α_p` is the `p`-th power of one of its own powers, which lies below `κ_p` because `κ_p` is a
+field. That contradicts the definition of `α_p`. -/
+theorem dvd_two_pow_deg_alpha_sub_one {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    p ∣ 2 ^ deg (alpha p) - 1 := by
+  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
+  by_contra hpd
+  have h1 : alpha p ^ (2 ^ deg (alpha p) - 1) = 1 :=
+    pow_two_pow_sub_one_eq_one (alpha_ne_zero hp hp2) ((pow_two_pow_eq_self_iff _ _).mpr dvd_rfl)
+  obtain ⟨k, hk⟩ :=
+    exists_pow_pow_eq_of_pow_eq_one h1 ((Nat.Prime.coprime_iff_not_dvd hp).mpr hpd)
+  exact hnot _ ((isField_kappa hp.isPrimePow).toIsRing.pow_lt hlt) hk
+
+/-! ### The Kummer equations (1.6) and (1.7)
+
+Both follow from CombinatorialGames' simplest-extension theorem via `KummerRoot.pow_eq_of_least`:
+over the field `κ = κ_{p^N}`, the least polynomial without roots is `X^p + a`. Polynomials of
+degree `< p` have roots below `κ` by (1.8) and a Frobenius-orbit count
+(`exists_root_lt_of_natDegree_lt`); `X^p + c` for `c < a` too; and `X^p + a` has none. -/
+
+theorem lt_kappa_pow_iff_goodDeg {p N : ℕ} (hp : p.Prime) (hN : N ≠ 0) (a : Nimber.{0})
+    (ha : deg a ≠ 0) : a < kappa (p ^ N) ↔ GoodDeg p N (deg a) := by
+  rw [lt_kappa_iff hp hN ha, GoodDeg]
+  exact ⟨fun h => ⟨ha, h⟩, fun h => h.2⟩
+
+theorem deg_ne_zero_of_lt_kappa_pow {p N : ℕ} (hp : p.Prime) (hN : N ≠ 0) {a : Nimber.{0}}
+    (ha : a < kappa (p ^ N)) : deg a ≠ 0 :=
+  (deg_ne_zero_iff_lt_closure _).mpr (ha.trans (kappa_lt_closure (hp.isPrimePow.pow hN)))
+
+theorem exists_root_lt_kappa {p N : ℕ} (hp : p.Prime) (hN : N ≠ 0) (q : Polynomial Nimber.{0})
+    (hq0 : 0 < q.natDegree) (hqp : q.natDegree < p) (hc : ∀ k, q.coeff k < kappa (p ^ N)) :
+    ∃ r < kappa (p ^ N), q.IsRoot r :=
+  exists_root_lt_of_natDegree_lt hp hN (lt_kappa_pow_iff_goodDeg hp hN)
+    (fun _ ha => deg_ne_zero_of_lt_kappa_pow hp hN ha) hq0 hqp hc
+
+/-- **`L1977 (1.7)`: `κ_p^p = α_p`** (`p` odd). **Proved** from (1.8), the field property and
+the definition of `α_p`: `X^p + α_p` is the least polynomial without roots below `κ_p`. -/
+theorem kappa_prime_pow_self {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
+    (kappa p : Nimber.{0}) ^ p = alpha p := by
+  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
+  refine pow_eq_of_least hp.ne_zero (isField_kappa hp.isPrimePow) hlt hnot ?_ ?_
+  · intro c hc
+    by_contra h
+    simp only [not_exists, not_and] at h
+    have hmem : c ∈ {a | a < kappa p ∧ ∀ b < kappa p, b ^ p ≠ a} := ⟨hc.trans hlt, h⟩
+    exact absurd (csInf_le' hmem) (not_le.mpr hc)
+  · intro q hq0 hqp hc
+    have := exists_root_lt_kappa hp one_ne_zero q hq0 hqp (by simpa using hc)
+    simpa using this
+
+theorem kappa_prime_pow_lt_succ {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
+    (kappa (p ^ n) : Nimber.{0}) < kappa (p ^ (n + 1)) := by
+  rw [kappa_odd_prime_pow hp hp2 (by omega), kappa_odd_prime_pow hp hp2 (by omega),
+    OrderIso.lt_iff_lt, opow_lt_opow_iff_right one_lt_omega0]
+  have h : ((p ^ (n - 1) : ℕ) : Ordinal.{0}) < ((p ^ (n + 1 - 1) : ℕ) : Ordinal.{0}) := by
+    exact_mod_cast Nat.pow_lt_pow_right hp.one_lt (by omega)
+  exact mul_lt_mul_of_pos_left h (pow_pos omega0_pos _)
+
+theorem GoodDeg.prime_mul {p n d : ℕ} (hp : p.Prime) (hd : GoodDeg p n d) :
+    GoodDeg p (n + 1) (p * d) := by
+  refine ⟨mul_ne_zero hp.ne_zero hd.1, fun ℓ hℓ h => ?_, fun h => ?_⟩
+  · rcases hℓ.dvd_mul.mp h with h | h
+    · exact Nat.le_of_dvd hp.pos h
+    · exact hd.2.1 ℓ hℓ h
+  · rw [pow_succ'] at h
+    exact hd.2.2 (Nat.dvd_of_mul_dvd_mul_left hp.pos h)
+
+/-- `(1.6)` at level `n`, given `κ_{p^n}^(p^n) = α_p`. -/
+theorem kappa_pow_prime_of {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n)
+    (hS : (kappa (p ^ n) : Nimber.{0}) ^ (p ^ n) = alpha p) :
+    (kappa (p ^ (n + 1)) : Nimber.{0}) ^ p = kappa (p ^ n) := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hn0 : n ≠ 0 := by omega
+  have hlt := kappa_prime_pow_lt_succ hp hp2 hn
+  refine pow_eq_of_least hp.ne_zero (isField_kappa (hp.isPrimePow.pow (Nat.succ_ne_zero n))) hlt
+    ?_ ?_ ?_
+  · -- no root: a `p`-th root of `κ_{p^n}` has degree divisible by `p^(n+1)`
+    intro r hr hrp
+    obtain ⟨hαlt, hαnot⟩ := alpha_spec hp hp2
+    have hα0 := alpha_ne_zero hp hp2
+    have hpd := dvd_two_pow_deg_alpha_sub_one hp hp2
+    have hr' : r ^ p ^ (n + 1) = alpha p := by rw [pow_succ', pow_mul, hrp, hS]
+    have hdeg := deg_kappa_eq (K := Nimber) (hp.odd_of_ne_two hp2) hr' hα0
+      ((pow_two_pow_eq_self_iff _ _).mpr dvd_rfl) hpd (by
+        intro h1
+        obtain ⟨γ, hγ, hγp⟩ := (isPthPower_iff hp hp2 hαlt hα0 hpd).mpr h1
+        exact hαnot γ hγ hγp)
+    have hr0 := deg_ne_zero_of_lt_kappa_pow hp (by omega) hr
+    exact ((lt_kappa_iff hp (by omega) hr0).mp hr).2 (hdeg ▸ dvd_mul_right _ _)
+  · -- `X^p + c`, `c < κ_{p^n}`: any `p`-th root of `c` lies below `κ_{p^(n+1)}`
+    intro c hc
+    obtain ⟨r, hr⟩ := IsAlgClosed.exists_pow_nat_eq c hp.pos
+    refine ⟨r, ?_, hr⟩
+    have hc0 := deg_ne_zero_of_lt_kappa_pow hp hn0 hc
+    have hgc : GoodDeg p n (deg c) := (lt_kappa_pow_iff_goodDeg hp hn0 c hc0).mp hc
+    have h1 : GoodDeg p n (deg c * (p - 1)) :=
+      GoodDeg.mul_of_lt (m := p - 1) hp hgc (by have := hp.two_le; omega)
+        (by have := hp.two_le; omega)
+    have hgood : GoodDeg p (n + 1) (p ^ 1 * deg c * (p - 1)) := by
+      rw [pow_one, mul_assoc]; exact GoodDeg.prime_mul hp h1
+    have hdvd := deg_dvd_of_pow_eq (ℓ := p) (n := 1) hp2 (by simpa using hr)
+    have hgr := hgood.of_dvd hdvd
+    exact (lt_kappa_pow_iff_goodDeg hp (by omega) r hgr.1).mpr hgr
+  · intro q hq0 hqp hc
+    exact exists_root_lt_kappa hp (by omega) q hq0 hqp hc
+
+/-- `κ_{p^n}^(p^n) = α_p`, from (1.7) and (1.6) by induction. -/
 theorem kappa_pow_self {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
-    kappa (p ^ n) ^ (p ^ n) = alpha p := by
+    (kappa (p ^ n) : Nimber.{0}) ^ (p ^ n) = alpha p := by
   induction n with
   | zero => omega
   | succ n ih =>
@@ -267,7 +365,13 @@ theorem kappa_pow_self {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n)
     · simpa using kappa_prime_pow_self hp hp2
     · calc kappa (p ^ (n + 1)) ^ p ^ (n + 1)
           = (kappa (p ^ (n + 1)) ^ p) ^ p ^ n := by rw [← pow_mul, ← pow_succ']
-        _ = alpha p := by rw [kappa_pow_prime hp hp2 hn', ih hn']
+        _ = alpha p := by rw [kappa_pow_prime_of hp hp2 hn' (ih hn'), ih hn']
+
+/-- **`L1977 (1.6)`: the Kummer equation `κ_{p^(n+1)}^p = κ_{p^n}`** (`p` odd, `n ≥ 1`).
+**Proved** from (1.7), (1.8) and the field property (`kappa_pow_prime_of`). -/
+theorem kappa_pow_prime {p n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n) :
+    (kappa (p ^ (n + 1)) : Nimber.{0}) ^ p = kappa (p ^ n) :=
+  kappa_pow_prime_of hp hp2 hn (kappa_pow_self hp hp2 hn)
 
 /-! ## Degree formulas behind `scripts/check_conjectures.py` (not stated in the paper)
 
@@ -288,19 +392,6 @@ theorem deg_kappa_two_pow {n : ℕ} (hn : 1 ≤ n) : deg (kappa (2 ^ n) : Nimber
   rw [kappa_two_pow (by omega)]
   exact deg_natCast hn le_rfl
     (Nat.pow_lt_pow_right (by norm_num) (Nat.pow_lt_pow_right (by norm_num) (by omega)))
-
-/-- `p ∣ 2^(d(α_p)) - 1`, i.e. `f(p) ∣ d(α_p)`. Otherwise `p` is coprime to the order of `α_p`,
-so `α_p` is the `p`-th power of one of its own powers, which lies below `κ_p` because `κ_p` is a
-field. That contradicts the definition of `α_p`. -/
-theorem dvd_two_pow_deg_alpha_sub_one {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
-    p ∣ 2 ^ deg (alpha p) - 1 := by
-  obtain ⟨hlt, hnot⟩ := alpha_spec hp hp2
-  by_contra hpd
-  have h1 : alpha p ^ (2 ^ deg (alpha p) - 1) = 1 :=
-    pow_two_pow_sub_one_eq_one (alpha_ne_zero hp hp2) ((pow_two_pow_eq_self_iff _ _).mpr dvd_rfl)
-  obtain ⟨k, hk⟩ :=
-    exists_pow_pow_eq_of_pow_eq_one h1 ((Nat.Prime.coprime_iff_not_dvd hp).mpr hpd)
-  exact hnot _ ((isField_kappa hp.isPrimePow).toIsRing.pow_lt hlt) hk
 
 /-- **`d(κ_{p^n}) = p^n · d(α_p)` for odd `p` — proved from (1.6), (1.7), (3.6)** and
 `KappaDegree.deg_kappa_eq`, which needs `α_p` to fail the `p`-th-power test in `2^(d(α_p))`:

@@ -25,6 +25,8 @@ open TransfiniteNim.Lenstra
 #print axioms isPthPower_iff
 #print axioms exists_non_pthPower
 #print axioms kappa_two_pow_sq
+#print axioms kappa_prime_pow_self
+#print axioms kappa_pow_prime
 #print axioms three_pow_dvd_two_pow_add_one
 #print axioms exists_pow_eq_of_pow_eq
 #print axioms alpha_fermat
