@@ -762,7 +762,7 @@ Skipping 5807 (exponent 88365900)
 Skipping 5813 (exponent 10548780)                                           
  5821            [97]      1                             w^(w^23) + 1      2
 Skipping 5827 (exponent 4520976)                                            
-Skipping 5839 (exponent 2110020)                                            
+Skipping 5839 (exponent 14770140)                                           
 Skipping 5843 (exponent 13495020)                                           
  5849        [17, 43]      0                       w^(w^12) + w^(w^5)    637
  5851     [9, 25, 13]      0                  w^(w^4) + w^(w*5) + w^3      6
@@ -773,7 +773,7 @@ Skipping 5867 (exponent 15762780)
 Skipping 5879 (exponent 362660844)                                          
  5881         [5, 49]      0                          w^(w^2*7) + w^w      1
  5897            [67]      1                             w^(w^17) + 1     88
-Skipping 5903 (exponent 2154684)                                            
+Skipping 5903 (exponent 28010892)                                           
 Skipping 5923 (exponent 4994220)                                            
 Skipping 5927 (exponent 9863460)                                            
 Skipping 5939 (exponent 171833844)                                          
@@ -803,7 +803,7 @@ Skipping 6143 (exponent 22663980)
 Skipping 6173 (exponent 19034448)                                           
 Skipping 6197 (exponent 16784964)                                           
  6199          [1033]      1                            w^(w^172) + 1  70470
-Skipping 6203 (exponent 2349672)                                            
+Skipping 6203 (exponent 16447704)                                           
  6211        [27, 23]      0                            w^(w^7) + w^9    680
  6217         [7, 37]      0                       w^(w^10) + w^(w^2)      4
  6221           [311]      1                             w^(w^62) + 1    630

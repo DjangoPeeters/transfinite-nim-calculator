@@ -6,5 +6,5 @@ a `bin/main_perf` build, because `perf` doesn't work on the WSL development mach
 - **Batch script:** `nim_perf.pbs` (3 cores; walltime in the file as found).
 - **Command:** `./bin/main_perf alpha logs 347` (old command shape, before commit 0d1141a).
 - **Dates:** not recorded.
-- **Output:** `perf_stat_347.txt` and `perf_347.data` were not kept here (perf recordings can
-  run into gigabytes; both patterns are gitignored).
+- **Output:** `perf_stat_347.txt` and `perf_347.data` were deleted on the cluster and are lost.
+  Only the batch script is left.
