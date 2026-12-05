@@ -319,6 +319,7 @@ obj/test/test.o: test/test.cpp \
 				 test/acutest.h \
 				 src/alpha_calc/calculation_logger.hpp \
 				 src/alpha_calc/constants.hpp \
+				 src/alpha_calc/excess_power_checkpoint.hpp \
 				 src/alpha_calc/impartial_term_algebra.hpp \
 				 src/alpha_calc/important_funcs.hpp \
 				 src/alpha_calc/ring_buffer_queue.hpp \

@@ -1,6 +1,7 @@
 #include "acutest.h"
 #include "../src/alpha_calc/calculation_logger.hpp"
 #include "../src/alpha_calc/constants.hpp"
+#include "../src/alpha_calc/excess_power_checkpoint.hpp"
 #include "../src/alpha_calc/impartial_term_algebra.hpp"
 #include "../src/alpha_calc/important_funcs.hpp"
 #include "../src/alpha_calc/ring_buffer_queue.hpp"
@@ -15,11 +16,13 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <string>
 #include <utility>
 #include <vector>
+#include <unistd.h> // truncate
 
 using namespace prime_generator;
 using namespace fin_nim;
@@ -359,6 +362,159 @@ void test_impartial_term_algebra(void) {
     remove_logs_dir(logs_dir);
 }
 
+// --- excess_power checks ---------------------------------------------------------------------
+
+// excess_power(a, n). Nothing drains the algebra's log queue in these tests: each call pushes only
+// a handful of progress records, far below the ring size, so no logger thread is needed.
+static term_array run_excess_power(impartial_term_algebra& algebra, const term_array& a, const cpp_int& n,
+                                   uint16_t p, uint8_t excess_trying) {
+    term_array res;
+    algebra.excess_power(a, n, res, p, excess_trying);
+    return res;
+}
+
+static bool file_exists(const std::string& path) {
+    std::ifstream f(path);
+    return f.good();
+}
+
+// excess_power (the hot, table-driven square-and-multiply loop) agrees with the plain power().
+void test_excess_power(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    // {components, sampled bases, random exponents}: power() is the slow reference here (a full
+    // general multiply per set exponent bit), so the T = 684 algebra only gets the
+    // exponents excess() actually uses.
+    struct excess_case { vector<uint16_t> components; unsigned samples; int random_exponents; };
+    const vector<excess_case> cases{
+        {{2, 4, 3, 5}, 4, 4}, {{2, 3, 7}, 4, 4}, {{2, 4, 8, 16}, 4, 4}, {{2, 4, 3, 9, 19}, 1, 0}};
+    for (const excess_case& ec : cases) {
+        ring_buffer_calculation_queue log_queue;
+        std::atomic<bool> calculation_done{false};
+        vector<uint16_t> comps = ec.components; // the constructor takes a mutable reference
+        impartial_term_algebra algebra(log_queue, calculation_done, comps);
+        const uint32_t T = algebra.get_term_count();
+        TEST_ASSERT(T != 0);
+        const cpp_int order = (cpp_int(1) << T) - 1;
+        std::mt19937 rng(777u + T);
+
+        vector<cpp_int> exponents{0, 1, 2, 3};
+        if (ec.random_exponents > 0) { exponents.push_back(order); exponents.push_back(order + 1); }
+        for (uint32_t p : {3u, 5u, 7u, 17u, 257u, 524287u}) { // 2^19 - 1 divides 2^684 - 1
+            if (order % p == 0) exponents.push_back(order / p); // the exponents excess() really uses
+        }
+        for (int k = 0; k < ec.random_exponents; k++) { // random exponents of up to 2T bits
+            cpp_int n = 0;
+            for (uint32_t b = 0; b < 2 * T; b += 32) n = (n << 32) | cpp_int(rng());
+            exponents.push_back(n);
+        }
+
+        for (unsigned s = 0; s < ec.samples; s++) {
+            const term_array a = alg_random(T, rng, 1 + T / 4);
+            for (const cpp_int& n : exponents) {
+                TEST_CHECK_(alg_eq(run_excess_power(algebra, a, n, 3, 0), algebra.power(a, n)),
+                            "excess_power == power, T=%u, n has %u bits", (unsigned)T,
+                            n.is_zero() ? 0u : (unsigned)msb(n) + 1);
+            }
+        }
+        // No checkpoint is left behind once a trial finishes.
+        TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(3)));
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
+// A checkpoint on disk is resumed from when (and only when) it matches the trial exactly.
+void test_excess_power_checkpoint(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    vector<uint16_t> components{2, 4, 3, 9, 19};
+    ring_buffer_calculation_queue log_queue;
+    std::atomic<bool> calculation_done{false};
+    impartial_term_algebra algebra(log_queue, calculation_done, components);
+    const uint32_t T = algebra.get_term_count();
+    TEST_ASSERT(T != 0);
+    const uint16_t p = 19;
+    const uint8_t excess_trying = 4;
+    std::mt19937 rng(4242u);
+
+    term_array a(T);
+    a.set(0); // 1 + kappa: never 0 or 1, so distinct exponents below give distinct powers
+    a.set(algebra.get_basis()[1]);
+    a.bit_count = a.recompute_bit_count();
+    cpp_int n = 0;
+    for (uint32_t b = 0; b < T; b += 32) n = (n << 32) | cpp_int(rng());
+    n |= cpp_int(1) << (T - 1); // exactly T bits
+    const size_t bits = (size_t)msb(n) + 1;
+    const term_array expected = algebra.power(a, n);
+
+    // A checkpoint "after the top bits - ip1 bits of n" holds a^(n >> ip1). Plant a deliberately
+    // different value, a^((n >> ip1) ^ 1), so the result proves the loop really resumed from the
+    // file: it must come out as a^(n ^ (1 << ip1)), not a^n.
+    const size_t ip1 = bits / 2;
+    auto make_ckpt = [&]() {
+        excess_power_checkpoint c;
+        c.p = p;
+        c.excess_trying = excess_trying;
+        c.q_components = algebra.get_q_components();
+        c.term_count = T;
+        c.testpow = n;
+        a.for_each_set_bit([&](uint32_t idx) { c.alpha_terms.push_back(idx); });
+        c.ip1 = ip1;
+        c.result = algebra.power(a, (n >> ip1) ^ 1);
+        return c;
+    };
+    const term_array tampered = algebra.power(a, n ^ (cpp_int(1) << ip1));
+    TEST_ASSERT(!alg_eq(tampered, expected));
+
+    // Round trip through the file.
+    {
+        const excess_power_checkpoint c = make_ckpt();
+        c.save();
+        excess_power_checkpoint loaded;
+        TEST_ASSERT(excess_power_checkpoint::try_load(p, loaded));
+        TEST_CHECK(loaded.p == p && loaded.excess_trying == excess_trying);
+        TEST_CHECK(loaded.q_components == c.q_components && loaded.term_count == T);
+        TEST_CHECK(loaded.testpow == n && loaded.alpha_terms == c.alpha_terms && loaded.ip1 == ip1);
+        TEST_CHECK(alg_eq(loaded.result, c.result));
+        excess_power_checkpoint other;
+        TEST_CHECK(!excess_power_checkpoint::try_load(p + 4, other)); // no file for 23
+    }
+
+    // Matching checkpoint: resumed, and removed afterwards.
+    TEST_CHECK(alg_eq(run_excess_power(algebra, a, n, p, excess_trying), tampered));
+    TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(p)));
+
+    // Any mismatch: ignored, computed from scratch.
+    for (int field = 0; field < 4; field++) {
+        excess_power_checkpoint c = make_ckpt();
+        cpp_int run_n = n;
+        uint8_t run_excess = excess_trying;
+        if (field == 0) run_excess = excess_trying + 1;      // a different trial of excess(p)
+        if (field == 1) { c.testpow = n + 2; }               // a different exponent
+        if (field == 2) { c.alpha_terms.push_back(1); }      // a different base
+        if (field == 3) { c.ip1 = bits + 1; }                // out of range position
+        c.save();
+        TEST_CHECK_(alg_eq(run_excess_power(algebra, a, run_n, p, run_excess), expected),
+                    "mismatched checkpoint (field %d) ignored", field);
+        TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(p)));
+    }
+
+    // A truncated file is treated as no checkpoint.
+    {
+        make_ckpt().save();
+        const std::string path = excess_power_checkpoint::file_path(p);
+        TEST_ASSERT(truncate(path.c_str(), 20) == 0);
+        excess_power_checkpoint loaded;
+        TEST_CHECK(!excess_power_checkpoint::try_load(p, loaded));
+        TEST_CHECK(alg_eq(run_excess_power(algebra, a, n, p, excess_trying), expected));
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
 // should we constants.hpp, calculation_logger.hpp, ring_buffer_queue.hpp?
 
 TEST_LIST = {
@@ -372,5 +528,7 @@ TEST_LIST = {
     { "test nimbers below w^(w^w)", test_www_nim },
     { "test important functions", test_important_funcs },
     { "test impartial term algebra", test_impartial_term_algebra },
+    { "test excess power", test_excess_power },
+    { "test excess power checkpoint", test_excess_power_checkpoint },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };

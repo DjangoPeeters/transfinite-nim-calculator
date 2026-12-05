@@ -77,4 +77,18 @@ Large enough nim-multiplications/-powers will compute alpha(p) values on demand 
 
 A bare (unparenthesized) exponent after `w^` can only be `w` itself or a plain integer, since exponentiation binds tighter than `+`/`*` — anything more needs explicit parentheses, e.g. `w^(w*2)` or `w^(w^2 + 3)`.
 
+## Testing and benchmarking
+
+The unit tests (`test/test.cpp`) build and run with:
+```
+make test && ./bin/main_test
+```
+Each test works in a fresh directory under `test_logs/`, so nothing is read from your `logs/` cache.
+
+To compare the speed of two builds (e.g. `main` against a change), `scripts/bench_ab.py` times `alpha P` for both, interleaving the runs, on a copy of `logs/` in which only P's own results are forgotten. It also checks that each run reproduces the recorded alpha(P):
+```
+scripts/bench_ab.py old_main bin/main 269 --rounds 3
+```
+Timings on a laptop or VM vary by several percent between identical runs, so trust a difference only if it holds across rounds.
+
 That's it!
