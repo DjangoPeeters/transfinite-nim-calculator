@@ -50,7 +50,14 @@ There's also the option to just leave this information out. In this case, the pr
 ```
 ./bin/main logs alpha
 ```
-IMPORTANT NOTE: the current implementation only works for primes smaller than 12289, the 1470-th prime. (This is because the Q-set of 12289 would be {2048, 3}, and this leads to a finite summand not fitting in a `uint256_t`.)
+`alpha` uses the same default size limit (1000000) as `alphas`. To raise it, put the limit after the prime (write `next` for the first unknown prime):
+```
+./bin/main logs alpha 11909 2100000
+```
+```
+./bin/main logs alpha next 2100000
+```
+IMPORTANT NOTE: the current implementation only works for primes smaller than 12289, the 1470-th prime. (This is because the Q-set of 12289 would be {2048, 3}, and this leads to a finite summand not fitting in a `uint256_t`.) `alphas` stops before 12289, and `alpha` refuses primes from 12289 on.
 
 Last but not least, you can convert the stored Lenstra excess (inside `logs/excess_records.txt`) to an a-file for OEIS:
 ```

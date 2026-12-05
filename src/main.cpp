@@ -88,6 +88,11 @@ void alphas_upto(uint16_t p_max, uint16_t p_min = 3) {
         p = nth_prime(n);
     }
     while (p <= p_max) {
+        if (p >= FIRST_UNSUPPORTED_PRIME) {
+            cout << "stopping before alpha(" << p << "): primes from " << FIRST_UNSUPPORTED_PRIME
+                 << " on aren't supported\n";
+            return;
+        }
         compute_and_report_alpha(p);
         n++;
         p = nth_prime(n);
@@ -135,12 +140,33 @@ void excess_to_bfile() {
 
 namespace {
 
-// a prime given either directly (e.g. "127") or as "nth_prime N"
-uint16_t parse_prime_arg(int argc, char* argv[], int index) {
-    if (argv[index] == string("nth_prime") && index + 1 < argc) {
-        return nth_prime(strtosize(argv[index + 1]));
+// A non-negative decimal integer of at most `max`; anything else (including an empty string or
+// trailing garbage) is a usage error. The strtou* helpers in misc.cpp don't check, so e.g.
+// `alpha 2100000` used to wrap around to alpha(2848).
+uint64_t parse_uint_arg(const char* str, uint64_t max, const char* what) {
+    uint64_t r = 0;
+    bool ok = *str != '\0';
+    for (const char* c = str; ok && *c; c++) {
+        ok = '0' <= *c && *c <= '9' && r <= (max - (*c - '0')) / 10;
+        if (ok) r = 10 * r + (*c - '0');
     }
-    return strtou16(argv[index]);
+    if (!ok) {
+        cout << "invalid " << what << ": " << str << " (expected an integer from 0 to " << max << ")\n";
+        exit(1);
+    }
+    return r;
+}
+
+// a prime given either directly (e.g. "127") or as "nth_prime N"; *consumed is set to the
+// number of arguments used (1 or 2)
+uint16_t parse_prime_arg(int argc, char* argv[], int index, int* consumed = nullptr) {
+    if (argv[index] == string("nth_prime") && index + 1 < argc) {
+        if (consumed) *consumed = 2;
+        // 6542 = pi(65535): nth_prime's results are uint16_t (prime_pi near 65535 would loop forever)
+        return nth_prime(parse_uint_arg(argv[index + 1], 6542, "prime index"));
+    }
+    if (consumed) *consumed = 1;
+    return (uint16_t)parse_uint_arg(argv[index], UINT16_MAX, "prime");
 }
 
 // the smallest prime for which either excess or q_set hasn't been computed yet
@@ -159,7 +185,7 @@ uint16_t next_unknown_prime() {
 
 void cmd_alphas(int argc, char* argv[]) {
     init();
-    if (3 < argc) MAX_TERM_COUNT = strtou32(argv[3]);
+    if (3 < argc) MAX_TERM_COUNT = (uint32_t)parse_uint_arg(argv[3], UINT32_MAX, "MAX_TERM_COUNT");
     cout << "setting MAX_TERM_COUNT to " << MAX_TERM_COUNT << "\n";
     if (4 < argc) {
         alphas(parse_prime_arg(argc, argv, 4));
@@ -168,13 +194,38 @@ void cmd_alphas(int argc, char* argv[]) {
     }
 }
 
+// alpha [PRIME | nth_prime N | next] [MAX_TERM_COUNT]
 void cmd_alpha(int argc, char* argv[]) {
     init();
-    if (3 < argc) {
-        compute_and_report_alpha(parse_prime_arg(argc, argv, 3));
+    uint16_t p;
+    int next_arg = 3;
+    if (argc <= 3 || argv[3] == string("next")) {
+        p = next_unknown_prime();
+        next_arg = 4;
     } else {
-        compute_and_report_alpha(next_unknown_prime());
+        int consumed = 1;
+        p = parse_prime_arg(argc, argv, 3, &consumed);
+        next_arg = 3 + consumed;
+        // (the supported-range check comes first: prime_pi doesn't terminate above 65521)
+        if (p < FIRST_UNSUPPORTED_PRIME && (p < 3 || nth_prime(prime_pi(p)) != p)) {
+            cout << p << " isn't an odd prime\n";
+            exit(1);
+        }
     }
+    if (next_arg < argc) {
+        MAX_TERM_COUNT = (uint32_t)parse_uint_arg(argv[next_arg], UINT32_MAX, "MAX_TERM_COUNT");
+        if (next_arg + 1 < argc) {
+            cout << "usage: alpha [PRIME | nth_prime N | next] [MAX_TERM_COUNT]\n";
+            exit(1);
+        }
+    }
+    cout << "setting MAX_TERM_COUNT to " << MAX_TERM_COUNT << "\n";
+    if (p >= FIRST_UNSUPPORTED_PRIME) {
+        cout << "alpha(" << p << ") isn't supported: primes from " << FIRST_UNSUPPORTED_PRIME
+             << " on aren't (see README)\n";
+        exit(1);
+    }
+    compute_and_report_alpha(p);
 }
 
 void cmd_afile(int argc, char* argv[]) {
