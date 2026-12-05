@@ -1,0 +1,6 @@
+#!/bin/bash -l
+#PBS -l walltime=00:00:30
+#PBS -l nodes=1:ppn=6
+cd $PBS_O_WORKDIR/../transfinite-nim-calculator
+module load GCC/13.2.0 Boost/1.83.0-GCC-13.2.0
+./bin/main alphas logs 3000000

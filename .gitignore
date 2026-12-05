@@ -38,3 +38,8 @@ perf_stat_*.txt
 # Lean build artifacts and fetched dependencies (Mathlib oleans etc.) — see lean/README.md
 lean/.lake/
 __pycache__/
+
+# Cluster run records (cluster_runs/, see its README) are kept, but not a run's transient or
+# bulky leftovers.
+cluster_runs/**/calculation.log
+cluster_runs/**/excess_power_checkpoint_*.bin
