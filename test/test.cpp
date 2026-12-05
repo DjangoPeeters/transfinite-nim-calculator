@@ -487,6 +487,49 @@ void test_sparse_apply_pool(void) {
     }
 }
 
+// The multi-threaded table builds (q_power_times_term_table's levels, excess_power's fused table)
+// give the same algebra as the single-threaded ones: an algebra built with threads forced on
+// agrees with a serially built one on products, squares and excess_power.
+void test_parallel_construction(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    const vector<vector<uint16_t>> algebras{{2, 4, 3, 5}, {2, 3, 7}, {2, 4, 8, 16}, {2, 4, 3, 9, 19}};
+    for (const auto& components : algebras) {
+        ring_buffer_calculation_queue log_queue_s, log_queue_p;
+        std::atomic<bool> done_s{false}, done_p{false};
+        vector<uint16_t> comps_s = components, comps_p = components;
+        impartial_term_algebra serial(log_queue_s, done_s, comps_s);
+
+        const uint32_t saved_min_rows = PARALLEL_MIN_ROWS;
+        PARALLEL_MIN_ROWS = 0;
+        impartial_term_algebra parallel(log_queue_p, done_p, comps_p);
+        const uint32_t T = serial.get_term_count();
+        TEST_ASSERT(T != 0 && parallel.get_term_count() == T);
+        std::mt19937 rng(2024u + T);
+
+        for (int s = 0; s < 6; s++) {
+            const term_array x = alg_random(T, rng, 1 + T / 3);
+            const term_array y = alg_random(T, rng, 1 + T / 3);
+            TEST_CHECK_(alg_eq(serial.multiply(x, y), parallel.multiply(x, y)), "multiply, T=%u", (unsigned)T);
+            TEST_CHECK_(alg_eq(serial.square(x, false), parallel.square(x, false)), "square, T=%u", (unsigned)T);
+        }
+        // excess_power builds its fused table with threads too (still forced on here).
+        const term_array a = alg_random(T, rng, 1 + T / 4);
+        const cpp_int order = (cpp_int(1) << T) - 1;
+        const vector<cpp_int> exps{cpp_int(5), cpp_int(order / 3), order};
+        for (const cpp_int& n : exps) {
+            term_array rs, rp;
+            serial.excess_power(a, n, rs, 3, 0);
+            parallel.excess_power(a, n, rp, 3, 0);
+            TEST_CHECK_(alg_eq(rs, rp), "excess_power, T=%u", (unsigned)T);
+        }
+        PARALLEL_MIN_ROWS = saved_min_rows;
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
 // degree() and q_set_degree() (the other two squaring loops) give the true degree of a over F_2 —
 // the least d with a^(2^d) = a, checked with power() — both serially and with threads forced on.
 void test_degree(void) {
@@ -653,6 +696,7 @@ TEST_LIST = {
     { "test sparse apply pool", test_sparse_apply_pool },
     { "test excess power", test_excess_power },
     { "test degree", test_degree },
+    { "test parallel construction", test_parallel_construction },
     { "test excess power checkpoint", test_excess_power_checkpoint },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };

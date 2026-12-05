@@ -311,13 +311,16 @@ class impartial_term_algebra {
             vector<uint32_t> qptc_result_, qptc_merged_, qptc_scratch_;
             vector<uint32_t> ttt_result_, ttt_next_, ttt_scratch_;
         };
-        // Both of these return a reference to a field of `scratch` (qptc_result_ / ttt_result_
-        // respectively), valid until the next call made with that same scratch instance.
-        const vector<uint32_t>& q_power_times_term_calc(size_t q_index, uint16_t q_exponent, uint32_t term, calc_scratch& scratch) const;
+        // These return a reference to a field of `scratch` (qptc_merged_ / qptc_result_ /
+        // ttt_result_ respectively), valid until the next call made with that same scratch instance.
+        const vector<uint32_t>& kappa_times_low_calc(size_t q_index, uint32_t low, calc_scratch& scratch) const;
+        const vector<uint32_t>& q_power_times_term_calc(size_t q_index, uint16_t q_exponent, uint32_t term,
+            const flat_term_table& kappa_times_low, calc_scratch& scratch) const;
         const vector<uint32_t>& term_times_term(uint32_t x, uint32_t y, calc_scratch& scratch) const;
         void build_q_power_times_term_table();
 
         void accumulate_term_product(uint32_t x, uint32_t y);
+        void collect_term_product(uint32_t x, uint32_t y, vector<uint32_t>& out) const;
         void square_with_table(term_array& a, bool need_bit_count);
         void square_step(term_array& a, bool need_bit_count, sparse_apply_pool* pool);
     public:

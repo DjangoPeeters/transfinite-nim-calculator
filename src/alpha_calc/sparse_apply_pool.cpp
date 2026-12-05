@@ -7,6 +7,7 @@
 unsigned EXCESS_POWER_THREADS = 0;
 uint32_t PARALLEL_MIN_WORDS = 128;
 uint32_t PARALLEL_MIN_BITS = 4096;
+uint32_t PARALLEL_MIN_ROWS = 20000;
 
 namespace {
     // Words of x per work unit handed out in the scatter phase.

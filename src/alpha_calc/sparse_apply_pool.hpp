@@ -22,6 +22,10 @@ extern uint32_t PARALLEL_MIN_WORDS;
 // degree(kappa(g)), whose powers stay a handful of terms wide; excess_power's are about T/2.
 extern uint32_t PARALLEL_MIN_BITS;
 
+// Table builds (q_power_times_term_table's levels, excess_power's fused table) with fewer rows
+// than this run on the calling thread: below it, spawning and joining threads isn't worth it.
+extern uint32_t PARALLEL_MIN_ROWS;
+
 // How many threads excess_power would use for an algebra whose term_arrays have `word_count`
 // words (1 = stay serial).
 unsigned excess_power_thread_count(uint32_t word_count);
