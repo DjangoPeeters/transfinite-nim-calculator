@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <vector>
 #include <memory>
@@ -279,13 +280,17 @@ const vector<uint32_t>& impartial_term_algebra::term_times_term(uint32_t x, uint
 }
 
 // Appends `row_count` rows to `target`, row r being row_fn(r, scratch), computed on up to all
-// hardware threads in contiguous chunks (each thread with its own Scratch and its own local
-// flat_term_table, appended to `target` in order afterwards — a bulk copy, cheap given how sparse
-// the data is). row_fn must be safe to call concurrently with distinct scratch instances.
+// hardware threads in contiguous chunks, each thread with its own Scratch. row_fn must be safe to
+// call concurrently with distinct scratch instances, and deterministic.
+//
+// Rows are written straight into place in two passes: the first computes every row's length (into
+// its slot of target.row_offsets), a prefix sum turns lengths into offsets, and the second computes
+// every row again and copies it to its final position in target.index_data. That computes each
+// row twice, but never holds the rows twice: building per-thread chunks and appending them made
+// the largest level (nearly all of q_power_times_term_table for e.g. alpha(653)) briefly exist in
+// both places, which set the peak memory of the whole calculation.
 template <typename Scratch, typename RowFn>
-static void build_rows_parallel(flat_term_table& target, size_t row_count, uint32_t capacity_bits, RowFn row_fn) {
-    // Rough per-thread reserve() hint, same reasoning as the global table's own hint.
-    constexpr size_t INDEX_ESTIMATE_PER_ROW = 2;
+static void build_rows_parallel(flat_term_table& target, size_t row_count, RowFn row_fn) {
     const unsigned hw_threads = std::max(1u, std::thread::hardware_concurrency());
     const unsigned num_threads = (unsigned)std::min<size_t>(
         row_count < PARALLEL_MIN_ROWS ? 1 : hw_threads, row_count);
@@ -298,28 +303,38 @@ static void build_rows_parallel(flat_term_table& target, size_t row_count, uint3
 
     vector<size_t> chunk_starts(num_threads + 1);
     for (unsigned t = 0; t <= num_threads; t++) chunk_starts[t] = row_count * t / num_threads;
-    vector<flat_term_table> chunks;
-    chunks.reserve(num_threads);
-    for (unsigned t = 0; t < num_threads; t++) {
-        const size_t chunk_size = chunk_starts[t + 1] - chunk_starts[t];
-        chunks.emplace_back((uint32_t)chunk_size, capacity_bits, chunk_size * INDEX_ESTIMATE_PER_ROW);
-    }
-    vector<std::thread> workers;
-    workers.reserve(num_threads);
-    for (unsigned t = 0; t < num_threads; t++) {
-        workers.emplace_back([&chunk_starts, &chunks, &row_fn, t]() {
-            Scratch scratch;
-            for (size_t r = chunk_starts[t]; r < chunk_starts[t + 1]; r++) chunks[t].add_row(row_fn(r, scratch));
-        });
-    }
-    for (auto& w : workers) w.join();
+    auto in_parallel = [&](const std::function<void(size_t, size_t)>& chunk_fn) {
+        vector<std::thread> workers;
+        workers.reserve(num_threads);
+        for (unsigned t = 0; t < num_threads; t++) {
+            workers.emplace_back([&chunk_fn, &chunk_starts, t]() { chunk_fn(chunk_starts[t], chunk_starts[t + 1]); });
+        }
+        for (auto& w : workers) w.join();
+    };
 
-    for (unsigned t = 0; t < num_threads; t++) {
-        const flat_term_table& chunk = chunks[t];
-        const uint64_t base = (uint64_t)target.index_data.size();
-        target.index_data.insert(target.index_data.end(), chunk.index_data.begin(), chunk.index_data.end());
-        for (size_t k = 1; k < chunk.row_offsets.size(); k++) target.row_offsets.push_back(base + chunk.row_offsets[k]);
-    }
+    // Pass 1: row lengths, into row_offsets[first + 1 + r].
+    const size_t first = target.row_offsets.size() - 1; // index of the first new row
+    target.row_offsets.resize(first + 1 + row_count);
+    uint64_t* offsets = target.row_offsets.data();
+    in_parallel([&](size_t lo, size_t hi) {
+        Scratch scratch;
+        for (size_t r = lo; r < hi; r++) offsets[first + 1 + r] = row_fn(r, scratch).size();
+    });
+
+    // Lengths -> offsets.
+    for (size_t r = 0; r < row_count; r++) offsets[first + 1 + r] += offsets[first + r];
+
+    // Pass 2: the rows themselves, each into its final place.
+    target.index_data.resize((size_t)offsets[first + row_count]);
+    uint32_t* data = target.index_data.data();
+    in_parallel([&](size_t lo, size_t hi) {
+        Scratch scratch;
+        for (size_t r = lo; r < hi; r++) {
+            const vector<uint32_t>& row = row_fn(r, scratch);
+            assert(row.size() == offsets[first + 1 + r] - offsets[first + r]);
+            std::copy(row.begin(), row.end(), data + offsets[first + r]);
+        }
+    });
 }
 
 // Builds q_power_times_term_table level by level (by q_index), each level in parallel. Within one
@@ -341,13 +356,13 @@ void impartial_term_algebra::build_q_power_times_term_table() {
 
         const uint32_t low_count = basis[q_index];
         flat_term_table kappa_times_low(low_count, term_count, (size_t)low_count * 2);
-        build_rows_parallel<calc_scratch>(kappa_times_low, low_count, term_count,
+        build_rows_parallel<calc_scratch>(kappa_times_low, low_count,
             [this, q_index](size_t low, calc_scratch& scratch) -> const vector<uint32_t>& {
                 return kappa_times_low_calc(q_index, (uint32_t)low, scratch);
             });
 
         const uint32_t tc = term_count;
-        build_rows_parallel<calc_scratch>(q_power_times_term_table, level_row_count, term_count,
+        build_rows_parallel<calc_scratch>(q_power_times_term_table, level_row_count,
             [this, q_index, tc, &kappa_times_low](size_t local_row, calc_scratch& scratch) -> const vector<uint32_t>& {
                 const uint16_t q_exp = (uint16_t)(1 + local_row / tc);
                 const uint32_t term = (uint32_t)(local_row % tc);
@@ -550,7 +565,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         (size_t)term_count * std::max<uint32_t>(a.bit_count, 1) * 5);
     {
         struct row_scratch { vector<uint32_t> terms; };
-        build_rows_parallel<row_scratch>(square_times_a_table, term_count, term_count,
+        build_rows_parallel<row_scratch>(square_times_a_table, term_count,
             [this, &alpha_terms](size_t t, row_scratch& scratch) -> const vector<uint32_t>& {
                 scratch.terms.clear();
                 square_term_table.for_each_set_bit_in_row((uint32_t)t, [&](uint32_t sq) {
