@@ -2,12 +2,14 @@
 #include "important_funcs.hpp"
 #include "calc_trace.hpp"
 #include "excess_power_checkpoint.hpp"
+#include "sparse_apply_pool.hpp"
 #include "../number_theory/nt_funcs.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <vector>
+#include <memory>
 #include <set>
 #include <ctime>
 #include <thread>
@@ -500,6 +502,15 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
     while (!log_queue_.push({(unsigned)index, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }
+    // Both steps of the loop below (squaring, and multiplying by a) apply a sparse linear map;
+    // for large algebras they're spread over all available cores (see sparse_apply_pool.hpp).
+    // The pool's threads exist (spinning) only for the duration of this loop.
+    std::unique_ptr<sparse_apply_pool> pool;
+    {
+        const unsigned threads = excess_power_thread_count(result.word_count);
+        if (threads > 1) pool.reset(new sparse_apply_pool(threads, term_count));
+    }
+
     time_t last_push_time = time(nullptr);
     while (ip1 > 0) {
         const bool is_last = (ip1 == 1);
@@ -517,14 +528,24 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
             due = now - last_push_time >= PROGRESS_LOG_SECONDS;
         }
         const bool need_bit_count = is_last || due;
-        square_with_table(result, need_bit_count);
+        if (pool) {
+            pool->apply(result, square_term_table, accumulator);
+            if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
+            result.swap(accumulator);
+        } else {
+            square_with_table(result, need_bit_count);
+        }
         if (vn[ip1-1]) {
-            accumulator.clear_all();
-            result.for_each_set_bit([&](uint32_t i) {
-                term_times_a_table.for_each_set_bit_in_row(i, [&](uint32_t idx) {
-                    accumulator.flip_no_count(idx);
+            if (pool) {
+                pool->apply(result, term_times_a_table, accumulator);
+            } else {
+                accumulator.clear_all();
+                result.for_each_set_bit([&](uint32_t i) {
+                    term_times_a_table.for_each_set_bit_in_row(i, [&](uint32_t idx) {
+                        accumulator.flip_no_count(idx);
+                    });
                 });
-            });
+            }
             if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
             result.swap(accumulator);
         }
@@ -551,6 +572,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         }
         ip1--;
     }
+    pool.reset(); // stop the spinning workers before handing back to the caller
     while (!log_queue_.push({msbnp1, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }

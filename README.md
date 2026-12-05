@@ -36,6 +36,8 @@ If you're running this on a server with a wall-time cap (e.g. a 72-hour job limi
 ./bin/main logs alphas 3000000 nth_prime 40
 ```
 
+For large algebras, the squaring loop at the heart of the excess calculation runs on all CPU cores the process may use (for a batch job: the cores it was given). Set `EXCESS_POWER_THREADS` to use fewer, e.g. `EXCESS_POWER_THREADS=4 ./bin/main logs alpha 269`; `EXCESS_POWER_THREADS=1` runs single-threaded.
+
 You can also let the program calculate a specific alpha(p), for example:
 ```
 ./bin/main logs alpha 47

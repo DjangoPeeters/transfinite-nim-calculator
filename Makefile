@@ -6,6 +6,7 @@ SOURCES = src/alpha_calc/calc_trace.cpp \
 		  src/alpha_calc/impartial_term_algebra.cpp \
 		  src/alpha_calc/important_funcs.cpp \
 		  src/alpha_calc/ring_buffer_queue.cpp \
+		  src/alpha_calc/sparse_apply_pool.cpp \
 		  src/number_theory/nt_funcs.cpp \
 		  src/number_theory/prime_generator.cpp \
 		  src/www_nim_calc/fin_nim.cpp \
@@ -257,7 +258,8 @@ rebuild-test: clean-test test
 # Dependencies
 obj/alpha_calc/calculation_logger.o: src/alpha_calc/calculation_logger.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/ring_buffer_queue.hpp
 obj/alpha_calc/constants.o: src/alpha_calc/constants.cpp src/alpha_calc/constants.hpp src/alpha_calc/calculation_logger.hpp
-obj/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp
+obj/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/excess_power_checkpoint.hpp src/alpha_calc/calc_trace.hpp
+obj/alpha_calc/sparse_apply_pool.o: src/alpha_calc/sparse_apply_pool.cpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/impartial_term_algebra.hpp
 obj/alpha_calc/important_funcs.o: src/alpha_calc/important_funcs.cpp src/alpha_calc/important_funcs.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/impartial_term_algebra.hpp src/alpha_calc/constants.hpp src/alpha_calc/ring_buffer_queue.hpp src/alpha_calc/calculation_logger.hpp src/misc.hpp
 obj/alpha_calc/ring_buffer_queue.o: src/alpha_calc/ring_buffer_queue.cpp src/alpha_calc/ring_buffer_queue.hpp
 obj/number_theory/nt_funcs.o: src/number_theory/nt_funcs.cpp src/number_theory/nt_funcs.hpp src/number_theory/prime_generator.hpp
@@ -272,7 +274,8 @@ obj/main.o: src/main.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/im
 
 obj/debug/alpha_calc/calculation_logger.o: src/alpha_calc/calculation_logger.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/ring_buffer_queue.hpp
 obj/debug/alpha_calc/constants.o: src/alpha_calc/constants.cpp src/alpha_calc/constants.hpp src/alpha_calc/calculation_logger.hpp
-obj/debug/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp
+obj/debug/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/excess_power_checkpoint.hpp src/alpha_calc/calc_trace.hpp
+obj/debug/alpha_calc/sparse_apply_pool.o: src/alpha_calc/sparse_apply_pool.cpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/impartial_term_algebra.hpp
 obj/debug/alpha_calc/important_funcs.o: src/alpha_calc/important_funcs.cpp src/alpha_calc/important_funcs.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/impartial_term_algebra.hpp src/alpha_calc/constants.hpp src/alpha_calc/ring_buffer_queue.hpp src/alpha_calc/calculation_logger.hpp src/misc.hpp
 obj/debug/alpha_calc/ring_buffer_queue.o: src/alpha_calc/ring_buffer_queue.cpp src/alpha_calc/ring_buffer_queue.hpp
 obj/debug/number_theory/nt_funcs.o: src/number_theory/nt_funcs.cpp src/number_theory/nt_funcs.hpp src/number_theory/prime_generator.hpp
@@ -287,7 +290,8 @@ obj/debug/main.o: src/main.cpp src/alpha_calc/calculation_logger.hpp src/alpha_c
 
 obj/prof/alpha_calc/calculation_logger.o: src/alpha_calc/calculation_logger.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/ring_buffer_queue.hpp
 obj/prof/alpha_calc/constants.o: src/alpha_calc/constants.cpp src/alpha_calc/constants.hpp src/alpha_calc/calculation_logger.hpp
-obj/prof/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp
+obj/prof/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/excess_power_checkpoint.hpp src/alpha_calc/calc_trace.hpp
+obj/prof/alpha_calc/sparse_apply_pool.o: src/alpha_calc/sparse_apply_pool.cpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/impartial_term_algebra.hpp
 obj/prof/alpha_calc/important_funcs.o: src/alpha_calc/important_funcs.cpp src/alpha_calc/important_funcs.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/impartial_term_algebra.hpp src/alpha_calc/constants.hpp src/alpha_calc/ring_buffer_queue.hpp src/alpha_calc/calculation_logger.hpp src/misc.hpp
 obj/prof/alpha_calc/ring_buffer_queue.o: src/alpha_calc/ring_buffer_queue.cpp src/alpha_calc/ring_buffer_queue.hpp
 obj/prof/number_theory/nt_funcs.o: src/number_theory/nt_funcs.cpp src/number_theory/nt_funcs.hpp src/number_theory/prime_generator.hpp
@@ -302,7 +306,8 @@ obj/prof/main.o: src/main.cpp src/alpha_calc/calculation_logger.hpp src/alpha_ca
 
 obj/perf/alpha_calc/calculation_logger.o: src/alpha_calc/calculation_logger.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/ring_buffer_queue.hpp
 obj/perf/alpha_calc/constants.o: src/alpha_calc/constants.cpp src/alpha_calc/constants.hpp src/alpha_calc/calculation_logger.hpp
-obj/perf/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp
+obj/perf/alpha_calc/impartial_term_algebra.o: src/alpha_calc/impartial_term_algebra.cpp src/alpha_calc/impartial_term_algebra.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/important_funcs.hpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/excess_power_checkpoint.hpp src/alpha_calc/calc_trace.hpp
+obj/perf/alpha_calc/sparse_apply_pool.o: src/alpha_calc/sparse_apply_pool.cpp src/alpha_calc/sparse_apply_pool.hpp src/alpha_calc/impartial_term_algebra.hpp
 obj/perf/alpha_calc/important_funcs.o: src/alpha_calc/important_funcs.cpp src/alpha_calc/important_funcs.hpp src/number_theory/nt_funcs.hpp src/alpha_calc/impartial_term_algebra.hpp src/alpha_calc/constants.hpp src/alpha_calc/ring_buffer_queue.hpp src/alpha_calc/calculation_logger.hpp src/misc.hpp
 obj/perf/alpha_calc/ring_buffer_queue.o: src/alpha_calc/ring_buffer_queue.cpp src/alpha_calc/ring_buffer_queue.hpp
 obj/perf/number_theory/nt_funcs.o: src/number_theory/nt_funcs.cpp src/number_theory/nt_funcs.hpp src/number_theory/prime_generator.hpp
@@ -323,6 +328,7 @@ obj/test/test.o: test/test.cpp \
 				 src/alpha_calc/impartial_term_algebra.hpp \
 				 src/alpha_calc/important_funcs.hpp \
 				 src/alpha_calc/ring_buffer_queue.hpp \
+				 src/alpha_calc/sparse_apply_pool.hpp \
 				 src/number_theory/nt_funcs.hpp \
 				 src/number_theory/prime_generator.hpp \
 				 src/www_nim_calc/fin_nim.hpp \

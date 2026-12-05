@@ -5,6 +5,7 @@
 #include "../src/alpha_calc/impartial_term_algebra.hpp"
 #include "../src/alpha_calc/important_funcs.hpp"
 #include "../src/alpha_calc/ring_buffer_queue.hpp"
+#include "../src/alpha_calc/sparse_apply_pool.hpp"
 #include "../src/number_theory/nt_funcs.hpp"
 #include "../src/number_theory/prime_generator.hpp"
 #include "../src/www_nim_calc/fin_nim.hpp"
@@ -410,19 +411,71 @@ void test_excess_power(void) {
             exponents.push_back(n);
         }
 
+        vector<term_array> bases, expected; // expected[s * |exponents| + e] = bases[s]^exponents[e]
         for (unsigned s = 0; s < ec.samples; s++) {
-            const term_array a = alg_random(T, rng, 1 + T / 4);
+            bases.push_back(alg_random(T, rng, 1 + T / 4));
             for (const cpp_int& n : exponents) {
-                TEST_CHECK_(alg_eq(run_excess_power(algebra, a, n, 3, 0), algebra.power(a, n)),
+                expected.push_back(algebra.power(bases.back(), n));
+                TEST_CHECK_(alg_eq(run_excess_power(algebra, bases.back(), n, 3, 0), expected.back()),
                             "excess_power == power, T=%u, n has %u bits", (unsigned)T,
                             n.is_zero() ? 0u : (unsigned)msb(n) + 1);
             }
         }
         // No checkpoint is left behind once a trial finishes.
         TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(3)));
+
+        // Same with the multi-threaded loop forced on (these algebras are far below the size
+        // where excess_power would choose it by itself).
+        const uint32_t saved_min_words = PARALLEL_MIN_WORDS;
+        const unsigned saved_threads = EXCESS_POWER_THREADS;
+        PARALLEL_MIN_WORDS = 0;
+        EXCESS_POWER_THREADS = 4;
+        for (size_t s = 0; s < bases.size(); s++) {
+            for (size_t e = 0; e < exponents.size(); e++) {
+                TEST_CHECK_(alg_eq(run_excess_power(algebra, bases[s], exponents[e], 3, 0),
+                                   expected[s * exponents.size() + e]),
+                            "threaded excess_power == power, T=%u", (unsigned)T);
+            }
+        }
+        PARALLEL_MIN_WORDS = saved_min_words;
+        EXCESS_POWER_THREADS = saved_threads;
     }
 
     remove_logs_dir(logs_dir);
+}
+
+// sparse_apply_pool computes the same table application as the serial scatter loop, for every
+// thread count, on a random sparse table large enough to have many scatter blocks.
+void test_sparse_apply_pool(void) {
+    std::mt19937 rng(99u);
+    for (uint32_t T : {1u, 64u, 700u, 5000u, 20011u}) {
+        flat_term_table table(T, T);
+        for (uint32_t row = 0; row < T; row++) {
+            term_array bits(T);
+            const unsigned len = rng() % 12; // includes empty rows
+            for (unsigned k = 0; k < len; k++) bits.flip(rng() % T);
+            table.add_row(bits);
+        }
+        for (int sample = 0; sample < 3; sample++) {
+            term_array x(T);
+            const uint32_t set = sample == 0 ? T : 1 + rng() % T; // sample 0: every bit set
+            for (uint32_t k = 0; k < set; k++) {
+                if (sample == 0) x.set(k); else x.flip(rng() % T);
+            }
+            term_array expected(T);
+            x.for_each_set_bit([&](uint32_t i) {
+                table.for_each_set_bit_in_row(i, [&](uint32_t idx) { expected.flip_no_count(idx); });
+            });
+            for (unsigned threads = 1; threads <= 7; threads++) {
+                sparse_apply_pool pool(threads, T);
+                term_array out(T);
+                for (int rep = 0; rep < 3; rep++) { // reuse: no state leaks between applications
+                    pool.apply(x, table, out);
+                    TEST_CHECK_(alg_eq(out, expected), "T=%u threads=%u rep=%d", (unsigned)T, threads, rep);
+                }
+            }
+        }
+    }
 }
 
 // A checkpoint on disk is resumed from when (and only when) it matches the trial exactly.
@@ -528,6 +581,7 @@ TEST_LIST = {
     { "test nimbers below w^(w^w)", test_www_nim },
     { "test important functions", test_important_funcs },
     { "test impartial term algebra", test_impartial_term_algebra },
+    { "test sparse apply pool", test_sparse_apply_pool },
     { "test excess power", test_excess_power },
     { "test excess power checkpoint", test_excess_power_checkpoint },
     { NULL, NULL }     /* zeroed record marking the end of the list */
