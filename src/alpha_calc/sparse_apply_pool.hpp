@@ -4,6 +4,8 @@
 #include "impartial_term_algebra.hpp" // term_array, flat_term_table_base
 
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
 #include <cstdint>
 #include <thread>
 #include <vector>
@@ -31,18 +33,24 @@ extern uint32_t PARALLEL_MIN_ROWS;
 unsigned excess_power_thread_count(uint32_t word_count);
 
 // Applies an F_2-linear map given by a sparse table — out = XOR over the set bits i of x of
-// table row i — with `threads` threads (the calling thread is one of them). This is exactly what
-// square_with_table and excess_power's multiply-by-a step do, and nearly all of an excess(p)
+// table row i — with up to `threads` threads (the calling thread is one of them). This is exactly
+// what square_with_table and excess_power's multiply-by-a step do, and nearly all of an excess(p)
 // computation's time.
 //
-// Each application runs in two phases separated by spin barriers:
-//   1. scatter: the words of x are handed out in small blocks from a shared counter (so threads
-//      that hit long rows don't hold the others up); each thread XORs its blocks' rows into its
-//      own private accumulator;
-//   2. reduce: each thread XORs a fixed slice of words across all accumulators into `out`.
-// The worker threads spin (they don't sleep) for the pool's whole lifetime, which is meant to be
-// one excess_power call: the applications follow each other back to back, and a sleep/wake per
-// application would cost about as much as the work.
+// One application:
+//   1. scatter: the words of x are handed out in small blocks from a shared counter; each
+//      participating thread XORs its blocks' rows into its own private accumulator;
+//   2. reduce: the calling thread XORs the participants' accumulators into `out`.
+// Workers *join* an application only while its scatter phase is open: once the calling thread
+// finds no blocks left, it closes registration and waits only for the threads that registered.
+// So a worker that the OS has preempted (or that is asleep) never holds the others up — it just
+// misses that application. A fixed-membership barrier made every application wait for the
+// slowest thread; with 3 busy processes on a 6-core machine that turned a 10 s alpha(269) into
+// more than 150 s.
+//
+// Waiting threads spin briefly (applications follow each other within microseconds in
+// excess_power), then yield, then sleep on a condition variable — so idle workers (e.g. during a
+// serial stretch like degree()'s sparse squarings) stop taking CPU from everything else.
 class sparse_apply_pool {
 public:
     sparse_apply_pool(unsigned threads, uint32_t capacity_bits);
@@ -84,26 +92,31 @@ private:
     };
 
     void run(const job_base& job, const term_array& x, term_array& out);
-    void work(unsigned w);           // one thread's share of the current application
-    void barrier();                  // all threads_ threads
+    void scatter(uint64_t* acc);     // clear acc, then take blocks until none are left
+    uint64_t wait_for_generation(uint64_t seen);
     void worker_loop(unsigned w);
 
     unsigned threads_;
     uint32_t word_count_;
-    std::vector<uint64_t*> acc_;     // one private accumulator per thread
+    std::vector<uint64_t*> acc_;      // one private accumulator per thread
+    std::vector<uint64_t*> slot_acc_; // accumulators of this application's participants, by slot
     std::vector<std::thread> workers_;
 
-    // Current application, published by run() before bumping generation_.
+    // Current application, published by run() before it opens registration.
     const job_base* job_;
     const uint64_t* x_words_;
-    uint64_t* out_words_;
 
     std::atomic<uint32_t> next_block_;
+    std::atomic<uint32_t> done_;      // participants (other than the caller) finished scattering
+    // Registration: bits 0-30 count participants (= next free slot), bit 31 = closed, bits 32-63
+    // the generation it belongs to, so a worker that wakes up late can't register for a later
+    // application than the one it was woken for (or twice for the same one).
+    std::atomic<uint64_t> state_;
     std::atomic<uint64_t> generation_;
     std::atomic<bool> stop_;
-    // Sense-reversing barrier.
-    std::atomic<unsigned> arrived_;
-    std::atomic<unsigned> barrier_sense_;
+    std::atomic<unsigned> sleepers_;
+    std::mutex sleep_mutex_;
+    std::condition_variable wake_;
 };
 
 #endif
