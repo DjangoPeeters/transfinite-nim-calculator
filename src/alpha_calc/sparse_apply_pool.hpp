@@ -16,6 +16,12 @@ extern unsigned EXCESS_POWER_THREADS;
 // application is then too short for the barrier round trips to pay off.
 extern uint32_t PARALLEL_MIN_WORDS;
 
+// An application whose input has fewer set bits than this runs serially on the calling thread:
+// its work (about 25 ns per set bit for square_term_table) is then smaller than the barrier
+// round trips, which measured 25-50 us per application on a 6-core laptop under WSL. Matters for
+// degree(kappa(g)), whose powers stay a handful of terms wide; excess_power's are about T/2.
+extern uint32_t PARALLEL_MIN_BITS;
+
 // How many threads excess_power would use for an algebra whose term_arrays have `word_count`
 // words (1 = stay serial).
 unsigned excess_power_thread_count(uint32_t word_count);
@@ -43,7 +49,7 @@ public:
     unsigned thread_count() const { return threads_; }
 
     // out must not alias x and must have x's capacity. out.bit_count is left stale; recompute it
-    // if needed.
+    // if needed. Runs serially when x has fewer than PARALLEL_MIN_BITS set bits.
     template <typename Offset>
     void apply(const term_array& x, const flat_term_table_base<Offset>& table, term_array& out) {
         table_job<Offset> job(table);

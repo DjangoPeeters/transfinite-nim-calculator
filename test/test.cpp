@@ -428,7 +428,9 @@ void test_excess_power(void) {
         // where excess_power would choose it by itself).
         const uint32_t saved_min_words = PARALLEL_MIN_WORDS;
         const unsigned saved_threads = EXCESS_POWER_THREADS;
+        const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
         PARALLEL_MIN_WORDS = 0;
+        PARALLEL_MIN_BITS = 0;
         EXCESS_POWER_THREADS = 4;
         for (size_t s = 0; s < bases.size(); s++) {
             for (size_t e = 0; e < exponents.size(); e++) {
@@ -438,6 +440,7 @@ void test_excess_power(void) {
             }
         }
         PARALLEL_MIN_WORDS = saved_min_words;
+        PARALLEL_MIN_BITS = saved_min_bits;
         EXCESS_POWER_THREADS = saved_threads;
     }
 
@@ -466,16 +469,82 @@ void test_sparse_apply_pool(void) {
             x.for_each_set_bit([&](uint32_t i) {
                 table.for_each_set_bit_in_row(i, [&](uint32_t idx) { expected.flip_no_count(idx); });
             });
-            for (unsigned threads = 1; threads <= 7; threads++) {
-                sparse_apply_pool pool(threads, T);
-                term_array out(T);
-                for (int rep = 0; rep < 3; rep++) { // reuse: no state leaks between applications
-                    pool.apply(x, table, out);
-                    TEST_CHECK_(alg_eq(out, expected), "T=%u threads=%u rep=%d", (unsigned)T, threads, rep);
+            const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
+            for (uint32_t min_bits : {0u, 64u, saved_min_bits}) { // threaded / either / mostly serial
+                PARALLEL_MIN_BITS = min_bits;
+                for (unsigned threads = 1; threads <= 7; threads++) {
+                    sparse_apply_pool pool(threads, T);
+                    term_array out(T);
+                    for (int rep = 0; rep < 3; rep++) { // reuse: no state leaks between applications
+                        pool.apply(x, table, out);
+                        TEST_CHECK_(alg_eq(out, expected), "T=%u threads=%u min_bits=%u rep=%d",
+                                    (unsigned)T, threads, (unsigned)min_bits, rep);
+                    }
                 }
             }
+            PARALLEL_MIN_BITS = saved_min_bits;
         }
     }
+}
+
+// degree() and q_set_degree() (the other two squaring loops) give the true degree of a over F_2 —
+// the least d with a^(2^d) = a, checked with power() — both serially and with threads forced on.
+void test_degree(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    const vector<vector<uint16_t>> algebras{{2, 4, 3, 5}, {2, 3, 7}, {2, 4, 8, 16}, {2, 4, 3, 9, 19}};
+    for (const auto& components : algebras) {
+        ring_buffer_calculation_queue log_queue;
+        std::atomic<bool> calculation_done{false};
+        vector<uint16_t> comps = components;
+        impartial_term_algebra algebra(log_queue, calculation_done, comps);
+        const uint32_t T = algebra.get_term_count();
+        TEST_ASSERT(T != 0);
+        std::mt19937 rng(31u + T);
+
+        vector<term_array> elements;
+        elements.push_back(alg_one(T)); // degree 1
+        for (size_t i = 0; i < comps.size(); i++) { // the generators kappa(q)
+            term_array k(T);
+            k.set(algebra.get_basis()[i]);
+            k.bit_count = 1;
+            elements.push_back(k);
+        }
+        for (int s = 0; s < 3; s++) {
+            term_array r = alg_random(T, rng, 1 + T / 4);
+            r.bit_count = r.recompute_bit_count();
+            elements.push_back(r);
+        }
+
+        for (const term_array& a : elements) {
+            if (alg_is_zero(a)) continue;
+            const uint32_t d = algebra.degree(a);
+            TEST_CHECK_(T % d == 0, "degree %u divides T=%u", (unsigned)d, (unsigned)T);
+            TEST_CHECK(alg_eq(algebra.power(a, cpp_int(1) << d), a));
+            for (uint32_t e = 1; e < d; e++) { // and no smaller one works (proper divisors suffice)
+                if (d % e == 0) TEST_CHECK(!alg_eq(algebra.power(a, cpp_int(1) << e), a));
+            }
+
+            const uint32_t saved_min_words = PARALLEL_MIN_WORDS;
+            const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
+            const unsigned saved_threads = EXCESS_POWER_THREADS;
+            for (int threaded = 0; threaded < 2; threaded++) {
+                PARALLEL_MIN_WORDS = threaded ? 0 : saved_min_words;
+                PARALLEL_MIN_BITS = threaded ? 0 : saved_min_bits;
+                EXCESS_POWER_THREADS = threaded ? 4 : 1;
+                TEST_CHECK_(algebra.degree(a) == d, "degree, T=%u threaded=%d", (unsigned)T, threaded);
+                uint32_t qd = 0;
+                algebra.q_set_degree(a, qd);
+                TEST_CHECK_(qd == d, "q_set_degree, T=%u threaded=%d", (unsigned)T, threaded);
+            }
+            PARALLEL_MIN_WORDS = saved_min_words;
+            PARALLEL_MIN_BITS = saved_min_bits;
+            EXCESS_POWER_THREADS = saved_threads;
+        }
+    }
+
+    remove_logs_dir(logs_dir);
 }
 
 // A checkpoint on disk is resumed from when (and only when) it matches the trial exactly.
@@ -583,6 +652,7 @@ TEST_LIST = {
     { "test impartial term algebra", test_impartial_term_algebra },
     { "test sparse apply pool", test_sparse_apply_pool },
     { "test excess power", test_excess_power },
+    { "test degree", test_degree },
     { "test excess power checkpoint", test_excess_power_checkpoint },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };

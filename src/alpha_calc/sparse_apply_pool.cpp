@@ -6,6 +6,7 @@
 
 unsigned EXCESS_POWER_THREADS = 0;
 uint32_t PARALLEL_MIN_WORDS = 128;
+uint32_t PARALLEL_MIN_BITS = 4096;
 
 namespace {
     // Words of x per work unit handed out in the scatter phase.
@@ -60,6 +61,17 @@ sparse_apply_pool::~sparse_apply_pool() {
 }
 
 void sparse_apply_pool::run(const job_base& job, const term_array& x, term_array& out) {
+    // Few set bits: not worth waking the workers (they keep spinning on generation_).
+    uint32_t bits = 0;
+    for (uint32_t i = 0; i < word_count_ && bits < PARALLEL_MIN_BITS; i++) bits += __builtin_popcountll(x.words[i]);
+    if (bits < PARALLEL_MIN_BITS) {
+        std::memset(out.words, 0, word_count_ * sizeof(uint64_t));
+        for (uint32_t i = 0; i < word_count_; i++) {
+            if (x.words[i]) job.scatter_word(x.words[i], i * 64u, out.words);
+        }
+        return;
+    }
+
     job_ = &job;
     x_words_ = x.words;
     out_words_ = out.words;

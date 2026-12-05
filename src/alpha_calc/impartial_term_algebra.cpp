@@ -399,6 +399,28 @@ void impartial_term_algebra::square_with_table(term_array& a, bool need_bit_coun
     return;
 }
 
+// In-place a := a^2 for the long squaring loops (excess_power, degree, q_set_degree): on `pool`'s
+// threads when there is one (see sparse_apply_pool.hpp), else square_with_table. Like that
+// function, a's bit_count is only refreshed when need_bit_count is set.
+void impartial_term_algebra::square_step(term_array& a, bool need_bit_count, sparse_apply_pool* pool) {
+    if (!pool) {
+        square_with_table(a, need_bit_count);
+        return;
+    }
+    pool->apply(a, square_term_table, accumulator);
+    if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
+    a.swap(accumulator);
+}
+
+// A pool for this algebra's squaring loops, or null when the algebra is too small for threads to
+// pay off (or threading is disabled; see excess_power_thread_count).
+static std::unique_ptr<sparse_apply_pool> make_pool(uint32_t term_count) {
+    std::unique_ptr<sparse_apply_pool> pool;
+    const unsigned threads = excess_power_thread_count(term_array::words_for(term_count));
+    if (threads > 1) pool.reset(new sparse_apply_pool(threads, term_count));
+    return pool;
+}
+
 // a must already be sorted. need_bit_count skips the O(word_count) popcount scan when the
 // caller knows it won't read the result's bit_count (see square_with_table for the same idea).
 term_array impartial_term_algebra::square(const term_array& a, bool need_bit_count) {
@@ -505,11 +527,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
     // Both steps of the loop below (squaring, and multiplying by a) apply a sparse linear map;
     // for large algebras they're spread over all available cores (see sparse_apply_pool.hpp).
     // The pool's threads exist (spinning) only for the duration of this loop.
-    std::unique_ptr<sparse_apply_pool> pool;
-    {
-        const unsigned threads = excess_power_thread_count(result.word_count);
-        if (threads > 1) pool.reset(new sparse_apply_pool(threads, term_count));
-    }
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count);
 
     time_t last_push_time = time(nullptr);
     while (ip1 > 0) {
@@ -528,13 +546,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
             due = now - last_push_time >= PROGRESS_LOG_SECONDS;
         }
         const bool need_bit_count = is_last || due;
-        if (pool) {
-            pool->apply(result, square_term_table, accumulator);
-            if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
-            result.swap(accumulator);
-        } else {
-            square_with_table(result, need_bit_count);
-        }
+        square_step(result, need_bit_count, pool.get());
         if (vn[ip1-1]) {
             if (pool) {
                 pool->apply(result, term_times_a_table, accumulator);
@@ -588,10 +600,11 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
 
 // a must already be sorted
 uint32_t impartial_term_algebra::degree(const term_array& a) {
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count);
     term_array respow = square(a, false); // bit_count is never read here
     uint32_t result = 1;
     while (respow != a) {
-        respow = square(respow, false);
+        square_step(respow, false, pool.get());
         result++;
     }
     return result;
@@ -599,6 +612,7 @@ uint32_t impartial_term_algebra::degree(const term_array& a) {
 
 // a must already be sorted
 void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count); // see excess_power
     term_array respow = square(a, true); // logged unconditionally right after
     uint32_t result = 1;
     constexpr unsigned MASK = ((unsigned)1 << PUSH_INTERVAL) - 1; // only check the wall clock when first PUSH_INTERVAL bits are off
@@ -617,7 +631,7 @@ void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
             now = time(nullptr);
             due = now - last_push_time >= PROGRESS_LOG_SECONDS;
         }
-        respow = square(respow, due);
+        square_step(respow, due, pool.get());
         result++;
         if (due) { // Send progress update
             last_push_time = now;
@@ -629,6 +643,7 @@ void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
     // The loop's last squaring may not have refreshed bit_count (it's not known to be the last
     // iteration in advance, since the loop ends on a data-dependent condition) — this final log
     // line needs it accurate regardless.
+    pool.reset(); // stop the spinning workers before handing back to the caller
     respow.bit_count = respow.recompute_bit_count();
     while (!log_queue_.push({result, result, respow.bit_count, 0})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));

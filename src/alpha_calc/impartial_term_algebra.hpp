@@ -274,6 +274,8 @@ using small_flat_term_table = flat_term_table_base<uint32_t>;
 
 uint32_t term_count_calc(const vector<uint16_t>& q_components);
 
+class sparse_apply_pool; // sparse_apply_pool.hpp (which needs this header's term_array)
+
 /* q is used when something is related to non-trivial prime powers */
 class impartial_term_algebra {
     private:
@@ -317,6 +319,7 @@ class impartial_term_algebra {
 
         void accumulate_term_product(uint32_t x, uint32_t y);
         void square_with_table(term_array& a, bool need_bit_count);
+        void square_step(term_array& a, bool need_bit_count, sparse_apply_pool* pool);
     public:
         impartial_term_algebra(ring_buffer_calculation_queue& log_queue, std::atomic<bool>& calculation_done,
             vector<uint16_t>& q_components);
