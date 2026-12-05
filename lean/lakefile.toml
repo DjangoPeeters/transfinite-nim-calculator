@@ -1,0 +1,17 @@
+name = "TransfiniteNim"
+version = "0.1.0"
+defaultTargets = ["TransfiniteNim"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[lean_lib]]
+name = "TransfiniteNim"
+
+# vihdzp's CombinatorialGames (Nimber field, simplest-extension theorem, algClosure).
+# Pinned to a specific commit; it in turn pins Mathlib (fetched via `lake exe cache get`).
+[[require]]
+name = "CombinatorialGames"
+git = "https://github.com/vihdzp/combinatorial-games"
+rev = "2e1ece35cbdbbfc1ccda372d164c9ab634754876"

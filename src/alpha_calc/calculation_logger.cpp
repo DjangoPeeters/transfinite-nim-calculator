@@ -1,6 +1,7 @@
 // Mostly written by Claude AI
 #include "calculation_logger.hpp"
 #include "ring_buffer_queue.hpp"
+#include "calc_trace.hpp"
 
 #include <string>
 #include <iostream>
@@ -8,6 +9,7 @@
 #include <ctime>
 #include <iomanip>
 #include <thread>
+#include <mutex>
 
 using std::to_string;
 
@@ -37,9 +39,13 @@ void calculation_logger::write_to_console(const std::string& message) {
     auto time_t = std::chrono::system_clock::to_time_t(now);
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         now.time_since_epoch()) % 1000;
-    
+
+    // Runs on this instance's own log_thread, concurrently with whatever the paired calc_thread
+    // (or calc_trace, on the main resolution thread) is writing to cout — share calc_trace's
+    // cout_mutex so the two can't interleave mid-line.
+    std::lock_guard<std::mutex> lock(calc_trace::cout_mutex);
     std::cout << "[" << std::put_time(std::localtime(&time_t), "%H:%M:%S")
-              << "." << std::setfill('0') << std::setw(3) << ms.count() 
+              << "." << std::setfill('0') << std::setw(3) << ms.count()
               << "] " << message << '\n';
 }
 
