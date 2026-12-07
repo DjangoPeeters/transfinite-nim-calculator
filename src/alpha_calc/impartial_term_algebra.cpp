@@ -46,6 +46,25 @@ uint32_t term_count_calc(const vector<uint16_t>& q_components_) {
     return term_count;
 }
 
+uint64_t algebra_memory_estimate(const vector<uint16_t>& q_components_) {
+    vector<uint16_t> q_components = q_components_;
+    sort(q_components.begin(), q_components.end(), [](uint16_t a, uint16_t b)
+                                        {
+                                            return prime_pow(a) < prime_pow(b);
+                                        });
+    q_components.erase(unique(q_components.begin(), q_components.end()), q_components.end());
+    uint64_t term_count = 1, degree_sum = 0;
+    for (const uint16_t q : q_components) {
+        term_count *= prime_pow(q).first;
+        degree_sum += prime_pow(q).first - 1;
+    }
+    // q_power_times_term_table: term_count * degree_sum rows, each an 8-byte offset plus 1-2
+    // four-byte indices on average (measured 15-16 bytes per row in peak RSS on alpha(263),
+    // alpha(653) and, on the cluster, alpha(6619)). Then about 64 bytes per term for the
+    // square and fused tables, basis_search and the term_arrays.
+    return 16 * term_count * degree_sum + 64 * term_count;
+}
+
 impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& log_queue, std::atomic<bool>& calculation_done,
     vector<uint16_t>& q_components_): log_queue_(log_queue), calculation_done_(calculation_done),
     q_components(q_components_), q_degrees(new uint16_t[q_components.size()]),
@@ -140,7 +159,7 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
     // a dense term_count-sized bitset per entry would need tens of GB for realistic algebras.
     // index_estimate is just a reserve() hint (observed average ~1.3 set bits/entry; 2x for
     // headroom) — a wrong guess costs reallocations, not correctness.
-    q_power_times_term_table = flat_term_table((uint32_t)q_power_times_term_table_size, term_count,
+    q_power_times_term_table = flat_term_table(q_power_times_term_table_size, term_count,
         q_power_times_term_table_size * 2);
     build_q_power_times_term_table();
 
@@ -182,7 +201,7 @@ impartial_term_algebra::~impartial_term_algebra() {
 // dense term_count-sized bitsets avoids doing O(term_count) work for O(1)-ish content.
 
 // Source is one row of a flat_term_table (the row-index-keyed q_power_times_term_table).
-static void xor_merge_row_into(vector<uint32_t>& dst, const flat_term_table& table, uint32_t row, vector<uint32_t>& scratch) {
+static void xor_merge_row_into(vector<uint32_t>& dst, const flat_term_table& table, size_t row, vector<uint32_t>& scratch) {
     scratch.clear();
     scratch.reserve(dst.size() + table.row_bit_count(row));
     size_t a = 0;
@@ -270,7 +289,7 @@ const vector<uint32_t>& impartial_term_algebra::term_times_term(uint32_t x, uint
         if (x_exp > 0) {
             ttt_next_.clear();
             for (uint32_t i : ttt_result_) {
-                const uint32_t row = (uint32_t)q_power_times_term_row(xip1 - 1, x_exp, i);
+                const size_t row = q_power_times_term_row(xip1 - 1, x_exp, i);
                 xor_merge_row_into(ttt_next_, q_power_times_term_table, row, scratch.ttt_scratch_);
             }
             ttt_result_.swap(ttt_next_);
@@ -378,7 +397,7 @@ void impartial_term_algebra::accumulate_term_product(uint32_t x, uint32_t y) {
     } else {
         const uint32_t bi = basis[basis_search[y]];
         // 0 <= `y / bi` < some prime from `q_degrees`
-        const uint32_t row = (uint32_t)q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
+        const size_t row = q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
         q_power_times_term_table.for_each_set_bit_in_row(row, [&](uint32_t i) {
             accumulate_term_product(i, y % bi);
         });
@@ -395,7 +414,7 @@ void impartial_term_algebra::collect_term_product(uint32_t x, uint32_t y, vector
         return;
     }
     const uint32_t bi = basis[basis_search[y]];
-    const uint32_t row = (uint32_t)q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
+    const size_t row = q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
     q_power_times_term_table.for_each_set_bit_in_row(row, [&](uint32_t i) {
         collect_term_product(i, y % bi, out);
     });

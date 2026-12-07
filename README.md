@@ -38,6 +38,8 @@ If you're running this on a server with a wall-time cap (e.g. a 72-hour job limi
 
 For large algebras, the squaring loop at the heart of the excess calculation runs on all CPU cores the process may use (for a batch job: the cores it was given). Set `EXCESS_POWER_THREADS` to use fewer, e.g. `EXCESS_POWER_THREADS=4 ./bin/main logs alpha 269`; `EXCESS_POWER_THREADS=1` runs single-threaded.
 
+Memory, not the exponent, is often what limits a batch job: an algebra needs about 16 bytes × its exponent × the sum of (l − 1) over its components (l the prime of each component), so one large component makes it explode (alpha(7027) needs about 52 GB at exponent 2.7 million, alpha(10883) about 259 GB at 3 million). Set `MAX_MEMORY_GB` to the job's memory so primes that won't fit are skipped (`Skipping 10883 (excess(10883) needs 258.8 GB)`) instead of the job being killed, e.g. `MAX_MEMORY_GB=70 ./bin/main logs alphas 3000000`. The estimate is slightly conservative, about 3–9% above measured peaks.
+
 You can also let the program calculate a specific alpha(p), for example:
 ```
 ./bin/main logs alpha 47

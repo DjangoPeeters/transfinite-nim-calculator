@@ -20,8 +20,12 @@ namespace calc_trace {
 
         // "what"/exponent for the most recent log_own_limit_failure() since the last
         // reset_own_limit_failure() — empty `what` means none recorded.
-        thread_local string last_own_limit_what;
-        thread_local uint32_t last_own_limit_term_count = 0;
+        thread_local string last_own_limit_description;
+
+        string gigabytes(uint64_t bytes) {
+            const uint64_t tenths = (bytes + 50000000) / 100000000; // rounded to 0.1 GB (10^9 bytes)
+            return to_string(tenths / 10) + "." + to_string(tenths % 10) + " GB";
+        }
 
         // Prints only the innermost tag, not the full ancestor chain (tag_stack still tracks the
         // whole chain internally — scope needs it to correctly restore the parent's tag on
@@ -83,8 +87,17 @@ namespace calc_trace {
             cout << what << ": constructing algebra needs term_count=" << term_count_needed
                  << ", exceeds MAX_TERM_COUNT=" << max_term_count << " -- FAILED (own limit)\n";
         }
-        last_own_limit_what = what;
-        last_own_limit_term_count = term_count_needed;
+        last_own_limit_description = what + " needs exponent " + to_string(term_count_needed);
+    }
+
+    void log_memory_limit_failure(const string& what, uint64_t bytes_needed, uint64_t max_bytes) {
+        {
+            lock_guard<mutex> lock(cout_mutex);
+            print_prefix();
+            cout << what << ": constructing algebra needs about " << gigabytes(bytes_needed)
+                 << ", over the MAX_MEMORY_GB limit of " << gigabytes(max_bytes) << " -- FAILED (own limit)\n";
+        }
+        last_own_limit_description = what + " needs " + gigabytes(bytes_needed);
     }
 
     void log_cached(const string& what, const string& value) {
@@ -95,12 +108,10 @@ namespace calc_trace {
     }
 
     void reset_own_limit_failure() {
-        last_own_limit_what.clear();
-        last_own_limit_term_count = 0;
+        last_own_limit_description.clear();
     }
 
     string last_own_limit_failure() {
-        if (last_own_limit_what.empty()) return "";
-        return last_own_limit_what + " needs exponent " + to_string(last_own_limit_term_count);
+        return last_own_limit_description;
     }
 }

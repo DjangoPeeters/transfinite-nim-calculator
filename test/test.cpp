@@ -1,4 +1,5 @@
 #include "acutest.h"
+#include "../src/alpha_calc/calc_trace.hpp"
 #include "../src/alpha_calc/calculation_logger.hpp"
 #include "../src/alpha_calc/constants.hpp"
 #include "../src/alpha_calc/excess_power_checkpoint.hpp"
@@ -253,6 +254,43 @@ void test_important_funcs(void) {
     TEST_CHECK(q_set(31).second == vector<uint16_t>{5});   // f(31) = 5
     TEST_CHECK(q_set(37).second == vector<uint16_t>({4, 9})); // f(37) = 36
 
+    remove_logs_dir(logs_dir);
+}
+
+// The memory guard: algebra_memory_estimate() and MAX_MEMORY_BYTES.
+void test_memory_limit(void) {
+    // alpha(653)'s algebra: term_count 2*2*3*3*3*3*163 = 52812, and sum(l - 1) over the components
+    // 1+1+2+2+2+2+162 = 172 rows of q_power_times_term_table per term. Measured peak: 144 MB.
+    const vector<uint16_t> comps653{2, 4, 3, 9, 27, 81, 163};
+    const uint64_t est = algebra_memory_estimate(comps653);
+    TEST_CHECK_(est == 16ull * 52812 * 172 + 64ull * 52812, "estimate %llu", (unsigned long long)est);
+    TEST_CHECK_(est > 120000000ull && est < 180000000ull, "estimate %llu near the measured 144 MB",
+                (unsigned long long)est);
+    // Order and duplicates don't matter (callers pass merged, possibly repeated component lists).
+    TEST_CHECK(algebra_memory_estimate({163, 81, 2, 27, 4, 9, 3, 2, 4}) == est);
+    // alpha(7109)'s algebra: 1818 * 2366964 rows, past 2^32 -- the estimate must not wrap.
+    TEST_CHECK(algebra_memory_estimate({2, 4, 3, 9, 37, 1777}) > 16ull * 4294967296ull);
+
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+    const uint64_t saved = MAX_MEMORY_BYTES;
+
+    // Over the budget: excess(7) fails, at its first algebra (excess(3)'s, on the way), as an
+    // own-limit failure reported in GB...
+    MAX_MEMORY_BYTES = 1;
+    calc_trace::reset_own_limit_failure();
+    const excess_return over = excess(7);
+    TEST_CHECK(over.failed);
+    const std::string why = calc_trace::last_own_limit_failure();
+    TEST_CHECK_(why == "excess(3) needs 0.0 GB", "failure description: %s", why.c_str());
+
+    // ...and isn't cached as a failure: with the budget lifted it computes normally.
+    MAX_MEMORY_BYTES = 0;
+    const excess_return ok = excess(7);
+    TEST_CHECK(!ok.failed);
+    TEST_CHECK(ok.result == 1);
+
+    MAX_MEMORY_BYTES = saved;
     remove_logs_dir(logs_dir);
 }
 
@@ -698,5 +736,6 @@ TEST_LIST = {
     { "test degree", test_degree },
     { "test parallel construction", test_parallel_construction },
     { "test excess power checkpoint", test_excess_power_checkpoint },
+    { "test memory limit", test_memory_limit },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };

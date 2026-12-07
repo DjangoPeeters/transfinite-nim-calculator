@@ -33,6 +33,7 @@ using boost::multiprecision::msb;
 using namespace nt_funcs;
 
 uint32_t MAX_TERM_COUNT = 1000000;
+uint64_t MAX_MEMORY_BYTES = 0;
 
 //TODO check when calculations failed and report so appropriately
 // only succesful calculations will return a pair with first component =0, otherwise term_count which caused problems
@@ -268,6 +269,24 @@ namespace important_funcs {
             return a;
         }
 
+        // Whether `what`'s algebra with these components is over MAX_TERM_COUNT (term_count above
+        // it: roughly more than 100 days of computing time at the time of writing) or over
+        // MAX_MEMORY_BYTES. Logs the failure if so.
+        bool algebra_over_limits(const string& what, const vector<uint16_t>& components, uint32_t term_count) {
+            if (term_count > MAX_TERM_COUNT) {
+                calc_trace::log_own_limit_failure(what, term_count, MAX_TERM_COUNT);
+                return true;
+            }
+            if (MAX_MEMORY_BYTES != 0) {
+                const uint64_t bytes = algebra_memory_estimate(components);
+                if (bytes > MAX_MEMORY_BYTES) {
+                    calc_trace::log_memory_limit_failure(what, bytes, MAX_MEMORY_BYTES);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         bool degree_shortcut_enabled() {
             static const bool enabled = (std::getenv("NIM_NO_DEGREE_SHORTCUT") == nullptr);
             return enabled;
@@ -338,12 +357,9 @@ namespace important_funcs {
 
                 calc_trace::log(what + ": constructing algebra (components = " + to_braced_string(components) + ")");
 
-                // Check if term_count won't be too big
+                // Check if the algebra won't be too big
                 const uint32_t term_count_check = term_count_calc(components);
-                if (term_count_check > MAX_TERM_COUNT) { // roughly more than 100 days of computing time needed at the time of writing
-                    calc_trace::log_own_limit_failure(what, term_count_check, MAX_TERM_COUNT);
-                    return {term_count_check, {}};
-                }
+                if (algebra_over_limits(what, components, term_count_check)) return {term_count_check, {}};
 
                 // Shared resources
                 ring_buffer_calculation_queue log_queue;
@@ -544,10 +560,9 @@ namespace important_funcs {
 
             calc_trace::log(what + ": constructing algebra (components = " + to_braced_string(q_components) + ")");
 
-            // Check if term_count won't be too big
+            // Check if the algebra won't be too big
             const uint32_t term_count_check = term_count_calc(q_components);
-            if (term_count_check > MAX_TERM_COUNT) { // roughly more than 100 days of computing time needed at the time of writing
-                calc_trace::log_own_limit_failure(what, term_count_check, MAX_TERM_COUNT);
+            if (algebra_over_limits(what, q_components, term_count_check)) {
                 excess_return r;
                 r.failed = true;
                 r.term_count = term_count_check;

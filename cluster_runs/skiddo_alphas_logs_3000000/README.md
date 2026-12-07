@@ -31,7 +31,9 @@ of each component), almost all of it the q_power_times_term_table. That predicts
 - 7027 (Q-set {1171}, components {2, 4, 3, 9, 5, 13, 1171}, term_count 2740140): about 52 GB,
   where the job was killed. The output ends during "constructing algebra" for 7027.
 
-So a sweep that should get past 7027 needs more than 52 GB, or a start prime after it.
+So a sweep that should get past 7027 needs more than 52 GB, or a start prime after it. Since
+then, `MAX_MEMORY_GB` (set to the job's memory) makes a sweep skip such primes instead of being
+killed.
 
 ## Merged into `logs/` (2026-12-07)
 

@@ -189,7 +189,9 @@ struct flat_term_table_base {
     // in increasing order (guaranteed by how add_row() walks a bitset's set bits).
     std::vector<uint32_t> index_data;
     std::vector<Offset> row_offsets;     // size term_count+1
-    uint32_t term_count;
+    // Number of rows. size_t, not uint32_t: q_power_times_term_table has term_count * sum(l - 1)
+    // rows (l the primes of the components), which passes 2^32 for e.g. alpha(7109).
+    size_t term_count;
     uint32_t capacity_bits;              // domain the indices are valid within (== term_count for this algebra)
 
     flat_term_table_base() : term_count(0), capacity_bits(0) {
@@ -200,9 +202,9 @@ struct flat_term_table_base {
     // used only to size the initial reserve() and avoid reallocation churn
     // during the build loop. Getting it wrong just costs some reallocations,
     // not correctness. Pass 0 if you have no idea.
-    flat_term_table_base(uint32_t term_count_, uint32_t capacity_bits_, size_t index_estimate = 0)
+    flat_term_table_base(size_t term_count_, uint32_t capacity_bits_, size_t index_estimate = 0)
         : term_count(term_count_), capacity_bits(capacity_bits_) {
-        row_offsets.reserve((size_t)term_count_ + 1);
+        row_offsets.reserve(term_count_ + 1);
         row_offsets.push_back(0);
         if (index_estimate > 0) index_data.reserve(index_estimate);
     }
@@ -240,7 +242,7 @@ struct flat_term_table_base {
 
     // Visit set-bit indices of row `term`, in increasing order.
     template <typename Fn>
-    inline void for_each_set_bit_in_row(uint32_t term, Fn&& fn) const {
+    inline void for_each_set_bit_in_row(size_t term, Fn&& fn) const {
         const Offset begin = row_offsets[term];
         const Offset end = row_offsets[term + 1];
         const uint32_t* data = index_data.data();
@@ -249,7 +251,7 @@ struct flat_term_table_base {
         }
     }
 
-    inline uint32_t row_bit_count(uint32_t term) const {
+    inline uint32_t row_bit_count(size_t term) const {
         return (uint32_t)(row_offsets[term + 1] - row_offsets[term]);
     }
 
@@ -273,6 +275,10 @@ using flat_term_table = flat_term_table_base<uint64_t>;
 using small_flat_term_table = flat_term_table_base<uint32_t>;
 
 uint32_t term_count_calc(const vector<uint16_t>& q_components);
+// Estimated peak memory in bytes of an impartial_term_algebra with these components and its
+// excess_power run (dominated by q_power_times_term_table). Checked against MAX_MEMORY_BYTES
+// before an algebra is built.
+uint64_t algebra_memory_estimate(const vector<uint16_t>& q_components);
 
 class sparse_apply_pool; // sparse_apply_pool.hpp (which needs this header's term_array)
 

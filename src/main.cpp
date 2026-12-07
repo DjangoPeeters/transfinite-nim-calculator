@@ -278,6 +278,19 @@ int main(int argc, char* argv[]) {
     logs_dir = argv[1];
     cout << "logs will be kept in directory " << logs_dir << " (relative path)\n";
 
+    // Memory budget per algebra, for batch jobs with a memory limit: a prime whose algebra would
+    // need more is skipped (like one over MAX_TERM_COUNT) instead of the job being killed.
+    if (const char* env = std::getenv("MAX_MEMORY_GB")) {
+        char* end = nullptr;
+        const double gb = std::strtod(env, &end);
+        if (end == env || *end != '\0' || !(gb > 0) || gb > 1e9) {
+            cout << "invalid MAX_MEMORY_GB: " << env << " (expected a positive number of GB, e.g. 64 or 69.5)\n";
+            return 1;
+        }
+        MAX_MEMORY_BYTES = (uint64_t)(gb * 1e9);
+        cout << "MAX_MEMORY_GB is " << env << ": algebras estimated to need more are skipped\n";
+    }
+
     const string command = argv[2];
     if (command == "alphas") {
         cmd_alphas(argc, argv);
