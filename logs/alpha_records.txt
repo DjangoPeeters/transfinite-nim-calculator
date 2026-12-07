@@ -142,7 +142,7 @@ Skipping 719 (excess(719) needs exponent 1258230380)
   823        [3, 137]      0                             w^(w^31) + w     52
   827            [59]      1                             w^(w^15) + 1    925
   829         [9, 23]      0                            w^(w^7) + w^3     31
-Skipping 839 (exponent 15762780)                                            
+Skipping 839 (excess(839) needs exponent 15762780)                          
   853            [71]      1                             w^(w^18) + 1     17
   857           [107]      1                             w^(w^26) + 1  17358
   859        [11, 13]      0                        w^(w^4) + w^(w^3)      1
@@ -167,7 +167,7 @@ Skipping 839 (exponent 15762780)
   997            [83]      1                             w^(w^21) + 1    185
  1009       [8, 9, 7]      0                       w^(w^2) + w^3 + 16      0
  1013            [23]      1                              w^(w^7) + 1      0
-Skipping 1019 (exponent 5430012)                                            
+Skipping 1019 (excess(1019) needs exponent 5430012)                         
  1021         [5, 17]      0                            w^(w^5) + w^w      0
  1031        [5, 103]      0                           w^(w^25) + w^w   1500
  1033            [43]      1                             w^(w^12) + 1      0
@@ -196,7 +196,7 @@ Skipping 1019 (exponent 5430012)
  1201         [3, 25]      0                              w^(w*5) + w      0
  1213        [3, 101]      0                             w^(w^24) + w     16
  1217         [8, 19]      0                             w^(w^6) + 16      0
-Skipping 1223 (exponent 9274980)                                            
+Skipping 1223 (excess(1223) needs exponent 9274980)                         
  1229           [307]      1                             w^(w^61) + 1    666
  1231         [3, 41]      0                             w^(w^11) + w      0
  1237           [103]      1                             w^(w^25) + 1     84
@@ -210,8 +210,8 @@ Skipping 1223 (exponent 9274980)
  1297         [8, 81]      0                                w^27 + 16      0
  1301        [25, 13]      0                        w^(w^4) + w^(w*5)      0
  1303         [7, 31]      0                        w^(w^9) + w^(w^2)      3
-Skipping 1307 (exponent 34486236)                                           
-Skipping 1319 (exponent 3291190980)                                         
+Skipping 1307 (excess(1307) needs exponent 34486236)                        
+Skipping 1319 (excess(1319) needs exponent 3291190980)                      
  1321          [3, 5]      0                                  w^w + w      0
  1327        [13, 17]      0                        w^(w^5) + w^(w^4)      0
  1361         [5, 17]      0                            w^(w^5) + w^w      0
@@ -223,8 +223,8 @@ Skipping 1319 (exponent 3291190980)
  1423            [79]      1                             w^(w^20) + 1      3
  1427        [23, 31]      0                        w^(w^9) + w^(w^7)    955
  1429          [4, 7]      0                              w^(w^2) + 4      0
-Skipping 1433 (exponent 3504820)                                            
-Skipping 1439 (exponent 1258230380)                                         
+Skipping 1433 (excess(1433) needs exponent 3504820)                         
+Skipping 1439 (excess(719) needs exponent 1258230380)                       
  1447           [241]      1                             w^(w^51) + 1      2
  1451        [25, 29]      0                        w^(w^8) + w^(w*5)    141
  1453        [3, 121]      0                           w^(w^3*11) + w      0
@@ -232,10 +232,10 @@ Skipping 1439 (exponent 1258230380)
  1471         [5, 49]      0                          w^(w^2*7) + w^w      1
  1481         [5, 37]      0                           w^(w^10) + w^w      0
  1483        [13, 19]      0                        w^(w^6) + w^(w^4)      2
-Skipping 1487 (exponent 43001868)                                           
+Skipping 1487 (excess(1487) needs exponent 43001868)                        
  1489      [8, 3, 31]      0                         w^(w^9) + w + 16      0
  1493           [373]      1                             w^(w^72) + 1   9613
-Skipping 1499 (exponent 6192732)                                            
+Skipping 1499 (excess(1499) needs exponent 6192732)                         
  1511           [151]      1                             w^(w^34) + 1      2
  1523           [761]      1                            w^(w^133) + 1 151230
  1531      [9, 5, 17]      0                      w^(w^5) + w^w + w^3      1
@@ -245,24 +245,24 @@ Skipping 1499 (exponent 6192732)
  1559        [19, 41]      0                       w^(w^11) + w^(w^6)    650
  1567        [27, 29]      0                            w^(w^8) + w^9      7
  1571        [5, 157]      0                           w^(w^35) + w^w    598
-Skipping 1579 (exponent 26873340)                                           
+Skipping 1579 (excess(1579) needs exponent 26873340)                        
  1583           [113]      1                             w^(w^28) + 1      2
  1597         [7, 19]      0                        w^(w^6) + w^(w^2)      1
  1601        [16, 25]      0                            w^(w*5) + 256      0
  1607        [11, 73]      0                       w^(w^19) + w^(w^3)    694
  1609            [67]      1                             w^(w^17) + 1     78
  1613            [13]      1                              w^(w^4) + 1      0
-Skipping 1619 (exponent 8170900)                                            
+Skipping 1619 (excess(1619) needs exponent 8170900)                         
  1621         [81, 5]      0                               w^w + w^27      0
  1627           [271]      1                             w^(w^56) + 1    775
  1637           [409]      1                             w^(w^78) + 1   1138
  1657            [23]      1                              w^(w^7) + 1      0
-Skipping 1663 (exponent 4204860)                                            
+Skipping 1663 (excess(1663) needs exponent 4204860)                         
  1667        [49, 17]      0                      w^(w^5) + w^(w^2*7)      6
  1669           [139]      1                             w^(w^32) + 1  82024
  1693         [9, 47]      0                           w^(w^13) + w^3  92963
  1697        [16, 53]      0                           w^(w^14) + 256     24
-Skipping 1699 (exponent 67303060)                                           
+Skipping 1699 (excess(1699) needs exponent 67303060)                        
  1709            [61]      1                             w^(w^16) + 1      0
  1721         [5, 43]      0                           w^(w^12) + w^w      5
  1723         [7, 41]      0                       w^(w^11) + w^(w^2)      5
@@ -273,7 +273,7 @@ Skipping 1699 (exponent 67303060)
  1759           [293]      1                             w^(w^60) + 1  10816
  1777            [37]      1                             w^(w^10) + 1      0
  1783        [81, 11]      0                           w^(w^3) + w^27      4
-Skipping 1787 (exponent 40667220)                                           
+Skipping 1787 (excess(1787) needs exponent 40667220)                        
  1789           [149]      1                             w^(w^33) + 1   1441
  1801            [25]      1                              w^(w*5) + 1      0
  1811           [181]      1                             w^(w^40) + 1     19
@@ -295,33 +295,33 @@ Skipping 1787 (exponent 40667220)
  1949        [4, 487]      0                             w^(w^91) + 4   3793
  1951        [25, 13]      0                        w^(w^4) + w^(w*5)      0
  1973        [17, 29]      0                        w^(w^8) + w^(w^5)    296
-Skipping 1979 (exponent 4569180)                                            
+Skipping 1979 (excess(1979) needs exponent 4569180)                         
  1987           [331]      1                             w^(w^65) + 1     13
  1993         [3, 83]      0                             w^(w^21) + w    809
-Skipping 1997 (exponent 33961940)                                           
+Skipping 1997 (excess(1997) needs exponent 33961940)                        
  1999            [37]      1                             w^(w^10) + 1      0
  2003        [11, 13]      0                        w^(w^4) + w^(w^3)      1
  2011            [67]      1                             w^(w^17) + 1     88
  2017         [16, 7]      0                            w^(w^2) + 256      0
-Skipping 2027 (exponent 5125780)                                            
+Skipping 2027 (excess(2027) needs exponent 5125780)                         
  2029           [169]      1                           w^(w^4*13) + 1      0
-Skipping 2039 (exponent 5430012)                                            
+Skipping 2039 (excess(1019) needs exponent 5430012)                         
  2053        [27, 19]      0                            w^(w^6) + w^9      0
-Skipping 2063 (exponent 216633720)                                          
+Skipping 2063 (excess(2063) needs exponent 216633720)                       
  2069            [47]      1                             w^(w^13) + 1   1236
  2081     [16, 5, 13]      0                      w^(w^4) + w^w + 256      0
-Skipping 2083 (exponent 216831972)                                          
+Skipping 2083 (excess(2083) needs exponent 216831972)                       
  2087        [7, 149]      0                       w^(w^33) + w^(w^2)  35568
  2089            [29]      1                              w^(w^8) + 1      0
-Skipping 2099 (exponent 107186820)                                          
+Skipping 2099 (excess(2099) needs exponent 107186820)                       
  2111           [211]      1                             w^(w^45) + 1    321
  2113            [11]      1                              w^(w^3) + 1      0
  2129         [7, 19]      0                        w^(w^6) + w^(w^2)      0
  2131            [71]      1                             w^(w^18) + 1     19
  2137         [3, 89]      0                             w^(w^22) + w    142
-Skipping 2141 (exponent 4423380)                                            
+Skipping 2141 (excess(2141) needs exponent 4423380)                         
  2143         [3, 17]      0                              w^(w^5) + w      0
-Skipping 2153 (exponent 11895180)                                           
+Skipping 2153 (excess(2153) needs exponent 11895180)                        
  2161      [8, 27, 5]      0                           w^w + w^9 + 16      0
  2179        [3, 121]      0                           w^(w^3*11) + w      1
  2203           [367]      1                             w^(w^71) + 1  32359
@@ -330,7 +330,7 @@ Skipping 2153 (exponent 11895180)
  2221         [5, 37]      0                           w^(w^10) + w^w      1
  2237        [13, 43]      0                       w^(w^12) + w^(w^4)     93
  2239           [373]      1                             w^(w^72) + 1   8456
-Skipping 2243 (exponent 8192268)                                            
+Skipping 2243 (excess(2243) needs exponent 8192268)                         
  2251        [3, 125]      0                             w^(w*25) + w      0
  2267       [11, 103]      0                       w^(w^25) + w^(w^3) 150487
  2269      [4, 81, 7]      0                       w^(w^2) + w^27 + 4      0
@@ -342,7 +342,7 @@ Skipping 2243 (exponent 8192268)
  2309           [577]      1                            w^(w^104) + 1    426
  2311         [7, 11]      0                        w^(w^3) + w^(w^2)      0
  2333        [11, 53]      0                       w^(w^14) + w^(w^3)   4507
-Skipping 2339 (exponent 11366020)                                           
+Skipping 2339 (excess(2339) needs exponent 238686420)                       
  2341         [5, 13]      0                            w^(w^4) + w^w      0
  2347        [17, 23]      0                        w^(w^7) + w^(w^5)    690
  2351            [47]      1                             w^(w^13) + 1   1018
@@ -359,26 +359,26 @@ Skipping 2339 (exponent 11366020)
  2423           [173]      1                             w^(w^38) + 1   7943
  2437            [29]      1                              w^(w^8) + 1      0
  2441            [61]      1                             w^(w^16) + 1      0
-Skipping 2447 (exponent 9274980)                                            
-Skipping 2459 (exponent 153939624)                                          
+Skipping 2447 (excess(1223) needs exponent 9274980)                         
+Skipping 2459 (excess(2459) needs exponent 153939624)                       
  2467        [9, 137]      0                           w^(w^31) + w^3    597
  2473           [103]      1                             w^(w^25) + 1     85
-Skipping 2477 (exponent 26012856)                                           
-Skipping 2503 (exponent 6330060)                                            
+Skipping 2477 (excess(2477) needs exponent 26012856)                        
+Skipping 2503 (excess(2503) needs exponent 6330060)                         
  2521       [9, 5, 7]      0                      w^(w^2) + w^w + w^3      0
  2531            [23]      1                              w^(w^7) + 1      0
-Skipping 2539 (exponent 6421140)                                            
+Skipping 2539 (excess(2539) needs exponent 6421140)                         
  2543        [31, 41]      0                       w^(w^11) + w^(w^9)      9
  2549        [49, 13]      0                      w^(w^4) + w^(w^2*7)      1
  2551     [3, 25, 17]      0                    w^(w^5) + w^(w*5) + w      1
  2557         [9, 71]      0                           w^(w^18) + w^3    314
-Skipping 2579 (exponent 136969140)                                          
+Skipping 2579 (excess(2579) needs exponent 136969140)                       
  2591      [5, 7, 37]      0                 w^(w^10) + w^(w^2) + w^w     78
  2593            [81]      1                                 w^27 + 1      0
  2609        [8, 163]      0                            w^(w^36) + 16    426
  2617           [109]      1                             w^(w^27) + 1      1
  2621           [131]      1                             w^(w^30) + 1    455
-Skipping 2633 (exponent 4994220)                                            
+Skipping 2633 (excess(2633) needs exponent 4994220)                         
  2647        [27, 49]      0                          w^(w^2*7) + w^9      0
  2657            [83]      1                             w^(w^21) + 1    183
  2659           [443]      1                             w^(w^84) + 1 108320
@@ -400,37 +400,37 @@ Skipping 2633 (exponent 4994220)
  2749           [229]      1                             w^(w^48) + 1    929
  2753        [32, 43]      0                          w^(w^12) + 2^16     24
  2767           [461]      1                             w^(w^87) + 1  56786
-Skipping 2777 (exponent 216831972)                                          
+Skipping 2777 (excess(2777) needs exponent 216831972)                       
  2789        [17, 41]      0                       w^(w^11) + w^(w^5)     13
  2791         [3, 31]      0                              w^(w^9) + w      0
  2797           [233]      1                             w^(w^49) + 1   6357
  2801      [8, 25, 7]      0                   w^(w^2) + w^(w*5) + 16      0
-Skipping 2803 (exponent 265063596)                                          
-Skipping 2819 (exponent 4959680)                                            
+Skipping 2803 (excess(2803) needs exponent 265063596)                       
+Skipping 2819 (excess(2819) needs exponent 4959680)                         
  2833            [59]      1                             w^(w^15) + 1    840
-Skipping 2837 (exponent 101900316)                                          
+Skipping 2837 (excess(2837) needs exponent 101900316)                       
  2843        [49, 29]      0                      w^(w^8) + w^(w^2*7)      5
  2851        [25, 19]      0                        w^(w^6) + w^(w*5)      5
  2857         [3, 17]      0                              w^(w^5) + w      0
  2861        [11, 13]      0                        w^(w^4) + w^(w^3)      1
-Skipping 2879 (exponent 1258230380)                                         
+Skipping 2879 (excess(719) needs exponent 1258230380)                       
  2887        [13, 37]      0                       w^(w^10) + w^(w^4)      5
  2897        [8, 181]      0                            w^(w^40) + 16    170
-Skipping 2903 (exponent 88365900)                                           
+Skipping 2903 (excess(2903) needs exponent 88365900)                        
  2909           [727]      1                            w^(w^127) + 1  67838
  2917        [4, 243]      0                                 w^81 + 4      0
  2927     [7, 11, 19]      0              w^(w^6) + w^(w^3) + w^(w^2)   1361
  2939       [13, 113]      0                       w^(w^28) + w^(w^4)    641
  2953         [3, 41]      0                             w^(w^11) + w      0
  2957           [739]      1                            w^(w^129) + 1  57705
-Skipping 2963 (exponent 9863460)                                            
+Skipping 2963 (excess(2963) needs exponent 9863460)                         
  2969         [7, 53]      0                       w^(w^14) + w^(w^2)    125
  2971            [11]      1                              w^(w^3) + 1      0
-Skipping 2999 (exponent 6192732)                                            
+Skipping 2999 (excess(1499) needs exponent 6192732)                         
  3001        [3, 125]      0                             w^(w*25) + w      0
  3011         [5, 43]      0                           w^(w^12) + w^w      5
-Skipping 3019 (exponent 12625300)                                           
-Skipping 3023 (exponent 13689660)                                           
+Skipping 3019 (excess(3019) needs exponent 37875900)                        
+Skipping 3023 (excess(3023) needs exponent 13689660)                        
  3037         [3, 23]      0                              w^(w^7) + w      4
  3041     [16, 5, 19]      0                      w^(w^6) + w^w + 256      4
  3049           [127]      1                             w^(w^29) + 1      1
@@ -440,11 +440,11 @@ Skipping 3023 (exponent 13689660)
  3083        [23, 67]      0                       w^(w^17) + w^(w^7)  20742
  3089           [193]      1                             w^(w^42) + 1     13
  3109            [37]      1                             w^(w^10) + 1      0
-Skipping 3119 (exponent 218602980)                                          
+Skipping 3119 (excess(3119) needs exponent 218602980)                       
  3121            [13]      1                              w^(w^4) + 1      0
  3137        [16, 49]      0                          w^(w^2*7) + 256      0
  3163        [17, 31]      0                        w^(w^9) + w^(w^5)      7
-Skipping 3167 (exponent 15025836)                                           
+Skipping 3167 (excess(3167) needs exponent 15025836)                        
  3169     [16, 9, 11]      0                      w^(w^3) + w^3 + 256      1
  3181         [5, 53]      0                           w^(w^14) + w^w     69
  3187        [27, 59]      0                           w^(w^15) + w^9  30906
@@ -453,7 +453,7 @@ Skipping 3167 (exponent 15025836)
  3209           [401]      1                             w^(w^77) + 1    311
  3217            [67]      1                             w^(w^17) + 1     88
  3221         [7, 23]      0                        w^(w^7) + w^(w^2)    457
-Skipping 3229 (exponent 11895180)                                           
+Skipping 3229 (excess(3229) needs exponent 11895180)                        
  3251        [25, 13]      0                        w^(w^4) + w^(w*5)      0
  3253           [271]      1                             w^(w^56) + 1    418
  3257        [11, 37]      0                       w^(w^10) + w^(w^3)    184
@@ -467,24 +467,24 @@ Skipping 3229 (exponent 11895180)
  3323       [11, 151]      0                       w^(w^34) + w^(w^3)    180
  3329       [128, 13]      0                           w^(w^4) + 2^64      1
  3331            [37]      1                             w^(w^10) + 1      0
-Skipping 3343 (exponent 1175281140)                                         
+Skipping 3343 (excess(3343) needs exponent 1175281140)                      
  3347           [239]      1                             w^(w^50) + 1  10847
-Skipping 3359 (exponent 3324420)                                            
+Skipping 3359 (excess(3359) needs exponent 3324420)                         
  3361          [8, 7]      0                             w^(w^2) + 16      0
  3371        [5, 337]      0                           w^(w^66) + w^w    363
  3373           [281]      1                             w^(w^58) + 1    262
  3389           [121]      1                           w^(w^3*11) + 1      0
  3391           [113]      1                             w^(w^28) + 1      2
  3407           [131]      1                             w^(w^30) + 1    189
-Skipping 3413 (exponent 25436460)                                           
+Skipping 3413 (excess(3413) needs exponent 25436460)                        
  3433        [11, 13]      0                        w^(w^4) + w^(w^3)      1
  3449           [431]      1                             w^(w^81) + 1  10818
  3457         [64, 9]      0                               w^3 + 2^32      0
-Skipping 3461 (exponent 3124380)                                            
+Skipping 3461 (excess(3461) needs exponent 3124380)                         
  3463           [577]      1                            w^(w^104) + 1    150
-Skipping 3467 (exponent 54028008)                                           
+Skipping 3467 (excess(3467) needs exponent 54028008)                        
  3469        [3, 289]      0                           w^(w^5*17) + w      1
-Skipping 3491 (exponent 4250820)                                            
+Skipping 3491 (excess(3491) needs exponent 4250820)                         
  3499        [11, 53]      0                       w^(w^14) + w^(w^3)   4896
  3511     [27, 5, 13]      0                      w^(w^4) + w^w + w^9      0
  3517           [293]      1                             w^(w^60) + 1  12519
@@ -497,17 +497,17 @@ Skipping 3491 (exponent 4250820)
  3557        [4, 127]      0                             w^(w^29) + 4      3
  3559           [593]      1                            w^(w^106) + 1  11035
  3571      [5, 7, 17]      0                  w^(w^5) + w^(w^2) + w^w      4
-Skipping 3581 (exponent 3504820)                                            
+Skipping 3581 (excess(3581) needs exponent 3504820)                         
  3583           [199]      1                             w^(w^44) + 1   2945
  3593           [449]      1                             w^(w^85) + 1   3792
  3607           [601]      1                            w^(w^108) + 1    148
  3613         [4, 43]      0                             w^(w^12) + 4      0
  3617       [16, 113]      0                           w^(w^28) + 256     33
-Skipping 3623 (exponent 59002380)                                           
+Skipping 3623 (excess(3623) needs exponent 59002380)                        
  3631           [121]      1                           w^(w^3*11) + 1      0
  3637        [9, 101]      0                           w^(w^24) + w^3    127
-Skipping 3643 (exponent 18392100)                                           
-Skipping 3659 (exponent 22277220)                                           
+Skipping 3643 (excess(3643) needs exponent 18392100)                        
+Skipping 3659 (excess(3659) needs exponent 22277220)                        
  3671           [367]      1                             w^(w^71) + 1  34340
  3673        [27, 17]      0                            w^(w^5) + w^9      0
  3677           [919]      1                            w^(w^155) + 1  27258
@@ -520,55 +520,55 @@ Skipping 3659 (exponent 22277220)
  3733        [3, 311]      0                             w^(w^62) + w   6669
  3739         [3, 89]      0                             w^(w^22) + w    141
  3761            [47]      1                             w^(w^13) + 1   1183
-Skipping 3767 (exponent 11895180)                                           
+Skipping 3767 (excess(3767) needs exponent 83266260)                        
  3769           [157]      1                             w^(w^35) + 1     14
-Skipping 3779 (exponent 542989272)                                          
+Skipping 3779 (excess(3779) needs exponent 542989272)                       
  3793         [8, 79]      0                            w^(w^20) + 16     13
  3797        [13, 73]      0                       w^(w^19) + w^(w^4)     19
-Skipping 3803 (exponent 32507100)                                           
+Skipping 3803 (excess(3803) needs exponent 32507100)                        
  3821           [191]      1                             w^(w^41) + 1   7674
  3823        [49, 13]      0                      w^(w^4) + w^(w^2*7)      1
-Skipping 3833 (exponent 326957736)                                          
+Skipping 3833 (excess(3833) needs exponent 326957736)                       
  3847        [3, 641]      0                            w^(w^114) + w    566
  3851     [25, 7, 11]      0              w^(w^3) + w^(w^2) + w^(w*5)      9
  3853        [9, 107]      0                           w^(w^26) + w^3  77070
-Skipping 3863 (exponent 178887840)                                          
+Skipping 3863 (excess(3863) needs exponent 178887840)                       
  3877        [17, 19]      0                        w^(w^6) + w^(w^5)     10
  3881            [97]      1                             w^(w^23) + 1      1
  3889         [8, 81]      0                                w^27 + 16      0
  3907      [9, 7, 31]      0                  w^(w^9) + w^(w^2) + w^3     25
  3911        [17, 23]      0                        w^(w^7) + w^(w^5)    590
  3917            [89]      1                             w^(w^22) + 1      8
-Skipping 3919 (exponent 34486236)                                           
+Skipping 3919 (excess(3919) needs exponent 34486236)                        
  3923        [37, 53]      0                      w^(w^14) + w^(w^10)  18461
  3929           [491]      1                             w^(w^92) + 1  34714
  3931           [131]      1                             w^(w^30) + 1    239
  3943            [73]      1                             w^(w^19) + 1      0
-Skipping 3947 (exponent 163411752)                                          
+Skipping 3947 (excess(3947) needs exponent 163411752)                       
  3967           [661]      1                            w^(w^119) + 1   4009
-Skipping 3989 (exponent 67855820)                                           
+Skipping 3989 (excess(3989) needs exponent 67855820)                        
  4001        [8, 125]      0                            w^(w*25) + 16      0
-Skipping 4003 (exponent 3081540)                                            
-Skipping 4007 (exponent 17185740)                                           
-Skipping 4013 (exponent 4886616)                                            
+Skipping 4003 (excess(4003) needs exponent 3081540)                         
+Skipping 4007 (excess(4007) needs exponent 17185740)                        
+Skipping 4013 (excess(4013) needs exponent 4886616)                         
  4019        [49, 41]      0                     w^(w^11) + w^(w^2*7)    263
  4021            [67]      1                             w^(w^17) + 1     98
  4027        [11, 61]      0                       w^(w^16) + w^(w^3)     65
  4049            [23]      1                              w^(w^7) + 1      1
  4051            [25]      1                              w^(w*5) + 1      0
  4057           [169]      1                           w^(w^4*13) + 1      0
-Skipping 4073 (exponent 5430012)                                            
-Skipping 4079 (exponent 5430012)                                            
+Skipping 4073 (excess(4073) needs exponent 5430012)                         
+Skipping 4079 (excess(1019) needs exponent 5430012)                         
  4091        [5, 409]      0                           w^(w^78) + w^w  14444
  4093     [3, 11, 31]      0                    w^(w^9) + w^(w^3) + w      7
  4099        [3, 683]      0                            w^(w^122) + w   4390
  4111     [3, 5, 137]      0                       w^(w^31) + w^w + w   1513
-Skipping 4127 (exponent 216633720)                                          
+Skipping 4127 (excess(2063) needs exponent 216633720)                       
  4129        [16, 43]      0                           w^(w^12) + 256      5
-Skipping 4133 (exponent 3731196)                                            
-Skipping 4139 (exponent 492049580)                                          
+Skipping 4133 (excess(4133) needs exponent 3731196)                         
+Skipping 4139 (excess(4139) needs exponent 492049580)                       
  4153           [173]      1                             w^(w^38) + 1   8346
-Skipping 4157 (exponent 649246164)                                          
+Skipping 4157 (excess(4157) needs exponent 649246164)                       
  4159     [27, 7, 11]      0                  w^(w^3) + w^(w^2) + w^9     61
  4177            [29]      1                              w^(w^8) + 1      0
  4201         [25, 7]      0                        w^(w^2) + w^(w*5)      0
@@ -579,22 +579,22 @@ Skipping 4157 (exponent 649246164)
  4231         [9, 47]      0                           w^(w^13) + w^3  37718
  4241      [8, 5, 53]      0                      w^(w^14) + w^w + 16    144
  4243        [7, 101]      0                       w^(w^24) + w^(w^2)    929
-Skipping 4253 (exponent 458335836)                                          
-Skipping 4259 (exponent 10193652)                                           
+Skipping 4253 (excess(4253) needs exponent 458335836)                       
+Skipping 4259 (excess(4259) needs exponent 10193652)                        
  4261            [71]      1                             w^(w^18) + 1     19
  4271            [61]      1                             w^(w^16) + 1      0
  4273         [3, 89]      0                             w^(w^22) + w    142
-Skipping 4283 (exponent 4423380)                                            
+Skipping 4283 (excess(2141) needs exponent 4423380)                         
  4289        [16, 67]      0                           w^(w^17) + 256    818
-Skipping 4297 (exponent 3504820)                                            
+Skipping 4297 (excess(4297) needs exponent 10514460)                        
  4327        [7, 103]      0                       w^(w^25) + w^(w^2)   2007
  4337        [8, 271]      0                            w^(w^56) + 16   1695
  4339           [241]      1                             w^(w^51) + 1      3
-Skipping 4349 (exponent 35414460)                                           
+Skipping 4349 (excess(4349) needs exponent 35414460)                        
  4357        [9, 121]      0                         w^(w^3*11) + w^3      7
-Skipping 4363 (exponent 5278020)                                            
+Skipping 4363 (excess(4363) needs exponent 5278020)                         
  4373          [1093]      1                            w^(w^181) + 1  22894
-Skipping 4391 (exponent 5768460)                                            
+Skipping 4391 (excess(4391) needs exponent 5768460)                         
  4397        [7, 157]      0                       w^(w^35) + w^(w^2)    628
  4409        [19, 29]      0                        w^(w^8) + w^(w^6)    354
  4421         [5, 17]      0                            w^(w^5) + w^w      0
@@ -602,113 +602,113 @@ Skipping 4391 (exponent 5768460)
  4441         [5, 37]      0                           w^(w^10) + w^w      1
  4447        [13, 19]      0                        w^(w^6) + w^(w^4)      1
  4451        [25, 89]      0                       w^(w^22) + w^(w*5)    157
-Skipping 4457 (exponent 1175281140)                                         
-Skipping 4463 (exponent 5889840)                                            
+Skipping 4457 (excess(4457) needs exponent 1175281140)                      
+Skipping 4463 (excess(4463) needs exponent 5889840)                         
  4481      [16, 5, 7]      0                      w^(w^2) + w^w + 256      0
  4483        [27, 83]      0                           w^(w^21) + w^9  48849
-Skipping 4493 (exponent 25200120)                                           
+Skipping 4493 (excess(4493) needs exponent 25200120)                        
  4507           [751]      1                            w^(w^131) + 1  19640
  4513            [47]      1                             w^(w^13) + 1   1150
-Skipping 4517 (exponent 805496340)                                          
+Skipping 4517 (excess(4517) needs exponent 805496340)                       
  4519        [3, 251]      0                             w^(w^52) + w     83
  4523         [7, 19]      0                        w^(w^6) + w^(w^2)      0
-Skipping 4547 (exponent 135561720)                                          
+Skipping 4547 (excess(4547) needs exponent 135561720)                       
  4549        [4, 379]      0                             w^(w^73) + 4   1661
  4561      [8, 5, 19]      0                       w^(w^6) + w^w + 16      1
  4567           [761]      1                            w^(w^133) + 1  79532
  4583        [29, 79]      0                       w^(w^20) + w^(w^8)  62885
  4591     [27, 5, 17]      0                      w^(w^5) + w^w + w^9      4
-Skipping 4597 (exponent 250183260)                                          
+Skipping 4597 (excess(4597) needs exponent 250183260)                       
  4603        [13, 59]      0                       w^(w^15) + w^(w^4)  75120
  4621         [7, 11]      0                        w^(w^3) + w^(w^2)      1
  4637        [19, 61]      0                       w^(w^16) + w^(w^6)    885
-Skipping 4639 (exponent 14322144)                                           
+Skipping 4639 (excess(4639) needs exponent 14322144)                        
  4643           [211]      1                             w^(w^45) + 1    148
  4649         [7, 83]      0                       w^(w^21) + w^(w^2)  37593
  4651        [25, 31]      0                        w^(w^9) + w^(w*5)      0
  4657            [97]      1                             w^(w^23) + 1      1
  4663         [7, 37]      0                       w^(w^10) + w^(w^2)      2
  4673        [32, 73]      0                          w^(w^19) + 2^16     10
-Skipping 4679 (exponent 11366020)                                           
+Skipping 4679 (excess(2339) needs exponent 238686420)                       
  4691         [7, 67]      0                       w^(w^17) + w^(w^2)   2266
-Skipping 4703 (exponent 559114820)                                          
+Skipping 4703 (excess(4703) needs exponent 559114820)                       
  4721         [5, 59]      0                           w^(w^15) + w^w  11513
-Skipping 4723 (exponent 80415660)                                           
+Skipping 4723 (excess(4723) needs exponent 80415660)                        
  4729           [197]      1                             w^(w^43) + 1    235
  4733         [7, 13]      0                        w^(w^4) + w^(w^2)      0
  4751        [25, 19]      0                        w^(w^6) + w^(w*5)      4
  4759        [13, 61]      0                       w^(w^16) + w^(w^4)     81
-Skipping 4783 (exponent 314033940)                                          
-Skipping 4787 (exponent 472234620)                                          
+Skipping 4783 (excess(4783) needs exponent 314033940)                       
+Skipping 4787 (excess(4787) needs exponent 472234620)                       
  4789         [7, 19]      0                        w^(w^6) + w^(w^2)      1
-Skipping 4793 (exponent 118206660)                                          
-Skipping 4799 (exponent 517752180)                                          
+Skipping 4793 (excess(4793) needs exponent 118206660)                       
+Skipping 4799 (excess(4799) needs exponent 517752180)                       
  4801     [16, 3, 25]      0                        w^(w*5) + w + 256      0
  4813        [3, 401]      0                             w^(w^77) + w   1389
  4817         [4, 43]      0                             w^(w^12) + 4      0
  4831         [7, 23]      0                        w^(w^7) + w^(w^2)    221
  4861        [4, 243]      0                                 w^81 + 4      0
  4871           [487]      1                             w^(w^91) + 1    872
-Skipping 4877 (exponent 10459020)                                           
-Skipping 4889 (exponent 9274980)                                            
+Skipping 4877 (excess(4877) needs exponent 10459020)                        
+Skipping 4889 (excess(4889) needs exponent 9274980)                         
  4903        [19, 43]      0                       w^(w^12) + w^(w^6)    940
  4909           [409]      1                             w^(w^78) + 1    546
-Skipping 4919 (exponent 153939624)                                          
+Skipping 4919 (excess(2459) needs exponent 153939624)                       
  4931        [17, 29]      0                        w^(w^8) + w^(w^5)    135
  4933        [9, 137]      0                           w^(w^31) + w^3    540
  4937           [617]      1                            w^(w^111) + 1  96136
-Skipping 4943 (exponent 3261720)                                            
+Skipping 4943 (excess(4943) needs exponent 3261720)                         
  4951     [9, 25, 11]      0                  w^(w^3) + w^(w*5) + w^3      1
  4957            [59]      1                             w^(w^15) + 1    436
-Skipping 4967 (exponent 8491860)                                            
+Skipping 4967 (excess(4967) needs exponent 8491860)                         
  4969        [27, 23]      0                            w^(w^7) + w^9    303
  4973       [11, 113]      0                       w^(w^28) + w^(w^3)   6663
-Skipping 4987 (exponent 12614580)                                           
+Skipping 4987 (excess(4987) needs exponent 12614580)                        
  4993        [16, 13]      0                            w^(w^4) + 256      0
  4999         [7, 17]      0                        w^(w^5) + w^(w^2)      0
  5003        [41, 61]      0                      w^(w^16) + w^(w^11)    366
  5009        [8, 313]      0                            w^(w^63) + 16    184
-Skipping 5011 (exponent 11366020)                                           
+Skipping 5011 (excess(5011) needs exponent 34098060)                        
  5021           [251]      1                             w^(w^52) + 1     13
  5023        [81, 31]      0                           w^(w^9) + w^27     80
-Skipping 5039 (exponent 8614980)                                            
+Skipping 5039 (excess(5039) needs exponent 8614980)                         
  5051           [101]      1                             w^(w^24) + 1      3
  5059        [9, 281]      0                           w^(w^58) + w^3   2765
-Skipping 5077 (exponent 6421140)                                            
+Skipping 5077 (excess(5077) needs exponent 6421140)                         
  5081        [5, 127]      0                           w^(w^29) + w^w    103
-Skipping 5087 (exponent 64643060)                                           
-Skipping 5099 (exponent 19484556)                                           
+Skipping 5087 (excess(5087) needs exponent 64643060)                        
+Skipping 5099 (excess(5099) needs exponent 19484556)                        
  5101        [25, 17]      0                        w^(w^5) + w^(w*5)      0
  5107        [23, 37]      0                       w^(w^10) + w^(w^7)  55429
  5113            [71]      1                             w^(w^18) + 1     18
-Skipping 5119 (exponent 25436460)                                           
+Skipping 5119 (excess(5119) needs exponent 25436460)                        
  5147        [31, 83]      0                       w^(w^21) + w^(w^9)  37326
  5153         [16, 7]      0                            w^(w^2) + 256      0
  5167         [7, 41]      0                       w^(w^11) + w^(w^2)      5
  5171            [47]      1                             w^(w^13) + 1   1332
-Skipping 5179 (exponent 671747118)                                          
+Skipping 5179 (excess(5179) needs exponent 671747118)                       
  5189          [1297]      1                            w^(w^209) + 1  15940
  5197           [433]      1                             w^(w^82) + 1     36
  5209         [7, 31]      0                        w^(w^9) + w^(w^2)      6
  5227        [13, 67]      0                       w^(w^17) + w^(w^4)   6298
-Skipping 5231 (exponent 3822084)                                            
+Skipping 5231 (excess(5231) needs exponent 19110420)                        
  5233           [109]      1                             w^(w^27) + 1      2
  5237        [11, 17]      0                        w^(w^5) + w^(w^3)      3
-Skipping 5261 (exponent 26873340)                                           
-Skipping 5273 (exponent 3291190980)                                         
+Skipping 5261 (excess(5261) needs exponent 26873340)                        
+Skipping 5273 (excess(5273) needs exponent 3291190980)                      
  5279        [13, 29]      0                        w^(w^8) + w^(w^4)     38
  5281     [16, 3, 11]      0                        w^(w^3) + w + 256      1
  5297           [331]      1                             w^(w^65) + 1     25
  5303       [11, 241]      0                       w^(w^51) + w^(w^3)   2020
-Skipping 5309 (exponent 7038408)                                            
-Skipping 5323 (exponent 2084159064)                                         
+Skipping 5309 (excess(5309) needs exponent 7038408)                         
+Skipping 5323 (excess(5323) needs exponent 2084159064)                      
  5333        [31, 43]      0                       w^(w^12) + w^(w^9)   6228
  5347         [9, 11]      0                            w^(w^3) + w^3      1
-Skipping 5351 (exponent 22116900)                                           
-Skipping 5381 (exponent 11895180)                                           
-Skipping 5387 (exponent 86994672)                                           
+Skipping 5351 (excess(5351) needs exponent 22116900)                        
+Skipping 5381 (excess(5381) needs exponent 11895180)                        
+Skipping 5387 (excess(5387) needs exponent 86994672)                        
  5393        [4, 337]      0                             w^(w^66) + 4     41
-Skipping 5399 (exponent 292630964)                                          
+Skipping 5399 (excess(5399) needs exponent 292630964)                       
  5407        [17, 53]      0                       w^(w^14) + w^(w^5)   1637
  5413        [11, 41]      0                       w^(w^11) + w^(w^3)      3
  5417           [677]      1                            w^(w^121) + 1  33879
@@ -716,15 +716,15 @@ Skipping 5399 (exponent 292630964)
  5431           [181]      1                             w^(w^40) + 1     56
  5437           [151]      1                             w^(w^34) + 1      7
  5441        [32, 17]      0                           w^(w^5) + 2^16      0
-Skipping 5443 (exponent 8217420)                                            
+Skipping 5443 (excess(5443) needs exponent 8217420)                         
  5449           [227]      1                             w^(w^47) + 1  57488
  5471           [547]      1                             w^(w^99) + 1   6551
  5477          [1369]      1                          w^(w^10*37) + 1     86
  5479     [3, 11, 83]      0                   w^(w^21) + w^(w^3) + w  38909
-Skipping 5483 (exponent 255351560)                                          
+Skipping 5483 (excess(5483) needs exponent 255351560)                       
  5501       [125, 11]      0                       w^(w^3) + w^(w*25)      2
  5503        [7, 131]      0                       w^(w^30) + w^(w^2)   9215
-Skipping 5507 (exponent 79550688)                                           
+Skipping 5507 (excess(5507) needs exponent 79550688)                        
  5519        [31, 89]      0                       w^(w^22) + w^(w^9)   6308
  5521      [8, 3, 23]      0                         w^(w^7) + w + 16     42
  5527        [9, 307]      0                           w^(w^61) + w^3   2371
@@ -736,89 +736,89 @@ Skipping 5507 (exponent 79550688)
  5581            [31]      1                              w^(w^9) + 1      0
  5591     [5, 13, 43]      0                 w^(w^12) + w^(w^4) + w^w    999
  5623           [937]      1                            w^(w^157) + 1   3851
-Skipping 5639 (exponent 4959680)                                            
+Skipping 5639 (excess(2819) needs exponent 4959680)                         
  5641         [3, 47]      0                             w^(w^13) + w   9527
-Skipping 5647 (exponent 223788620)                                          
+Skipping 5647 (excess(5647) needs exponent 671365860)                       
  5651       [25, 113]      0                       w^(w^28) + w^(w*5)   1040
  5653           [157]      1                             w^(w^35) + 1     34
  5657        [7, 101]      0                       w^(w^24) + w^(w^2)    748
  5659     [3, 23, 41]      0                   w^(w^11) + w^(w^7) + w   7347
  5669           [109]      1                             w^(w^27) + 1      2
-Skipping 5683 (exponent 188131020)                                          
+Skipping 5683 (excess(5683) needs exponent 188131020)                       
  5689         [9, 79]      0                           w^(w^20) + w^3     52
-Skipping 5693 (exponent 17537052)                                           
+Skipping 5693 (excess(5693) needs exponent 17537052)                        
  5701        [25, 19]      0                        w^(w^6) + w^(w*5)     12
  5711           [571]      1                            w^(w^103) + 1   2589
  5717          [1429]      1                            w^(w^224) + 1    716
  5737           [239]      1                             w^(w^50) + 1   8760
  5741         [7, 41]      0                       w^(w^11) + w^(w^2)     14
  5743     [9, 11, 29]      0                  w^(w^8) + w^(w^3) + w^3   3087
-Skipping 5749 (exponent 326957736)                                          
-Skipping 5779 (exponent 7962084)                                            
+Skipping 5749 (excess(5749) needs exponent 326957736)                       
+Skipping 5779 (excess(5779) needs exponent 7962084)                         
  5783        [49, 59]      0                     w^(w^15) + w^(w^2*7)  21698
  5791        [5, 193]      0                           w^(w^42) + w^w    575
  5801        [25, 29]      0                        w^(w^8) + w^(w*5)    141
-Skipping 5807 (exponent 88365900)                                           
-Skipping 5813 (exponent 10548780)                                           
+Skipping 5807 (excess(2903) needs exponent 88365900)                        
+Skipping 5813 (excess(5813) needs exponent 10548780)                        
  5821            [97]      1                             w^(w^23) + 1      2
-Skipping 5827 (exponent 4520976)                                            
-Skipping 5839 (exponent 14770140)                                           
-Skipping 5843 (exponent 13495020)                                           
+Skipping 5827 (excess(5827) needs exponent 4520976)                         
+Skipping 5839 (excess(5839) needs exponent 14770140)                        
+Skipping 5843 (excess(5843) needs exponent 13495020)                        
  5849        [17, 43]      0                       w^(w^12) + w^(w^5)    637
  5851     [9, 25, 13]      0                  w^(w^4) + w^(w*5) + w^3      6
  5857        [16, 61]      0                           w^(w^16) + 256     11
  5861           [293]      1                             w^(w^60) + 1   9761
-Skipping 5867 (exponent 15762780)                                           
+Skipping 5867 (excess(5867) needs exponent 15762780)                        
  5869           [163]      1                             w^(w^36) + 1    129
-Skipping 5879 (exponent 362660844)                                          
+Skipping 5879 (excess(5879) needs exponent 362660844)                       
  5881         [5, 49]      0                          w^(w^2*7) + w^w      1
  5897            [67]      1                             w^(w^17) + 1     88
-Skipping 5903 (exponent 28010892)                                           
-Skipping 5923 (exponent 4994220)                                            
-Skipping 5927 (exponent 9863460)                                            
-Skipping 5939 (exponent 171833844)                                          
+Skipping 5903 (excess(5903) needs exponent 28010892)                        
+Skipping 5923 (excess(5923) needs exponent 14982660)                        
+Skipping 5927 (excess(2963) needs exponent 9863460)                         
+Skipping 5939 (excess(5939) needs exponent 171833844)                       
  5953        [32, 31]      0                           w^(w^9) + 2^16      1
  5981            [23]      1                              w^(w^7) + 1      2
  5987        [41, 73]      0                      w^(w^19) + w^(w^11)   5158
  6007     [7, 11, 13]      0              w^(w^4) + w^(w^3) + w^(w^2)    139
  6011           [601]      1                            w^(w^108) + 1    221
  6029       [11, 137]      0                       w^(w^31) + w^(w^3)  23711
-Skipping 6037 (exponent 12625300)                                           
+Skipping 6037 (excess(6037) needs exponent 12625300)                        
  6043            [53]      1                             w^(w^14) + 1      4
-Skipping 6047 (exponent 13689660)                                           
+Skipping 6047 (excess(3023) needs exponent 13689660)                        
  6053        [17, 89]      0                       w^(w^22) + w^(w^5)   9188
  6067        [9, 337]      0                           w^(w^66) + w^3     87
  6073         [3, 23]      0                              w^(w^7) + w     10
-Skipping 6079 (exponent 5125780)                                            
+Skipping 6079 (excess(6079) needs exponent 5125780)                         
  6089           [761]      1                            w^(w^133) + 1  78931
  6091         [5, 29]      0                            w^(w^8) + w^w      7
  6101        [25, 61]      0                       w^(w^16) + w^(w*5)     14
  6113       [16, 191]      0                           w^(w^41) + 256  98814
  6121      [9, 5, 17]      0                      w^(w^5) + w^w + w^3      2
-Skipping 6131 (exponent 3751560)                                            
+Skipping 6131 (excess(6131) needs exponent 3751560)                         
  6133      [4, 7, 73]      0                   w^(w^19) + w^(w^2) + 4     15
-Skipping 6143 (exponent 22663980)                                           
+Skipping 6143 (excess(6143) needs exponent 22663980)                        
  6151        [25, 41]      0                       w^(w^11) + w^(w*5)      1
  6163            [79]      1                             w^(w^20) + 1      9
-Skipping 6173 (exponent 19034448)                                           
-Skipping 6197 (exponent 16784964)                                           
+Skipping 6173 (excess(6173) needs exponent 19034448)                        
+Skipping 6197 (excess(6197) needs exponent 16784964)                        
  6199          [1033]      1                            w^(w^172) + 1  70470
-Skipping 6203 (exponent 16447704)                                           
+Skipping 6203 (excess(6203) needs exponent 16447704)                        
  6211        [27, 23]      0                            w^(w^7) + w^9    680
  6217         [7, 37]      0                       w^(w^10) + w^(w^2)      4
  6221           [311]      1                             w^(w^62) + 1    630
  6229        [9, 173]      0                           w^(w^38) + w^3  65535
-Skipping 6247 (exponent 216831972)                                          
+Skipping 6247 (excess(6247) needs exponent 650495916)                       
  6257        [17, 23]      0                        w^(w^7) + w^(w^5)    566
  6263       [31, 101]      0                       w^(w^24) + w^(w^9)   1608
-Skipping 6269 (exponent 34354908)                                           
+Skipping 6269 (excess(6269) needs exponent 34354908)                        
  6271        [11, 19]      0                        w^(w^6) + w^(w^3)     55
-Skipping 6277 (exponent 3822084)                                            
+Skipping 6277 (excess(6277) needs exponent 3822084)                         
  6287           [449]      1                             w^(w^85) + 1   3202
-Skipping 6299 (exponent 47801820)                                           
+Skipping 6299 (excess(6299) needs exponent 47801820)                        
  6301         [25, 7]      0                        w^(w^2) + w^(w*5)      1
  6311           [631]      1                            w^(w^113) + 1    591
-Skipping 6317 (exponent 26873340)                                           
+Skipping 6317 (excess(1579) needs exponent 26873340)                        
  6323       [29, 109]      0                       w^(w^27) + w^(w^8)  12955
  6329           [113]      1                             w^(w^28) + 1      7
  6337         [32, 9]      0                               w^3 + 2^16      0
@@ -826,79 +826,79 @@ Skipping 6317 (exponent 26873340)
  6353           [397]      1                             w^(w^76) + 1    294
  6359       [11, 289]      0                     w^(w^5*17) + w^(w^3)    561
  6361            [53]      1                             w^(w^14) + 1      2
-Skipping 6367 (exponent 43861740)                                           
+Skipping 6367 (excess(6367) needs exponent 43861740)                        
  6373        [27, 59]      0                           w^(w^15) + w^9  30527
-Skipping 6379 (exponent 458335836)                                          
-Skipping 6389 (exponent 7646436)                                            
+Skipping 6379 (excess(6379) needs exponent 458335836)                       
+Skipping 6389 (excess(6389) needs exponent 7646436)                         
  6397        [13, 41]      0                       w^(w^11) + w^(w^4)     46
-Skipping 6421 (exponent 4423380)                                            
+Skipping 6421 (excess(6421) needs exponent 4423380)                         
  6427      [9, 7, 17]      0                  w^(w^5) + w^(w^2) + w^3      3
  6449        [13, 31]      0                        w^(w^9) + w^(w^4)     24
  6451        [25, 43]      0                       w^(w^12) + w^(w*5)    303
  6469        [49, 11]      0                      w^(w^3) + w^(w^2*7)     42
-Skipping 6473 (exponent 8170900)                                            
+Skipping 6473 (excess(6473) needs exponent 8170900)                         
  6481         [81, 5]      0                               w^w + w^27      0
-Skipping 6491 (exponent 7904820)                                            
+Skipping 6491 (excess(6491) needs exponent 7904820)                         
  6521        [5, 163]      0                           w^(w^36) + w^w   1190
  6529         [3, 17]      0                              w^(w^5) + w      0
-Skipping 6547 (exponent 21405420)                                           
+Skipping 6547 (excess(6547) needs exponent 21405420)                        
  6551       [25, 131]      0                       w^(w^30) + w^(w*5)   4331
  6553         [9, 13]      0                            w^(w^4) + w^3      0
  6563           [193]      1                             w^(w^42) + 1     32
  6569           [821]      1                            w^(w^140) + 1   8707
  6571            [73]      1                             w^(w^19) + 1      0
  6577        [3, 137]      0                             w^(w^31) + w    138
-Skipping 6581 (exponent 4994220)                                            
-Skipping 6599 (exponent 261122448)                                          
-Skipping 6607 (exponent 4029660)                                            
-Skipping 6619 (exponent 2686908)                                            
+Skipping 6581 (excess(6581) needs exponent 4994220)                         
+Skipping 6599 (excess(6599) needs exponent 261122448)                       
+Skipping 6607 (excess(6607) needs exponent 4029660)                         
+ 6619          [1103]      1                            w^(w^183) + 1   7560
  6637         [7, 79]      0                       w^(w^20) + w^(w^2)    334
-Skipping 6653 (exponent 4204860)                                            
-Skipping 6659 (exponent 16618368)                                           
+Skipping 6653 (excess(1663) needs exponent 4204860)                         
+Skipping 6659 (excess(6659) needs exponent 16618368)                        
  6661         [5, 37]      0                           w^(w^10) + w^w      2
-Skipping 6673 (exponent 2110020)                                            
+Skipping 6673 (excess(6673) needs exponent 4220040)                         
  6679            [53]      1                             w^(w^14) + 1      4
  6689        [11, 19]      0                        w^(w^6) + w^(w^3)     54
  6691        [5, 223]      0                           w^(w^46) + w^w  42525
  6701        [25, 67]      0                       w^(w^17) + w^(w*5)    883
-Skipping 6703 (exponent 6232860)                                            
+Skipping 6703 (excess(6703) needs exponent 6232860)                         
  6709        [13, 43]      0                       w^(w^12) + w^(w^4)    101
-Skipping 6719 (exponent 3324420)                                            
+Skipping 6719 (excess(3359) needs exponent 3324420)                         
  6733     [9, 11, 17]      0                  w^(w^5) + w^(w^3) + w^3    178
  6737        [8, 421]      0                            w^(w^80) + 16   2620
  6761        [5, 169]      0                         w^(w^4*13) + w^w      4
  6763        [49, 23]      0                      w^(w^7) + w^(w^2*7)  11848
-Skipping 6779 (exponent 8201380)                                            
+Skipping 6779 (excess(6779) needs exponent 8201380)                         
  6781        [5, 113]      0                           w^(w^28) + w^w    110
  6791         [7, 97]      0                       w^(w^23) + w^(w^2)     49
-Skipping 6793 (exponent 67303060)                                           
-Skipping 6803 (exponent 3504820)                                            
+Skipping 6793 (excess(6793) needs exponent 201909180)                       
+Skipping 6803 (excess(6803) needs exponent 599324220)                       
  6823           [379]      1                             w^(w^73) + 1    330
-Skipping 6827 (exponent 25436460)                                           
-Skipping 6829 (exponent 16967580)                                           
+Skipping 6827 (excess(3413) needs exponent 25436460)                        
+Skipping 6829 (excess(6829) needs exponent 16967580)                        
  6833      [8, 7, 61]      0                  w^(w^16) + w^(w^2) + 16    120
  6841         [5, 19]      0                            w^(w^6) + w^w      0
-Skipping 6857 (exponent 758167332)                                          
-Skipping 6863 (exponent 156247740)                                          
+Skipping 6857 (excess(6857) needs exponent 758167332)                       
+Skipping 6863 (excess(6863) needs exponent 156247740)                       
  6869       [17, 101]      0                       w^(w^24) + w^(w^5)   2175
  6871           [229]      1                             w^(w^48) + 1    406
  6883        [31, 37]      0                       w^(w^10) + w^(w^9)    818
-Skipping 6899 (exponent 2684653314)                                         
-Skipping 6907 (exponent 29120300)                                           
-Skipping 6911 (exponent 3496460)                                            
+Skipping 6899 (excess(6899) needs exponent 2684653314)                      
+Skipping 6907 (excess(6907) needs exponent 87360900)                        
+Skipping 6911 (excess(6911) needs exponent 3496460)                         
  6917     [7, 13, 19]      0              w^(w^6) + w^(w^4) + w^(w^2)    164
-Skipping 6947 (exponent 2292180)                                            
+ 6947       [23, 151]      0                       w^(w^34) + w^(w^7)   5058
  6949        [9, 193]      0                           w^(w^42) + w^3    223
  6959            [71]      1                             w^(w^18) + 1     37
  6961      [8, 5, 29]      0                       w^(w^8) + w^w + 16     27
  6967        [27, 43]      0                           w^(w^12) + w^9      9
  6971        [17, 41]      0                       w^(w^11) + w^(w^5)     35
  6977       [32, 109]      0                          w^(w^27) + 2^16     57
-Skipping 6983 (exponent 4250820)                                            
-Skipping 6991 (exponent 2837940)                                            
+Skipping 6983 (excess(3491) needs exponent 4250820)                         
+ 6991        [5, 233]      0                           w^(w^49) + w^w   7796
  6997        [11, 53]      0                       w^(w^14) + w^(w^3)   3899
  7001           [125]      1                             w^(w*25) + 1      0
-Skipping 7013 (exponent 2303442)                                            
+Skipping 7013 (excess(7013) needs exponent 4606884)                         
  7019       [121, 29]      0                     w^(w^8) + w^(w^3*11)  46960
 Skipping 7027 (exponent 2740140)                                            
  7039     [9, 17, 23]      0                  w^(w^7) + w^(w^5) + w^3  52097
