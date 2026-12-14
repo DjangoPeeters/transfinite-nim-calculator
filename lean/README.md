@@ -79,6 +79,11 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `ExcessSearch.guess_le`, `isSearchResult_iff` | the starting guess is at most the excess, and the first m ≥ guess passing the test is exactly Lenstra's excess (given the true excesses of smaller primes) | `important_funcs::excess` |
 | `ExcessSearch.cpp_excess_correct` | by strong induction over primes: every excess the C++ returns is Lenstra's, assuming only (3.1) (existence, which makes the search terminate) | `excess_records.txt` |
 | `TermAlgebra.termBasis`, `excess_algebra_termBasis`, `kappaSet_algebra_termBasis` | the C++ terms (mixed-radix monomials ∏ κ_c^(e_c), components sorted by (prime, exponent)) are an 𝔽₂-basis of GF(2^T); the components are the prime-power divisors of T | `impartial_term_algebra` is a field, with the `kappa_table` reductions |
+| `Sharpness.notPthPower_iff_pow_test`, `pow_test_norm` | (3.6) in any `GF(2^D) ⊇ 2(β)` with `p ∤ D/d(β)`; norm descent `x^((2^D−1)/p) = N(x)^((2^e−1)/p)` for `f ∣ e ∣ D` | — |
+| `Sharpness.excess_eq_guess_iff`, `excess_eq_guess_iff_norm` | **Theorem A**: excess = guess iff the norm ν of `[κ_{f(p)} + guess]` down to `GF(2^f)` has `ν^((2^f−1)/p) ≠ 1` (ν depends only on f) | the starting guess `excess1` is the final answer |
+| `Sharpness.fermat_pow_self`, `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_of_fermat_prime` | **Theorem B**: `F^N = F + 1` (`F = ∗N`, `N = 2^(2^m)`); for `f(p) = 2^(m+1)`, excess 0 iff `((F+1)/F)^(F_m/p) ≠ 1`; Fermat primes unconditionally | — |
+| `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
+| `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
 
@@ -337,6 +342,29 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
   the largest strict-rule ties up to deg 30000, excess records seeded, `alpha p` each):
   default 172–214 ms, strict 6291–6527 ms, i.e. ~35× faster. Same Q-sets.
 
+
+
+## Sharpness of the starting guess (`TransfiniteNim/Sharpness.lean`)
+
+`guess_le` makes the C++ starting guess a lower bound. In every recorded case it is also the
+answer. `Sharpness` reduces "excess = guess" to one element per order f. The candidate
+β_f = [κ_f + guess(f)] depends only on f = f(p). **Theorem A** (`excess_eq_guess_iff`) says the
+excess equals the guess iff the norm ν_f of β_f down to `GF(2^f)` is not a p-th power there. So
+the conjecture "excess = guess for every p" is equivalent to: for every f, ν_f has full p-part of
+order for each prime p with ord_p(2) = f. This is an Artin-type primitivity statement.
+
+| Family | Lean | Element that must not be a p-th power | Proved unconditionally |
+|---|---|---|---|
+| f = 2^(m+1) (p ∣ F_m) | `excess_eq_zero_iff_of_two_pow` | u = (F+1)/F in the norm-one torus (order F_m), F = ∗2^(2^m) | Fermat primes (`excess_eq_zero_of_fermat_prime`) |
+| f = 2·3^k | `excess_eq_four_iff` | κ_{3^k}² + κ_{3^k} + ∗2 in GF(2^(2·3^k)) | — |
+| p = 2^f − 1 Mersenne | `excess_eq_guess_iff_norm_ne_one` | ν itself must be ≠ 1 | — |
+
+All of these are `sorry`-free, with (3.1) as an explicit hypothesis, as in `ExcessSearch`.
+Outside Lean, quick numerical checks confirm the criteria for all prime factors of F_0…F_10, for
+p = 87211, 135433, 272010961 and 139483 (f = 2·3^k), and for p = 131071 (Mersenne, ℓ = 17).
+None of those primes is in `logs/`. A random model (each ν_f "random") predicts rare
+counterexamples, the first expected near p ≈ 10^11. So a proof for all p would need structure that
+model ignores.
 
 ## Roadmap
 

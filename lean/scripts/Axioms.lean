@@ -112,3 +112,14 @@ open TransfiniteNim
 #print axioms guess_le
 #print axioms isSearchResult_iff
 #print axioms cpp_excess_correct
+-- Sharpness: reduction of "excess = guess" to one element of GF(2^f)
+#print axioms notPthPower_iff_pow_test
+#print axioms pow_test_norm
+#print axioms excess_eq_guess_iff
+#print axioms excess_eq_guess_iff_norm
+#print axioms excess_eq_guess_iff_norm_ne_one
+#print axioms fermat_pow_self
+#print axioms excess_eq_zero_iff_of_two_pow
+#print axioms excess_eq_zero_of_fermat_prime
+#print axioms four_pow_four_pow_odd
+#print axioms excess_eq_four_iff
