@@ -1,0 +1,68 @@
+import TransfiniteNim.Sharpness.Bounds
+
+/-!
+# Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
+
+`ExcessSearch.guess_le` proves the C++ starting guess (`0`, `1` by (4.3), `4` by (4.4)) is a
+lower bound for Lenstra's excess. *Sharpness* is the statement that the excess equals the guess,
+i.e. that the candidate `[κ_{f(p)} + guess]` is **not** a `p`-th power below `κ_p`.
+
+`TransfiniteNim.Sharpness.Basic` reduces sharpness at `p` to a power test in `GF(2^f)`, `f = f(p)`, applied to the norm
+of the candidate. The candidate only depends on `f`, so the conjecture "excess = guess for every
+`p`" becomes one primitivity statement per order `f`.
+
+* `notPthPower_iff_pow_test`: (3.6) run in any `GF(2^D) ⊇ 2(β)` with `p ∤ D/d(β)` and
+  `p ∣ 2^D - 1` (the argument of `ExcessSearch.cppTest_iff`, with `D` free).
+* `pow_test_norm`: norm descent, `x^((2^D-1)/p) = (x^((2^D-1)/(2^e-1)))^((2^e-1)/p)` for
+  `f ∣ e ∣ D`.
+* **`excess_eq_guess_iff`** (Theorem A): if `α_p = [κ_{f(p)} + e]`, then `e = guess p` iff the
+  norm of the candidate down to `GF(2^e')` is not a `p`-th power there, for any admissible `D, e'`.
+
+Families with a closed form for the norm:
+
+* **`excess_eq_zero_iff_of_two_pow`** (Theorem B, `f(p) = 2^(m+1)`, i.e. `p ∣ F_m`): the excess
+  is `0` iff `u = (F + 1)/F` (`F = ∗(2^(2^m))`) satisfies `u^(F_m/p) ≠ 1`. So excess `0` for every
+  prime factor of `F_m` iff `u` generates the norm-one torus of `GF(2^(2^(m+1)))`. Key step:
+  `fermat_pow_self`, `F^(2^(2^m)) = F + 1`. Fermat primes follow unconditionally
+  (`excess_eq_zero_of_fermat_prime`).
+* **`excess_eq_four_iff`** (Theorem C, `f(p) = 2·3^k`): the excess is `4` iff
+  `κ² + κ + ∗2` (`κ = κ_{3^k}`) is not a `p`-th power in `GF(2^(2·3^k))`. Key step:
+  `four_pow_four_pow_odd`, the Frobenius sends `∗4` to `∗4 + 1 = ∗5`.
+* `excess_eq_guess_iff_norm_ne_one`: for Mersenne primes `p = 2^f - 1` the test is `ν ≠ 1`.
+
+`TransfiniteNim.Sharpness.Basic` also has the degree bound (`excess_eq_zero_of_small_cofactor`)
+and Theorem D (`excess_eq_one_iff_prod`, guess `1`).
+
+`TransfiniteNim.Sharpness.Towers`: one element decides a whole tower of levels.
+
+* **`excess_eq_one_all_iff_orderOf`** (Theorem H): for an odd prime `ℓ`, the norm of `κ_{ℓ^(n+1)} + 1`
+  one level down is `κ_{ℓ^n} + 1`, so `ν_n` decides every `f(p) = ℓ^i`, `i ≤ n`.
+* **`excess_eq_zero_iff_fermatTest_level`** (cube theorem): `∗2^(2^m)` decides every
+  `f(p) = 2^(i+1)`, `1 ≤ i ≤ m`; `fermat_cube`: it is a cube for `m ≥ 2`.
+
+`TransfiniteNim.Sharpness.ThreeAdic`: the 3-adic towers.
+
+* **`excess_eq_four_iff_all`** (Theorem F): for `f(p) = 2·3^k`, the twelve tests of `κ + ∗4^j`
+  (`5 ∤ j`) agree.
+* **`excess_eq_four_iff_cyclotomic`** (Theorem G): the test is that of the cyclotomic unit
+  `1 + ζ_M`, `M = 5·3^(k+1)`.
+* **`excess_eq_four_iff_top`, `excess_eq_zero_iff_top`** (Theorem I, via `kummer_norm`): one
+  element `1 + ζ_{5·3^(b+1)}` decides every `f(p) ∈ {2·3^j, 4·3^j}`, `j ≤ b`.
+* **`excess_eq_one_iff_torus3`, `nuH_three_torus`** (`ℓ = 3`): for `f(p) = 3^n` the test is that of
+  `w_n = ω (1 + η^(1 + 2·3^n)) / (1 + η)` (`η = κ_{3^n}²`, `ω = ∗2`) in the torus of order
+  `Φ_{3^n}(2)`, the reduction behind Conjecture T₃.
+
+`TransfiniteNim.Sharpness.Bounds`: the general picture and upper bounds.
+
+* **`excess_eq_guess_iff_torus`**: `p ∣ Φ_f(2)` and the test is that of the projection of the norm
+  to the torus of order `Φ_f(2)`, the reduction behind Conjecture U.
+* **`excess_lt_of_katz`**: assuming Katz's character-sum estimate (the hypothesis `KatzBound`,
+  not in Mathlib), the excess is `< m + 2^(2^k)` once `n − 1 < √(2^(2^k))`,
+  `n = lcm(d(cand p m), 2^k)/2^k`.
+* **`cand_status_frob`**: the candidate statuses are invariant under the Frobenius that fixes the
+  odd part of `κ_f`.
+
+Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
+anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
+is the primitivity of the named elements, an Artin-type question.
+-/

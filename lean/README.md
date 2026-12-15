@@ -79,6 +79,23 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `ExcessSearch.guess_le`, `isSearchResult_iff` | the starting guess is at most the excess, and the first m ≥ guess passing the test is exactly Lenstra's excess (given the true excesses of smaller primes) | `important_funcs::excess` |
 | `ExcessSearch.cpp_excess_correct` | by strong induction over primes: every excess the C++ returns is Lenstra's, assuming only (3.1) (existence, which makes the search terminate) | `excess_records.txt` |
 | `TermAlgebra.termBasis`, `excess_algebra_termBasis`, `kappaSet_algebra_termBasis` | the C++ terms (mixed-radix monomials ∏ κ_c^(e_c), components sorted by (prime, exponent)) are an 𝔽₂-basis of GF(2^T); the components are the prime-power divisors of T | `impartial_term_algebra` is a field, with the `kappa_table` reductions |
+| `Sharpness.notPthPower_iff_pow_test`, `pow_test_norm` | (3.6) in any `GF(2^D) ⊇ 2(β)` with `p ∤ D/d(β)`; norm descent `x^((2^D−1)/p) = N(x)^((2^e−1)/p)` for `f ∣ e ∣ D` | — |
+| `Sharpness.excess_eq_guess_iff`, `excess_eq_guess_iff_norm` | **Theorem A**: excess = guess iff the norm ν of `[κ_{f(p)} + guess]` down to `GF(2^f)` has `ν^((2^f−1)/p) ≠ 1` (ν depends only on f) | the starting guess `excess1` is the final answer |
+| `Sharpness.fermat_pow_self`, `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_of_fermat_prime` | **Theorem B**: `F^N = F + 1` (`F = ∗N`, `N = 2^(2^m)`); for `f(p) = 2^(m+1)`, excess 0 iff `((F+1)/F)^(F_m/p) ≠ 1`; Fermat primes unconditionally | — |
+| `Sharpness.deg_lt_of_pow_eq_one`, `excess_eq_zero_of_small_cofactor` | **Degree bound** (Theorem B corollary): if `a ≠ 1` and `a^n = 1` then `deg a < n`; so for `f(p) = 2^(m+1)`, excess 0 when `(2^(2^m)+1)/p ≤ 2^(m+1)`. The cofactor is `1 mod 2^(m+1)`, so this only reaches Fermat primes | guess 0 |
+| `Sharpness.fermatTest_eq`, `fermat_test_iff`, `fermat_cube`, `excess_eq_zero_iff_fermatTest_level` | **Cube theorem**: for `f(p) = 2^(i+1)`, the p-th power test of `F_m = ∗2^(2^m)` in `GF(2^(2^(m+1)))` is that of `F_i` raised to `3^(m−i−1)`; so for `i ≥ 1` one element `F_m` decides sharpness at every factor of `2^(2^i)+1`, `i ≤ m`, and `F_m` is a cube for `m ≥ 2` | — |
+| `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
+| `Sharpness.kappa_pow_frob`, `chiTest_frob`, `PT_iff_PT_one`, `excess_eq_four_iff_all` | **Theorem F (all or nothing)**: for `f(p) = 2·3^k`, `σ = x ↦ x^(2^(3^(k−1)))` sends `κ_{3^k}` to `∗2·κ⁻¹`, so the p-th power tests of the twelve `κ_{3^k} + ∗4^j` (`5 ∤ j`) in `GF(2^(4·3^k))` are equivalent; excess 4 iff any one of them fails | guess 4 |
+| `Sharpness.orderOf_kappa_three_pow`, `orderOf_zeta`, `excess_eq_four_iff_cyclotomic` | **Theorem G**: `κ_{3^k}` has order `3^(k+1)`, `ζ = κ_{3^k}/∗4` has order `M = 5·3^(k+1)`, and `κ + ∗4 = ∗4·(1 + ζ)`; so for `f(p) = 2·3^k`, excess 4 iff the cyclotomic unit `1 + ζ_M` is not a p-th power in `GF(2^(4·3^k))` | guess 4 |
+| `Sharpness.kummer_norm`, `kappa_four_level_norm`, `chi_descent` | **Kummer norm**: if `κ^ℓ = c₀ ∈ GF(2^D)` and `κ ∉ GF(2^D)`, the norm of `κ + c` from `GF(2^(Dℓ))` is `c^ℓ + c₀`; for the 3-power tower over `GF(16)`, `N(κ_{3^(n+1)} + ∗4^e) = κ_{3^n} + ∗4^(3e)`, so the p-th power test descends level by level | tool |
+| `Sharpness.PT_iff_PT_one'`, `PT_level`, `PT_iff_cyclotomic`, `excess_eq_zero_iff_four_mul`, `excess_eq_four_iff_top`, `excess_eq_zero_iff_top` | **Theorem I**: for `f(p) = 4·3^k` the guess is 0 with candidate `κ_{3^k} + ∗4`; for any `p ∣ 2^(4·3^k) − 1` (`p ≠ 3, 5`) the twelve tests `κ + ∗4^j` (`5 ∤ j`) agree, and they agree with the test one level up. So the single element `1 + ζ_{5·3^(b+1)}` decides sharpness at every prime with `f(p) ∈ {2·3^j, 4·3^j}`, `j ≤ b` | guess 4 and 0 |
+| `Sharpness.excess_eq_one_iff`, `coprime_deg_alpha`, `tau_kappa_pow`, `norm_eq_prod_tau`, `excess_eq_one_iff_prod` | **Theorem D**: for `Q(f) = {ℓ^n}` (`ℓ` odd) with guess 1, excess 1 iff the norm of `κ_{ℓ^n} + 1` from `GF(2^(ℓ^n·d₀))` (`d₀ = d(α_ℓ)`, coprime to `ℓ`) to `GF(2^f)` is not a p-th power. For `f = ℓ^n`, with `τ = x ↦ x^(2^(q t))`, `q t ≡ 1 mod d₀`: `τ(κ)^q = (κ²)^q` and the norm is `∏_{j<d₀} (τ^j(κ) + 1)` | guess 1 |
+| `Sharpness.kappa_level_norm`, `kappa_norm_down`, `nuH_test_eq`, `excess_eq_one_iff_nuH`, `excess_eq_one_all_iff_orderOf` | **Theorem H (Mersenne tower)**: for an odd prime `ℓ`, the norm of `κ_{ℓ^(n+1)} + 1` down one level is `κ_{ℓ^n} + 1` (its minimal polynomial is `X^ℓ − κ_{ℓ^n}`). So with `ν_n = N(κ_{ℓ^n} + 1) ∈ GF(2^(ℓ^n))`, the p-th power tests at all levels `f(p) = ℓ^i ≤ ℓ^n` are read off `ν_n`, and (given (3.1)) the excess is 1 at every prime factor of `2^(ℓ^n) − 1` iff `ν_n` generates `GF(2^(ℓ^n))^×` | guess 1 |
+| `Sharpness.nuH_three`, `nuH_three_frob`, `nuH_three_torus`, `excess_eq_one_iff_torus3` | **`ℓ = 3` tower**: `ν_n = κ_{3^n} + κ_{3^n}⁻¹`, its Frobenius `σ(ν_n) = ∗2κ⁻¹ + (∗2+1)κ`, the closed form `w_n = ω(1 + η^(1+2·3^n))/(1 + η)` (`η = κ²`, `ω = ∗2`), and for `f(p) = 3^n` the excess is 1 iff `w_n = σ(ν_n)/ν_n` is not a p-th power in the torus of order `Φ_{3^n}(2)` (the reduction behind Conjecture T₃) | guess 1 |
+| `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
+| `Sharpness.dvd_phiTwo`, `excess_eq_guess_iff_torus` | **Theorem A, torus form**: `p ∣ Φ_f(2)`, so sharpness at `p` is the test of `w_f = ν_f^((2^f−1)/Φ_f(2))` in the torus of order `Φ_f(2)` (the reduction behind Conjecture U) | all |
+| `Sharpness.KatzBound`, `excess_lt_of_katz` | **Upper bound, assuming Katz's estimate** (`KatzBound`, the instance of Katz, JAMS 1989, for `GF(2^(2^k)) ⊆ GF(2^D)`; a hypothesis, not in Mathlib): if `q = 2^(2^k)` divides `h + m`, `f` divides `D = lcm(d(cand p m), 2^k)`, and `D/2^k − 1 < √q`, then the excess is `< m + q` | upper bound |
+| `Sharpness.isPthPower_frob_shift`, `cand_status_frob` | **Frobenius invariance**: with `cand p m = O + ∗(h + m)`, the candidates `O + z` and `O + z^(2^(d(O)))` are p-th powers together, so the excess `e` has `h + e` least in its orbit | structure |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
 
@@ -337,6 +354,66 @@ Ties (`KummerSum`, default since the tie rule; compared against `NIM_STRICT_TIES
   the largest strict-rule ties up to deg 30000, excess records seeded, `alpha p` each):
   default 172–214 ms, strict 6291–6527 ms, i.e. ~35× faster. Same Q-sets.
 
+
+
+## Sharpness of the starting guess (`TransfiniteNim/Sharpness/`)
+
+`guess_le` makes the C++ starting guess a lower bound. In every recorded case it is also the
+answer. `Sharpness` (split into `Basic`, `Towers`, `ThreeAdic` and `Bounds` under `TransfiniteNim/Sharpness/`) reduces "excess = guess" to one element per order f. The candidate
+β_f = [κ_f + guess(f)] depends only on f = f(p). **Theorem A** (`excess_eq_guess_iff`) says the
+excess equals the guess iff the norm ν_f of β_f down to `GF(2^f)` is not a p-th power there. So
+the conjecture "excess = guess for every p" is equivalent to: for every f, ν_f has full p-part of
+order for each prime p with ord_p(2) = f. This is an Artin-type primitivity statement.
+
+| Family | Lean | Element that must not be a p-th power | Proved unconditionally |
+|---|---|---|---|
+| f = 2^(m+1) (p ∣ F_m) | `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_iff_fermatTest_level` | u = (F+1)/F in the norm-one torus (order F_m), F = ∗2^(2^m) | Fermat primes (`excess_eq_zero_of_fermat_prime`) |
+| f = 2·3^k | `excess_eq_four_iff` | κ_{3^k}² + κ_{3^k} + ∗2 in GF(2^(2·3^k)) | — |
+| guess 1, Q(f) = {ℓ^n} | `excess_eq_one_iff`, `excess_eq_one_iff_prod` (f = ℓ^n) | ν = N(κ_{ℓ^n} + 1) = ∏_{j<d₀} (τ^j(κ) + 1) in GF(2^f) | — |
+| p = 2^f − 1 Mersenne | `excess_eq_guess_iff_norm_ne_one` | ν itself must be ≠ 1 | — |
+
+**Cube theorem** (`fermatTest_eq`): the norm of F_m = ∗2^(2^m) down a level is ∏_{j<m} F_j. So the
+p-th power tests satisfy t_(i+1) = t_i and t_(n+1) = t_n^3 above the level i of p. For i ≥ 1,
+F_m alone decides sharpness at every prime factor of 2^(2^i) + 1 with i ≤ m
+(`excess_eq_zero_iff_fermatTest_level`). For p = 3, F_m is a cube for m ≥ 2 (`fermat_cube`), so
+∗2^(2^m) is never a generator there. The Fermat-family conjecture for all levels up to m is
+therefore: ∗2^(2^m) has order (2^(2^(m+1)) − 1)/3.
+
+**Theorem H** (`excess_eq_one_all_iff_orderOf`): for an odd prime ℓ, the minimal polynomial of
+κ_{ℓ^(n+1)} over GF(2^(ℓ^n·d(α_ℓ))) is X^ℓ − κ_{ℓ^n}, so the norm of κ_{ℓ^(n+1)} + 1 one level
+down is κ_{ℓ^n} + 1 (`kappa_level_norm`). With ν_n the norm of κ_{ℓ^n} + 1 to GF(2^(ℓ^n)), the
+excess is 1 at every prime factor of 2^(ℓ^n) − 1 iff ν_n is a primitive element. For ℓ = 3,
+ν_n = ζ + ζ⁻¹ with ζ a primitive 3^(n+1)-th root of unity. Numerically ν_n is primitive for ℓ = 3,
+n ≤ 5 and ℓ = 5, n ≤ 3.
+
+**Theorem F** (`excess_eq_four_iff_all`): for f = 2·3^k, the Frobenius σ = x ↦ x^(2^(3^(k−1)))
+sends κ = κ_{3^k} to ∗2·κ⁻¹ (`kappa_pow_frob`, by lifting the exponent:
+2^(3^(k−1)) + 1 = 3^k(3w + 1)). So σ(κ + ζ) = κ⁻¹ζ'(κ + ∗2ζ'⁻¹), and the p-th power test χ in
+GF(2^(4·3^k)) satisfies χ(κ + ζ)^(2^(3^(k−1))) = χ(κ + ∗2·σ(ζ)⁻¹) (`chiTest_frob`). Writing
+ζ = ∗4^e, this together with ζ ↦ ζ⁴ gives P(e) ↔ P(5 + 13e) and P(e) ↔ P(4e) mod 15, which
+link all twelve e with 5 ∤ e (`PT_iff_PT_one`). Hence the excess is 4 iff κ + ∗4^j is not a p-th
+power, for any one j with 5 ∤ j.
+
+**Theorem I** (`excess_eq_four_iff_top`, `excess_eq_zero_iff_top`): the Kummer norm
+`N(κ_{3^(n+1)} + ∗4^e) = κ_{3^n} + ∗4^(3e)` (`kummer_norm`) carries the test down the 3-adic tower
+over GF(16), so one cyclotomic unit 1 + ζ_{5·3^(b+1)} decides every f(p) ∈ {2·3^j, 4·3^j}, j ≤ b.
+For f = 3^n, `nuH_three_torus` gives the torus element in closed form,
+w_n = ω(1 + η^(1+2·3^n))/(1 + η) with η = κ_{3^n}² and ω = ∗2, and `excess_eq_one_iff_torus3`
+makes the family equivalent to w_n generating the torus of order Φ_{3^n}(2) (Conjecture T₃). In
+general `excess_eq_guess_iff_torus` moves Theorem A into the torus of order Φ_f(2) (Conjecture U).
+
+**Upper bounds.** `excess_lt_of_katz` bounds the excess by m + 2^(2^k) once
+lcm(d, 2^k)/2^k − 1 < √(2^(2^k)), d the candidate's degree, taking Katz's character-sum estimate as
+the hypothesis `KatzBound` (it is not in Mathlib). `cand_status_frob` shows the candidates' statuses
+are invariant under the Frobenius that fixes the odd part of κ_f.
+
+All of these are `sorry`-free, with (3.1) as an explicit hypothesis, as in `ExcessSearch`, and
+`KatzBound` as a second one for `excess_lt_of_katz`.
+Outside Lean, quick numerical checks confirm the criteria for all prime factors of F_0…F_10, for
+p = 87211, 135433, 272010961 and 139483 (f = 2·3^k), and for p = 131071 (Mersenne, ℓ = 17).
+None of those primes is in `logs/`. A random model (each ν_f "random") predicts rare
+counterexamples, the first expected near p ≈ 10^11. So a proof for all p would need structure that
+model ignores.
 
 ## Roadmap
 

@@ -17,3 +17,4 @@ import TransfiniteNim.KappaField
 import TransfiniteNim.Lenstra
 import TransfiniteNim.TermAlgebra
 import TransfiniteNim.ExcessSearch
+import TransfiniteNim.Sharpness
