@@ -175,3 +175,7 @@ open TransfiniteNim
 #print axioms excess_even_fermat
 #print axioms degKappaH_dvd_of_alphaClosed
 #print axioms mem_kappaSet_of_not_dvd
+#print axioms alphaClosed_deg_alpha
+#print axioms alphaClosed_degKappaH
+#print axioms degKappaH_eq_alphaClosure
+#print axioms mem_kappaSet_iff
