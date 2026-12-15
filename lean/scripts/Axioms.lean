@@ -163,3 +163,7 @@ open TransfiniteNim
 #print axioms excess_eq_one_iff_torus3
 #print axioms dvd_phiTwo
 #print axioms excess_eq_guess_iff_torus
+#print axioms mulChar_eq_one_of_pow_test
+#print axioms excess_lt_of_katz
+#print axioms isPthPower_frob_shift
+#print axioms cand_status_frob
