@@ -167,3 +167,4 @@ open TransfiniteNim
 #print axioms excess_lt_of_katz
 #print axioms isPthPower_frob_shift
 #print axioms cand_status_frob
+#print axioms nuH_three_torus
