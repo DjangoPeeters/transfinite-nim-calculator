@@ -142,3 +142,8 @@ open TransfiniteNim
 #print axioms orderOf_kappa_three_pow
 #print axioms orderOf_zeta
 #print axioms excess_eq_four_iff_cyclotomic
+#print axioms kappa_level_norm
+#print axioms kappa_norm_down
+#print axioms nuH_test_eq
+#print axioms excess_eq_one_iff_nuH
+#print axioms excess_eq_one_all_iff_orderOf

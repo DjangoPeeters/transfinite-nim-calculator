@@ -86,6 +86,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
 | `Sharpness.excess_eq_one_iff`, `coprime_deg_alpha`, `tau_kappa_pow`, `norm_eq_prod_tau`, `excess_eq_one_iff_prod` | **Theorem D**: for `Q(f) = {ℓ^n}` (`ℓ` odd) with guess 1, excess 1 iff the norm of `κ_{ℓ^n} + 1` from `GF(2^(ℓ^n·d₀))` (`d₀ = d(α_ℓ)`, coprime to `ℓ`) to `GF(2^f)` is not a p-th power. For `f = ℓ^n`, with `τ = x ↦ x^(2^(q t))`, `q t ≡ 1 mod d₀`: `τ(κ)^q = (κ²)^q` and the norm is `∏_{j<d₀} (τ^j(κ) + 1)` | guess 1 |
 | `Sharpness.orderOf_kappa_three_pow`, `orderOf_zeta`, `excess_eq_four_iff_cyclotomic` | **Theorem G**: `κ_{3^k}` has order `3^(k+1)`, `ζ = κ_{3^k}/∗4` has order `M = 5·3^(k+1)`, and `κ + ∗4 = ∗4·(1 + ζ)`; so for `f(p) = 2·3^k`, excess 4 iff the cyclotomic unit `1 + ζ_M` is not a p-th power in `GF(2^(4·3^k))` | guess 4 |
+| `Sharpness.kappa_level_norm`, `kappa_norm_down`, `nuH_test_eq`, `excess_eq_one_iff_nuH`, `excess_eq_one_all_iff_orderOf` | **Theorem H (Mersenne tower)**: for an odd prime `ℓ`, the norm of `κ_{ℓ^(n+1)} + 1` down one level is `κ_{ℓ^n} + 1` (its minimal polynomial is `X^ℓ − κ_{ℓ^n}`). So with `ν_n = N(κ_{ℓ^n} + 1) ∈ GF(2^(ℓ^n))`, the p-th power tests at all levels `f(p) = ℓ^i ≤ ℓ^n` are read off `ν_n`, and (given (3.1)) the excess is 1 at every prime factor of `2^(ℓ^n) − 1` iff `ν_n` generates `GF(2^(ℓ^n))^×` | guess 1 |
 | `Sharpness.fermatTest_eq`, `fermat_test_iff`, `fermat_cube`, `excess_eq_zero_iff_fermatTest_level` | **Cube theorem**: for `f(p) = 2^(i+1)`, the p-th power test of `F_m = ∗2^(2^m)` in `GF(2^(2^(m+1)))` is that of `F_i` raised to `3^(m−i−1)`; so for `i ≥ 1` one element `F_m` decides sharpness at every factor of `2^(2^i)+1`, `i ≤ m`, and `F_m` is a cube for `m ≥ 2` | — |
 | `Sharpness.kappa_pow_frob`, `chiTest_frob`, `PT_iff_PT_one`, `excess_eq_four_iff_all` | **Theorem F (all or nothing)**: for `f(p) = 2·3^k`, `σ = x ↦ x^(2^(3^(k−1)))` sends `κ_{3^k}` to `∗2·κ⁻¹`, so the p-th power tests of the twelve `κ_{3^k} + ∗4^j` (`5 ∤ j`) in `GF(2^(4·3^k))` are equivalent; excess 4 iff any one of them fails | guess 4 |
 | `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
@@ -371,6 +372,13 @@ F_m alone decides sharpness at every prime factor of 2^(2^i) + 1 with i ≤ m
 (`excess_eq_zero_iff_fermatTest_level`). For p = 3, F_m is a cube for m ≥ 2 (`fermat_cube`), so
 ∗2^(2^m) is never a generator there. The Fermat-family conjecture for all levels up to m is
 therefore: ∗2^(2^m) has order (2^(2^(m+1)) − 1)/3.
+
+**Theorem H** (`excess_eq_one_all_iff_orderOf`): for an odd prime ℓ, the minimal polynomial of
+κ_{ℓ^(n+1)} over GF(2^(ℓ^n·d(α_ℓ))) is X^ℓ − κ_{ℓ^n}, so the norm of κ_{ℓ^(n+1)} + 1 one level
+down is κ_{ℓ^n} + 1 (`kappa_level_norm`). With ν_n the norm of κ_{ℓ^n} + 1 to GF(2^(ℓ^n)), the
+excess is 1 at every prime factor of 2^(ℓ^n) − 1 iff ν_n is a primitive element. For ℓ = 3,
+ν_n = ζ + ζ⁻¹ with ζ a primitive 3^(n+1)-th root of unity. Numerically ν_n is primitive for ℓ = 3,
+n ≤ 5 and ℓ = 5, n ≤ 3.
 
 **Theorem F** (`excess_eq_four_iff_all`): for f = 2·3^k, the Frobenius σ = x ↦ x^(2^(3^(k−1)))
 sends κ = κ_{3^k} to ∗2·κ⁻¹ (`kappa_pow_frob`, by lifting the exponent:
