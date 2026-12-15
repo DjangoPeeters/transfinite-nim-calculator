@@ -1976,12 +1976,12 @@ noncomputable def chiN {D : ℕ} (χ : MulChar (fixField D) ℂ) (y : Nimber.{0}
   if h : y ∈ fixField D then χ ⟨y, h⟩ else 0
 
 /-- **Katz's estimate** (N. M. Katz, *An estimate for character sums*, J. AMS 2 (1989)) for
-`GF(2^(2^k)) ⊆ GF(2^D) = fixField D` and an `α` of degree `D`, so `α` generates `GF(2^D)` over
+`GF(2^(2^k)) ⊆ GF(2^D) = fixField D` with `D = lcm(d(α), 2^k)`, so `α` generates `GF(2^D)` over
 `GF(2^(2^k))`, of degree `D / 2^k`: for a nontrivial multiplicative character `χ`,
 `|Σ_{x < 2^(2^k)} χ(α + x)| ≤ (D/2^k - 1) √(2^(2^k))`. -/
 def KatzBound : Prop :=
-  ∀ (D k : ℕ) (α : Nimber.{0}) (χ : MulChar (fixField D) ℂ), 0 < D → χ ≠ 1 → 2 ^ k ∣ D →
-    deg α = D →
+  ∀ (D k : ℕ) (α : Nimber.{0}) (χ : MulChar (fixField D) ℂ), 0 < D → χ ≠ 1 →
+    D = Nat.lcm (deg α) (2 ^ k) →
     ‖∑ x ∈ Finset.range (2 ^ 2 ^ k), chiN χ (α + ∗((x : ℕ) : Ordinal))‖ ≤
       (((D / 2 ^ k : ℕ) : ℝ) - 1) * Real.sqrt (2 ^ 2 ^ k)
 
@@ -2027,20 +2027,23 @@ theorem mulChar_eq_one_of_pow_test {F : Type*} [Field F] [Fintype F] {p : ℕ} (
 
 /-- **Upper bound for the excess, assuming Katz's estimate.** If `q = 2^(2^k)` divides
 `h + m` (`h` the finite tail of `κ_f`, so the candidates `m, …, m + q - 1` form a coset of
-`GF(q)`), `2^k` and `f` divide `D = d(cand p m)`, and `D/2^k - 1 < √q`, then the excess is
+`GF(q)`), `f` divides `D = lcm(d(cand p m), 2^k)`, and `D/2^k - 1 < √q`, then the excess is
 `< m + q`. With `m = 0` when `q ∣ h`, this is `e < q`. -/
 theorem excess_lt_of_katz (hK : KatzBound) {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
     (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) {k m : ℕ}
     (hq : 2 ^ 2 ^ k ∣ headFin (kappaSet degKappaH (ordTwo p)) + m)
-    (hkD : 2 ^ k ∣ deg (cand p m)) (hfD : ordTwo p ∣ deg (cand p m))
-    (hsmall : (((deg (cand p m) / 2 ^ k : ℕ) : ℝ) - 1) < Real.sqrt (2 ^ 2 ^ k)) :
+    (hfD : ordTwo p ∣ Nat.lcm (deg (cand p m)) (2 ^ k))
+    (hsmall : (((Nat.lcm (deg (cand p m)) (2 ^ k) / 2 ^ k : ℕ) : ℝ) - 1) < Real.sqrt (2 ^ 2 ^ k)) :
     e < m + 2 ^ 2 ^ k := by
   classical
   have : Fact p.Prime := ⟨hp⟩
   set β := cand p m with hβ
-  set D := deg β with hD
+  set D := Nat.lcm (deg β) (2 ^ k) with hD
   set q := 2 ^ 2 ^ k with hqdef
-  have hD0 : D ≠ 0 := deg_ne_zero_of_lt_kappa hp (cand_lt_kappa hp hp2 m)
+  have hβ0 : deg β ≠ 0 := deg_ne_zero_of_lt_kappa hp (cand_lt_kappa hp hp2 m)
+  have hD0 : D ≠ 0 := Nat.lcm_ne_zero hβ0 (by positivity)
+  have hkD : 2 ^ k ∣ D := Nat.dvd_lcm_right _ _
+  have hβD : deg β ∣ D := Nat.dvd_lcm_left _ _
   by_contra hlt
   push_neg at hlt
   -- the candidates `m + x` are `β + ∗x`
@@ -2070,7 +2073,7 @@ theorem excess_lt_of_katz (hK : KatzBound) {p e : ℕ} (hp : p.Prime) (hp2 : p �
     have hylt : y < kappa p := hyc ▸ cand_lt_kappa hp hp2 _
     have hdy : deg y ∣ D := by
       rw [← mem_fixField_iff_deg_dvd]
-      exact add_mem ((mem_fixField_iff_deg_dvd).mpr dvd_rfl)
+      exact add_mem ((mem_fixField_iff_deg_dvd).mpr hβD)
         ((mem_fixField_iff_deg_dvd).mpr ((hxq x hx).trans hkD))
     obtain ⟨r, hr⟩ := hdy
     have hβL : deg β ∣ Nat.lcm (deg y) (2 ^ k) := by
@@ -2082,7 +2085,7 @@ theorem excess_lt_of_katz (hK : KatzBound) {p e : ℕ} (hp : p.Prime) (hp2 : p �
     have hdy0 : deg y ≠ 0 := deg_ne_zero_of_lt_kappa hp hylt
     have hr2 : r ∣ 2 ^ k := by
       have h1 : deg y * r ∣ deg y * 2 ^ k := by
-        rw [← hr]; exact hβL.trans (Nat.lcm_dvd_mul _ _)
+        rw [← hr]; exact (Nat.lcm_dvd hβL (Nat.dvd_lcm_right _ _)).trans (Nat.lcm_dvd_mul _ _)
       exact (Nat.mul_dvd_mul_iff_left (Nat.pos_of_ne_zero hdy0)).mp h1
     have hpr : ¬ p ∣ r := fun h => hp2 ((Nat.prime_dvd_prime_iff_eq hp Nat.prime_two).mp
       (hp.dvd_of_dvd_pow (h.trans hr2)))
@@ -2104,7 +2107,7 @@ theorem excess_lt_of_katz (hK : KatzBound) {p e : ℕ} (hp : p.Prime) (hp2 : p �
     intro x hx
     have hx' := Finset.mem_range.mp hx
     have hmem : β + ∗((x : ℕ) : Ordinal) ∈ fixField D :=
-      add_mem ((mem_fixField_iff_deg_dvd).mpr dvd_rfl)
+      add_mem ((mem_fixField_iff_deg_dvd).mpr hβD)
         ((mem_fixField_iff_deg_dvd).mpr ((hxq x hx').trans hkD))
     rw [chiN, dif_pos hmem]
     refine mulChar_eq_one_of_pow_test hp (by rw [hcard]; exact hpD) χ hχp ?_ ?_
@@ -2114,7 +2117,7 @@ theorem excess_lt_of_katz (hK : KatzBound) {p e : ℕ} (hp : p.Prime) (hp2 : p �
     · rw [hcard]; ext; simpa using htest x hx'
   have hsum : ‖∑ x ∈ Finset.range q, chiN χ (β + ∗((x : ℕ) : Ordinal))‖ = q := by
     rw [Finset.sum_congr rfl hterm]; simp
-  have hkatz := hK D k β χ (Nat.pos_of_ne_zero hD0) hχ1 hkD rfl
+  have hkatz := hK D k β χ (Nat.pos_of_ne_zero hD0) hχ1 rfl
   rw [hsum] at hkatz
   have hqR : ((q : ℕ) : ℝ) = (2 : ℝ) ^ 2 ^ k := by rw [hqdef]; push_cast; ring
   rw [hqR] at hkatz
