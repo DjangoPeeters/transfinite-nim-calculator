@@ -132,3 +132,5 @@ open TransfiniteNim
 #print axioms chiTest_frob
 #print axioms PT_iff_PT_one
 #print axioms excess_eq_four_iff_all
+#print axioms deg_lt_of_pow_eq_one
+#print axioms excess_eq_zero_of_small_cofactor

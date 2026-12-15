@@ -251,6 +251,96 @@ theorem excess_eq_zero_of_fermat_prime {e m : ℕ} (hp : (2 ^ 2 ^ m + 1).Prime)
   have : (1 : Nimber) = 0 := by rw [← add_add_cancel 1 (fermat m), add_comm 1, h, add_self]
   exact one_ne_zero this
 
+/-! ### The degree bound
+
+If `a ≠ 1` and `a^n = 1`, the conjugates `a, a^2, …, a^(2^(deg a - 1))` are `deg a` distinct
+`n`-th roots of unity other than `1`, so `deg a < n`. Applied to `u = (F+1)/F`, whose degree is
+that of `F`, this gives excess `0` whenever `(2^(2^m) + 1)/p ≤ 2^(m+1)`. -/
+
+/-- In characteristic `2`, `a^(2^n) = b` gives `a = 1 ↔ b = 1`. -/
+theorem eq_one_iff_of_pow_two_pow {a b : Nimber.{0}} {n : ℕ} (h : a ^ 2 ^ n = b) :
+    a = 1 ↔ b = 1 := by
+  subst h
+  constructor
+  · rintro rfl; simp
+  · intro h
+    have h0 : (a + 1) ^ 2 ^ n = 0 := by rw [pow_two_pow_add, one_pow, h, add_self]
+    have h1 : a + 1 = 0 := pow_eq_zero_iff (by positivity) |>.mp h0
+    rw [← add_add_cancel a 1, h1, zero_add]
+
+theorem deg_lt_of_pow_eq_one {a : Nimber.{0}} {n : ℕ} (hn : 0 < n) (ha1 : a ≠ 1) (ha : a ^ n = 1) :
+    deg a < n := by
+  classical
+  set S : Finset Nimber.{0} := insert 1 ((Finset.range (deg a)).image fun i => a ^ 2 ^ i)
+  have hconj_ne : ∀ i, a ^ 2 ^ i ≠ 1 := fun i h =>
+    ha1 ((eq_one_iff_of_pow_two_pow (n := i) rfl).mpr h)
+  have hinj : Set.InjOn (fun i => a ^ 2 ^ i) (Finset.range (deg a)) := by
+    intro i hi j hj hij
+    have := (Function.iterate_injOn_Iio_minimalPeriod (f := sq (K := Nimber.{0})) (x := a))
+      (show i ∈ Set.Iio (deg a) by simpa using hi) (show j ∈ Set.Iio (deg a) by simpa using hj)
+    apply this
+    simp only [sq_iterate]
+    exact hij
+  have hcard : S.card = deg a + 1 := by
+    rw [Finset.card_insert_of_notMem, Finset.card_image_of_injOn hinj, Finset.card_range]
+    simp only [Finset.mem_image, Finset.mem_range, not_exists, not_and]
+    exact fun i _ h => hconj_ne i h
+  have hsub : S ⊆ Polynomial.nthRootsFinset n (1 : Nimber.{0}) := by
+    intro x hx
+    rw [Polynomial.mem_nthRootsFinset hn]
+    rcases Finset.mem_insert.mp hx with rfl | hx
+    · exact one_pow n
+    · obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp hx
+      rw [← pow_mul, mul_comm, pow_mul, ha, one_pow]
+  have hle : (Polynomial.nthRootsFinset n (1 : Nimber.{0})).card ≤ n := by
+    rw [Polynomial.nthRootsFinset_def]
+    exact (Multiset.toFinset_card_le _).trans (Polynomial.card_nthRoots n 1)
+  have := (Finset.card_le_card hsub).trans hle
+  omega
+
+theorem deg_fermat_div (m : ℕ) : deg ((fermat.{0} m + 1) / fermat m) = 2 ^ (m + 1) := by
+  rw [← deg_fermat m]
+  have hF := fermat_ne_zero m
+  have key : ∀ j, ((fermat.{0} m + 1) / fermat m) ^ 2 ^ j = (fermat m + 1) / fermat m ↔
+      fermat.{0} m ^ 2 ^ j = fermat m := by
+    intro j
+    have hFj : fermat.{0} m ^ 2 ^ j ≠ 0 := pow_ne_zero _ hF
+    rw [div_pow, pow_two_pow_add, one_pow, div_eq_div_iff hFj hF]
+    constructor
+    · intro h
+      have h' : fermat.{0} m ^ 2 ^ j * fermat m + fermat m =
+          fermat m ^ 2 ^ j * fermat m + fermat m ^ 2 ^ j := by linear_combination h
+      exact (add_left_cancel h').symm
+    · intro h; rw [h]
+  apply Nat.dvd_antisymm
+  · rw [← pow_two_pow_eq_self_iff, key, pow_two_pow_eq_self_iff]
+  · rw [← pow_two_pow_eq_self_iff, ← key, pow_two_pow_eq_self_iff]
+
+/-- **Degree-bound corollary of Theorem B.** If `f(p) = 2^(m+1)` and the cofactor
+`(2^(2^m) + 1)/p` is at most `2^(m+1)`, the excess is `0`, unconditionally.
+
+Since both `2^(2^m) + 1` and `p` are `1 mod 2^(m+1)`, so is the cofactor; the hypothesis therefore
+forces cofactor `1`, i.e. `p` a Fermat prime (`excess_eq_zero_of_fermat_prime`). -/
+theorem excess_eq_zero_of_small_cofactor {p e m : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hf : ordTwo p = 2 ^ (m + 1))
+    (hsmall : (2 ^ 2 ^ m + 1) / p ≤ 2 ^ (m + 1)) : e = 0 := by
+  rw [excess_eq_zero_iff_of_two_pow hp hp2 he hf]
+  intro h
+  obtain ⟨t, ht⟩ := dvd_fermatNumber hp hf
+  have hpos : 0 < (2 ^ 2 ^ m + 1) / p := by
+    rw [ht, Nat.mul_div_cancel_left _ hp.pos]
+    rcases Nat.eq_zero_or_pos t with rfl | h0
+    · simp at ht
+    · exact h0
+  have hu1 : (fermat.{0} m + 1) / fermat m ≠ 1 := by
+    rw [ne_eq, div_eq_one_iff_eq (fermat_ne_zero m)]
+    intro h
+    have : (1 : Nimber) = 0 := by rw [← add_add_cancel 1 (fermat m), add_comm 1, h, add_self]
+    exact one_ne_zero this
+  have := deg_lt_of_pow_eq_one hpos hu1 h
+  rw [deg_fermat_div] at this
+  omega
+
 /-! ## Theorem C: `f(p) = 2·3^k`, the guess-4 primes
 
 Here `Q(f) = {3^k}`, the guess is `4` and the candidate is `κ + ∗4`, `κ = κ_{3^k}`. It lies in
@@ -757,18 +847,6 @@ theorem chiTest_frob {ζ : Nimber.{0}} (hζ0 : ζ ≠ 0) (hζ : ζ < ∗16) :
   have hinv : chiTest p k κ⁻¹ = 1 := by
     rw [chiTest, inv_pow, ← chiTest, chiTest_kappa hp hp2 hk hf, inv_one]
   rw [hinv, one_mul]
-
-omit hp hp2 hk hf in
-/-- In characteristic `2`, `a^(2^n) = b` gives `a = 1 ↔ b = 1`. -/
-theorem eq_one_iff_of_pow_two_pow {a b : Nimber.{0}} {n : ℕ} (h : a ^ 2 ^ n = b) :
-    a = 1 ↔ b = 1 := by
-  subst h
-  constructor
-  · rintro rfl; simp
-  · intro h
-    have h0 : (a + 1) ^ 2 ^ n = 0 := by rw [pow_two_pow_add, one_pow, h, add_self]
-    have h1 : a + 1 = 0 := pow_eq_zero_iff (by positivity) |>.mp h0
-    rw [← add_add_cancel a 1, h1, zero_add]
 
 omit hp hp2 hk hf in
 theorem chiTest_pow_comm (x : Nimber.{0}) (n : ℕ) :
