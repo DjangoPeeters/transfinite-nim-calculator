@@ -1,4 +1,4 @@
-import TransfiniteNim.Sharpness.Bounds
+import TransfiniteNim.Sharpness.Gaps
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -61,6 +61,12 @@ and Theorem D (`excess_eq_one_iff_prod`, guess `1`).
   `n = lcm(d(cand p m), 2^k)/2^k`.
 * **`cand_status_frob`**: the candidate statuses are invariant under the Frobenius that fixes the
   odd part of `κ_f`.
+
+`TransfiniteNim.Sharpness.Gaps`: values the excess cannot take, unconditionally.
+
+* **`excess_gap_two_mul_three_pow`**: for `f(p) = 2·3^k`, the excess is `4` or at least `16`.
+* **`excess_gap_four_mul_three_pow`**: for `f(p) = 4·3^k`, the excess is `0` or at least `12`.
+* **`excess_even_fermat`**: for `f(p) = 2^(m+1)`, an excess below `2^(2^m)` is even.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open

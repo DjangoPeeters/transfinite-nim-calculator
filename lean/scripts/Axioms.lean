@@ -168,3 +168,8 @@ open TransfiniteNim
 #print axioms isPthPower_frob_shift
 #print axioms cand_status_frob
 #print axioms nuH_three_torus
+#print axioms exists_four_pow
+#print axioms excess_gap_two_mul_three_pow
+#print axioms excess_gap_four_mul_three_pow
+#print axioms excess_ne_one_fermat
+#print axioms excess_even_fermat
