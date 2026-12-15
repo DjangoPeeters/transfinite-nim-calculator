@@ -493,6 +493,183 @@ theorem excess_eq_guess_iff_norm_ne_one {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 
       cand p (guess p) ^ ((2 ^ deg (cand p (guess p)) - 1) / (2 ^ ordTwo p - 1)) ≠ 1 := by
   rw [excess_eq_guess_iff_norm hp hp2 he hfd, hM, Nat.div_self hp.pos, pow_one]
 
+/-! ## Theorem D: guess `1`
+
+Let `Q(f) = {q}` with `q = ℓ^n` odd, `κ = κ_q` and `d₀ = d(α_ℓ)`. The candidate is `κ + 1`, of degree
+`q·d₀` (`deg_kappa_odd`), so `excess = 1` iff the norm of `κ + 1` down to `GF(2^f)` is not a
+`p`-th power (`excess_eq_one_iff`). Every prime factor of `d₀` is `< ℓ`, so `gcd(q, d₀) = 1`
+(`coprime_deg_alpha`). When `f = q`, pick `t` with `q t ≡ 1 mod d₀` and let `τ = x ↦ x^(2^(q t))`,
+a generator of `Gal(L/E)` (`E = GF(2^q)`, `L = GF(2^(q d₀))`) restricting to the Frobenius of
+`M = GF(2^d₀)`. Then `τ(κ) = η κ²` with `η^q = 1` (`tau_kappa_pow`), and the norm is
+`∏_{j<d₀} (τ^j(κ) + 1)` (`norm_eq_prod_tau`, `excess_eq_one_iff_prod`). -/
+
+theorem deg_add_one (x : Nimber.{0}) : deg (x + 1) = deg x := by
+  have key : ∀ j, (x + 1) ^ 2 ^ j = x + 1 ↔ x ^ 2 ^ j = x := by
+    intro j
+    rw [pow_two_pow_add, one_pow, add_left_inj]
+  apply Nat.dvd_antisymm
+  · rw [← pow_two_pow_eq_self_iff, key, pow_two_pow_eq_self_iff]
+  · rw [← pow_two_pow_eq_self_iff, ← key, pow_two_pow_eq_self_iff]
+
+theorem cand_of_single {p ℓ n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2)
+    (hn : 1 ≤ n) (hQ : kappaSet degKappaH (ordTwo p) = [ℓ ^ n]) (hg : guess p = 1) :
+    cand p (guess p) = kappa (ℓ ^ n) + 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hK : kappaH (ordTwo p) = kappa (ℓ ^ n) := by
+    rw [kappaH_eq_sum (two_le_ordTwo hp2), hQ]
+    simp
+  rw [hg, cand_eq hp hp2, hK, kappa_odd_prime_pow hℓ hℓ2 (by omega)]
+  simp only [val_of]
+  rw [show (1 : Nimber.{0}) = ∗((1 : ℕ) : Ordinal) by simp]
+  refine of_omega0_opow_add ?_
+  refine lt_of_lt_of_le (natCast_lt_omega0 1) (left_le_opow _ ?_)
+  exact mul_pos (pow_pos omega0_pos _) (by exact_mod_cast pow_pos hℓ.pos _)
+
+/-- `gcd(ℓ^n, d(α_ℓ)) = 1`: every prime of `d(α_ℓ)` is `< ℓ`. -/
+theorem coprime_deg_alpha {ℓ n : ℕ} (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2) :
+    Nat.Coprime (ℓ ^ n) (deg (alpha ℓ)) := by
+  apply Nat.Coprime.pow_left
+  rw [Nat.Prime.coprime_iff_not_dvd hℓ]
+  intro h
+  exact absurd (lt_of_dvd_deg_alpha hℓ hℓ2 hℓ h) (lt_irrefl ℓ)
+
+/-- **Theorem D.** If `Q(f) = {ℓ^n}` (`ℓ` odd) and the guess is `1`, then `excess = 1` iff the norm
+of `κ_{ℓ^n} + 1` from `GF(2^(ℓ^n d₀))` to `GF(2^f)` is not a `p`-th power. -/
+theorem excess_eq_one_iff {p e ℓ n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2)
+    (hn : 1 ≤ n) (hQ : kappaSet degKappaH (ordTwo p) = [ℓ ^ n]) (hg : guess p = 1)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) :
+    e = 1 ↔ (((kappa (ℓ ^ n) : Nimber.{0}) + 1) ^
+      ((2 ^ (ℓ ^ n * deg (alpha ℓ)) - 1) / (2 ^ ordTwo p - 1))) ^ ((2 ^ ordTwo p - 1) / p) ≠ 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hc := cand_of_single hp hp2 hℓ hℓ2 hn hQ hg
+  have hdeg : deg (cand p (guess p)) = ℓ ^ n * deg (alpha ℓ) := by
+    rw [hc, deg_add_one, deg_kappa_odd hℓ hℓ2 hn]
+  have hfd : ordTwo p ∣ deg (cand p (guess p)) := by
+    have hK : kappaH (ordTwo p) = kappa (ℓ ^ n) := by
+      rw [kappaH_eq_sum (two_le_ordTwo hp2), hQ]
+      simp
+    rw [hc, deg_add_one, ← hK]
+    exact (kappaH_spec (by have := two_le_ordTwo (p := p) hp2; omega)).2
+  have h := excess_eq_guess_iff_norm hp hp2 he hfd
+  rw [hdeg, hc, hg] at h
+  exact h
+
+theorem guess_of_odd_prime_pow {p ℓ n : ℕ} (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2) (hn : 1 ≤ n)
+    (hf : ordTwo p = ℓ ^ n) : guess p = 1 := by
+  have hpp : IsPrimePow (ℓ ^ n) := hℓ.isPrimePow.pow (by omega)
+  have hodd : Odd (ℓ ^ n) := (hℓ.odd_of_ne_two hℓ2).pow
+  unfold guess
+  split_ifs with h4 h1
+  · exfalso
+    obtain ⟨-, hev, -⟩ := h4
+    rw [hf] at hev
+    exact (Nat.not_even_iff_odd.mpr hodd) hev
+  · rfl
+  · exact absurd ⟨ℓ ^ n, by rw [hf, kappaSet_prime_pow _ hpp], hodd⟩ h1
+
+section TheoremD
+
+variable {ℓ n : ℕ} (hℓ : ℓ.Prime) (hℓ2 : ℓ ≠ 2) (hn : 1 ≤ n)
+include hℓ hℓ2 hn
+
+/-- `τ(κ) = η κ²` with `η^q = 1`: both sides have `q`-th power `α_ℓ^2`. -/
+theorem tau_kappa_pow {t : ℕ} (ht : ℓ ^ n * t % deg (alpha ℓ) = 1 % deg (alpha ℓ)) :
+    ((kappa (ℓ ^ n) : Nimber.{0}) ^ 2 ^ (ℓ ^ n * t)) ^ ℓ ^ n =
+      ((kappa (ℓ ^ n) : Nimber.{0}) ^ 2) ^ ℓ ^ n := by
+  have hα : alpha ℓ ^ 2 ^ deg (alpha ℓ) = alpha ℓ := (pow_two_pow_eq_self_iff _ _).mpr dvd_rfl
+  have hαj : ∀ j, alpha ℓ ^ 2 ^ (deg (alpha ℓ) * j) = alpha ℓ := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih => rw [Nat.mul_succ, pow_add, pow_mul, ih, hα]
+  rw [← pow_mul, ← pow_mul, show 2 ^ (ℓ ^ n * t) * ℓ ^ n = ℓ ^ n * 2 ^ (ℓ ^ n * t) by ring,
+    show 2 * ℓ ^ n = ℓ ^ n * 2 by ring, pow_mul (kappa (ℓ ^ n) : Nimber.{0}) (ℓ ^ n),
+    pow_mul (kappa (ℓ ^ n) : Nimber.{0}) (ℓ ^ n) 2, kappa_pow_self hℓ hℓ2 hn]
+  have hd := Nat.div_add_mod (ℓ ^ n * t) (deg (alpha ℓ))
+  have hd1 : deg (alpha ℓ) ≠ 0 := deg_alpha_ne_zero hℓ hℓ2
+  rcases Nat.lt_or_ge 1 (deg (alpha ℓ)) with h1 | h1
+  · rw [ht, Nat.mod_eq_of_lt h1] at hd
+    rw [← hd, pow_add, pow_mul, hαj, pow_one]
+  · have : deg (alpha ℓ) = 1 := by omega
+    have hα1 : alpha ℓ ^ 2 = alpha ℓ := by simpa [this] using hα
+    have hall : ∀ j, alpha ℓ ^ 2 ^ j = alpha ℓ := by
+      intro j
+      induction j with
+      | zero => simp
+      | succ j ih => rw [pow_succ, pow_mul, ih, hα1]
+    rw [hall, hα1]
+
+omit hℓ hℓ2 hn in
+/-- For `x ∈ GF(2^(q d₀))`, `x^(2^(q a))` depends only on `a mod d₀`. -/
+theorem pow_two_pow_mod {x : Nimber.{0}} (hx : x ^ 2 ^ (ℓ ^ n * deg (alpha ℓ)) = x) (a : ℕ) :
+    x ^ 2 ^ (ℓ ^ n * a) = x ^ 2 ^ (ℓ ^ n * (a % deg (alpha ℓ))) := by
+  have hxj : ∀ j, x ^ 2 ^ (ℓ ^ n * deg (alpha ℓ) * j) = x := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih => rw [Nat.mul_succ, pow_add, pow_mul, ih, hx]
+  conv_lhs => rw [← Nat.div_add_mod a (deg (alpha ℓ)), mul_add, ← mul_assoc, pow_add, pow_mul,
+    hxj]
+
+omit hn in
+/-- **The norm as a product over `Gal(L/E)`** (`f = q`): `N(x) = ∏_{j<d₀} τ^j(x)`, where
+`τ^j(x) = x^(2^(q t j))` and `q t ≡ 1 mod d₀`. -/
+theorem norm_eq_prod_tau {x : Nimber.{0}} (hx : x ^ 2 ^ (ℓ ^ n * deg (alpha ℓ)) = x) {t : ℕ}
+    (ht : ℓ ^ n * t % deg (alpha ℓ) = 1 % deg (alpha ℓ)) :
+    x ^ ((2 ^ (ℓ ^ n * deg (alpha ℓ)) - 1) / (2 ^ ℓ ^ n - 1)) =
+      ∏ j ∈ Finset.range (deg (alpha ℓ)), x ^ 2 ^ (ℓ ^ n * t * j) := by
+  set d := deg (alpha ℓ) with hd
+  set q := ℓ ^ n with hq
+  have hd0 : 0 < d := Nat.pos_of_ne_zero (deg_alpha_ne_zero hℓ hℓ2)
+  have hq0 : 0 < 2 ^ q - 1 := by
+    have := Nat.one_lt_two_pow (n := q) (pow_ne_zero _ hℓ.ne_zero); omega
+  rw [← two_pow_sub_one_mul_geom, Nat.mul_div_cancel_left _ hq0, ← Finset.prod_pow_eq_pow_sum]
+  have hterm : ∀ i, x ^ (2 ^ q) ^ i = x ^ 2 ^ (q * i) := fun i => by rw [pow_mul]
+  simp only [hterm]
+  symm
+  refine Finset.prod_nbij' (fun j => t * j % d) (fun i => q * i % d) ?_ ?_ ?_ ?_ ?_
+  · intro j _; exact Finset.mem_range.mpr (Nat.mod_lt _ hd0)
+  · intro i _; exact Finset.mem_range.mpr (Nat.mod_lt _ hd0)
+  · intro j hj
+    have hj := Finset.mem_range.mp hj
+    rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, ← mul_assoc, Nat.mul_mod, ht, ← Nat.mul_mod,
+      one_mul, Nat.mod_eq_of_lt hj]
+  · intro i hi
+    have hi := Finset.mem_range.mp hi
+    rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, ← mul_assoc, mul_comm t q, Nat.mul_mod, ht,
+      ← Nat.mul_mod, one_mul, Nat.mod_eq_of_lt hi]
+  · intro j _
+    rw [mul_assoc, pow_two_pow_mod hx]
+
+/-- **Theorem D for `f = q`.** If `f(p) = ℓ^n` (`ℓ` odd) and `q t ≡ 1 mod d₀`, then
+`excess = 1` iff `ν = ∏_{j<d₀} (τ^j(κ) + 1)` is not a `p`-th power in `GF(2^q)`. -/
+theorem excess_eq_one_iff_prod {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hf : ordTwo p = ℓ ^ n)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) {t : ℕ}
+    (ht : ℓ ^ n * t % deg (alpha ℓ) = 1 % deg (alpha ℓ)) :
+    e = 1 ↔ (∏ j ∈ Finset.range (deg (alpha ℓ)),
+      ((kappa (ℓ ^ n) : Nimber.{0}) ^ 2 ^ (ℓ ^ n * t * j) + 1)) ^ ((2 ^ ℓ ^ n - 1) / p) ≠ 1 := by
+  have hpp : IsPrimePow (ℓ ^ n) := hℓ.isPrimePow.pow (by omega)
+  have hQ : kappaSet degKappaH (ordTwo p) = [ℓ ^ n] := by rw [hf, kappaSet_prime_pow _ hpp]
+  have hg := guess_of_odd_prime_pow hℓ hℓ2 hn hf
+  rw [excess_eq_one_iff hp hp2 hℓ hℓ2 hn hQ hg he, hf]
+  have hx : ((kappa (ℓ ^ n) : Nimber.{0}) + 1) ^ 2 ^ (ℓ ^ n * deg (alpha ℓ)) =
+      kappa (ℓ ^ n) + 1 :=
+    (pow_two_pow_eq_self_iff _ _).mpr (by rw [deg_add_one, deg_kappa_odd hℓ hℓ2 hn])
+  rw [norm_eq_prod_tau hℓ hℓ2 hx ht]
+  simp only [pow_two_pow_add, one_pow]
+
+omit hn in
+/-- A `t` with `q t ≡ 1 mod d₀` exists. -/
+theorem exists_tau : ∃ t, ℓ ^ n * t % deg (alpha ℓ) = 1 % deg (alpha ℓ) := by
+  rcases Nat.lt_or_ge 1 (deg (alpha ℓ)) with h1 | h1
+  · obtain ⟨t, -, ht⟩ := Nat.exists_mul_mod_eq_one_of_coprime
+      (coprime_deg_alpha hℓ hℓ2 (n := n)) h1
+    exact ⟨t, by rw [ht, Nat.mod_eq_of_lt h1]⟩
+  · have : deg (alpha ℓ) = 1 := by have := deg_alpha_ne_zero hℓ hℓ2; omega
+    exact ⟨0, by rw [this]; simp⟩
+
+end TheoremD
+
 /-! ## The cube theorem: coherence of the Fermat family across levels
 
 Write `L_j = GF(2^(2^(j+1)))`, `F_j = ∗2^(2^j) = fermat j ∈ L_j`, and for a prime `p` with

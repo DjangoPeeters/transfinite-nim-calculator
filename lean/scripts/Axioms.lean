@@ -134,3 +134,8 @@ open TransfiniteNim
 #print axioms excess_eq_four_iff_all
 #print axioms deg_lt_of_pow_eq_one
 #print axioms excess_eq_zero_of_small_cofactor
+#print axioms excess_eq_one_iff
+#print axioms tau_kappa_pow
+#print axioms norm_eq_prod_tau
+#print axioms excess_eq_one_iff_prod
+#print axioms exists_tau

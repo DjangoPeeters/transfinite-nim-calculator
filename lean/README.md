@@ -84,6 +84,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.fermat_pow_self`, `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_of_fermat_prime` | **Theorem B**: `F^N = F + 1` (`F = ∗N`, `N = 2^(2^m)`); for `f(p) = 2^(m+1)`, excess 0 iff `((F+1)/F)^(F_m/p) ≠ 1`; Fermat primes unconditionally | — |
 | `Sharpness.deg_lt_of_pow_eq_one`, `excess_eq_zero_of_small_cofactor` | **Degree bound** (Theorem B corollary): if `a ≠ 1` and `a^n = 1` then `deg a < n`; so for `f(p) = 2^(m+1)`, excess 0 when `(2^(2^m)+1)/p ≤ 2^(m+1)`. The cofactor is `1 mod 2^(m+1)`, so this only reaches Fermat primes | guess 0 |
 | `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
+| `Sharpness.excess_eq_one_iff`, `coprime_deg_alpha`, `tau_kappa_pow`, `norm_eq_prod_tau`, `excess_eq_one_iff_prod` | **Theorem D**: for `Q(f) = {ℓ^n}` (`ℓ` odd) with guess 1, excess 1 iff the norm of `κ_{ℓ^n} + 1` from `GF(2^(ℓ^n·d₀))` (`d₀ = d(α_ℓ)`, coprime to `ℓ`) to `GF(2^f)` is not a p-th power. For `f = ℓ^n`, with `τ = x ↦ x^(2^(q t))`, `q t ≡ 1 mod d₀`: `τ(κ)^q = (κ²)^q` and the norm is `∏_{j<d₀} (τ^j(κ) + 1)` | guess 1 |
 | `Sharpness.fermatTest_eq`, `fermat_test_iff`, `fermat_cube`, `excess_eq_zero_iff_fermatTest_level` | **Cube theorem**: for `f(p) = 2^(i+1)`, the p-th power test of `F_m = ∗2^(2^m)` in `GF(2^(2^(m+1)))` is that of `F_i` raised to `3^(m−i−1)`; so for `i ≥ 1` one element `F_m` decides sharpness at every factor of `2^(2^i)+1`, `i ≤ m`, and `F_m` is a cube for `m ≥ 2` | — |
 | `Sharpness.kappa_pow_frob`, `chiTest_frob`, `PT_iff_PT_one`, `excess_eq_four_iff_all` | **Theorem F (all or nothing)**: for `f(p) = 2·3^k`, `σ = x ↦ x^(2^(3^(k−1)))` sends `κ_{3^k}` to `∗2·κ⁻¹`, so the p-th power tests of the twelve `κ_{3^k} + ∗4^j` (`5 ∤ j`) in `GF(2^(4·3^k))` are equivalent; excess 4 iff any one of them fails | guess 4 |
 | `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
@@ -360,6 +361,7 @@ order for each prime p with ord_p(2) = f. This is an Artin-type primitivity stat
 |---|---|---|---|
 | f = 2^(m+1) (p ∣ F_m) | `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_iff_fermatTest_level` | u = (F+1)/F in the norm-one torus (order F_m), F = ∗2^(2^m) | Fermat primes (`excess_eq_zero_of_fermat_prime`) |
 | f = 2·3^k | `excess_eq_four_iff` | κ_{3^k}² + κ_{3^k} + ∗2 in GF(2^(2·3^k)) | — |
+| guess 1, Q(f) = {ℓ^n} | `excess_eq_one_iff`, `excess_eq_one_iff_prod` (f = ℓ^n) | ν = N(κ_{ℓ^n} + 1) = ∏_{j<d₀} (τ^j(κ) + 1) in GF(2^f) | — |
 | p = 2^f − 1 Mersenne | `excess_eq_guess_iff_norm_ne_one` | ν itself must be ≠ 1 | — |
 
 **Cube theorem** (`fermatTest_eq`): the norm of F_m = ∗2^(2^m) down a level is ∏_{j<m} F_j. So the
