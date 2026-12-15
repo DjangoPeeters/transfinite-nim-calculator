@@ -179,3 +179,6 @@ open TransfiniteNim
 #print axioms alphaClosed_degKappaH
 #print axioms degKappaH_eq_alphaClosure
 #print axioms mem_kappaSet_iff
+#print axioms degKappaH_eq_alphaHull
+#print axioms deg_alpha_dvd_iff
+#print axioms degKappaH_dvd_iff
