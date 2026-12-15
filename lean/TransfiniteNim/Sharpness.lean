@@ -1141,6 +1141,99 @@ theorem excess_eq_four_iff_all {e j : ℕ} (hj : ¬ 5 ∣ j)
     e = 4 ↔ chiTest p k (kappa (3 ^ k) + (∗4 : Nimber.{0}) ^ j) ≠ 1 := by
   rw [excess_eq_four_iff_chi hp hp2 hk hf he, ← PT_iff_PT_one hp hp2 hk hf hj, PT]
 
+/-! ### Theorem G: a cyclotomic unit
+
+`κ = κ_{3^k}` is a primitive `3^(k+1)`-th root of unity (`κ^(3^k) = ∗2` has order `3`), `∗4` a
+primitive `15`-th one, so `ζ = κ·∗4⁻¹` has order `M = 5·3^(k+1)` (`orderOf_zeta`) and
+`κ + ∗4 = ∗4·(1 + ζ)`. Hence the excess is `4` iff the cyclotomic unit `1 + ζ_M` is not a `p`-th
+power (`excess_eq_four_iff_cyclotomic`). -/
+
+omit hp hp2 hk hf in
+theorem two_pow_three : (∗2 : Nimber.{0}) ^ 3 = 1 := by
+  have h : (∗2 : Nimber.{0}) ^ 3 = (∗2 : Nimber.{0}) ^ 2 * ∗2 := by ring
+  have h2 : ((∗2 : Nimber.{0}) + 1) * ∗2 = (∗2 : Nimber.{0}) ^ 2 + ∗2 := by ring
+  rw [h, two_sq, h2, two_sq, add_right_comm, add_self, zero_add]
+
+omit hp hp2 hf in
+theorem kappa_pow_three_pow : (kappa (3 ^ k) : Nimber.{0}) ^ 3 ^ k = ∗2 := by
+  rw [kappa_pow_self Nat.prime_three (by norm_num) hk, alpha_three]
+
+omit hp hp2 hf in
+theorem orderOf_kappa_three_pow : orderOf (kappa (3 ^ k) : Nimber.{0}) = 3 ^ (k + 1) := by
+  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+  apply orderOf_eq_prime_pow
+  · rw [kappa_pow_three_pow hk]; simp
+  · rw [pow_succ, pow_mul, kappa_pow_three_pow hk, two_pow_three]
+
+/-- `ζ = κ / ∗4`. -/
+noncomputable def zetaM (k : ℕ) : Nimber.{0} := kappa (3 ^ k) * (∗4)⁻¹
+
+omit hp hp2 hk hf in
+theorem four_ne_zero' : (∗4 : Nimber.{0}) ≠ 0 := by simp
+
+omit hp hp2 hf in
+theorem orderOf_zeta : orderOf (zetaM k) = 5 * 3 ^ (k + 1) := by
+  have hκM : (kappa (3 ^ k) : Nimber.{0}) ^ (5 * 3 ^ (k + 1)) = 1 := by
+    rw [mul_comm, pow_mul, ← orderOf_kappa_three_pow hk, pow_orderOf_eq_one, one_pow]
+  have h4M : (∗4 : Nimber.{0}) ^ (5 * 3 ^ (k + 1)) = 1 := by
+    obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+    rw [show 5 * 3 ^ (j + 1 + 1) = 15 * 3 ^ (j + 1) by ring, pow_mul, four_pow_fifteen, one_pow]
+  apply orderOf_eq_of_pow_and_pow_div_prime
+  · rw [zetaM, mul_pow, inv_pow, hκM, h4M, inv_one, mul_one]
+  · intro r hr hrd
+    have hr35 : r = 3 ∨ r = 5 := by
+      rcases (Nat.Prime.dvd_mul hr).mp hrd with h | h
+      · exact Or.inr ((Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h)
+      · exact Or.inl ((Nat.prime_dvd_prime_iff_eq hr Nat.prime_three).mp (hr.dvd_of_dvd_pow h))
+    rw [zetaM, mul_pow, inv_pow]
+    rcases hr35 with rfl | rfl
+    · -- `ζ^(5·3^k) = κ^(5·3^k) = ∗2^5 = ∗2^2 ≠ 1`
+      rw [show 5 * 3 ^ (k + 1) / 3 = 3 ^ k * 5 by rw [pow_succ]; omega, pow_mul, pow_mul,
+        kappa_pow_three_pow hk]
+      have h4 : ((∗4 : Nimber.{0}) ^ 3 ^ k) ^ 5 = 1 := by
+        rw [← pow_mul, mul_comm, pow_mul, four_pow_five]
+        obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+        rw [pow_succ, pow_mul', two_pow_three, one_pow]
+      rw [h4, inv_one, mul_one, show (5 : ℕ) = 3 + 2 by rfl, pow_add, two_pow_three, one_mul,
+        two_sq]
+      intro h
+      have : (∗2 : Nimber.{0}) = 0 := by
+        rw [← add_add_cancel (∗2 : Nimber.{0}) 1, h, add_self]
+      simp at this
+    · -- `ζ^(3^(k+1)) = ∗4^(-3^(k+1)) ≠ 1` since `5 ∤ 3^(k+1)`
+      rw [show 5 * 3 ^ (k + 1) / 5 = 3 ^ (k + 1) by omega, ← orderOf_kappa_three_pow hk,
+        pow_orderOf_eq_one, one_mul, orderOf_kappa_three_pow hk, inv_ne_one]
+      intro h
+      have hg : Nat.gcd (3 ^ (k + 1)) 15 = 3 := by
+        rw [pow_succ, show 15 = 5 * 3 by rfl, Nat.gcd_mul_right,
+          (Nat.Coprime.pow_left k ((Nat.coprime_primes Nat.prime_three Nat.prime_five).mpr
+            (by norm_num))), one_mul]
+      have h43' : (∗4 : Nimber.{0}) ^ 3 = 1 := by
+        have := pow_gcd_eq_one.mpr ⟨h, four_pow_fifteen⟩; rwa [hg] at this
+      have : (∗4 : Nimber.{0}) ^ 5 = (∗4 : Nimber.{0}) ^ 2 := by
+        rw [show (5 : ℕ) = 3 + 2 by rfl, pow_add, h43', one_mul]
+      rw [four_pow_five, four_sq] at this
+      have h0 : (∗4 : Nimber.{0}) = 0 :=
+        calc (∗4 : Nimber.{0}) = (∗4 + ∗2) + ∗2 := (add_add_cancel _ _).symm
+          _ = ∗2 + ∗2 := by rw [← this]
+          _ = 0 := add_self _
+      exact four_ne_zero' h0
+
+omit hp hp2 hk hf in
+/-- `κ + ∗4 = ∗4 · (1 + ζ)`. -/
+theorem kappa_add_four_eq : (kappa (3 ^ k) : Nimber.{0}) + ∗4 = ∗4 * (1 + zetaM k) := by
+  rw [zetaM, mul_add, mul_one, mul_comm (kappa _), ← mul_assoc, mul_inv_cancel₀ four_ne_zero',
+    one_mul, add_comm]
+
+/-- **Theorem G.** For `f(p) = 2·3^k`, the excess is `4` iff the cyclotomic unit `1 + ζ`,
+`ζ = κ_{3^k}/∗4` of order `5·3^(k+1)`, is not a `p`-th power in `GF(2^(4·3^k))`. -/
+theorem excess_eq_four_iff_cyclotomic {e : ℕ}
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) :
+    e = 4 ↔ chiTest p k (1 + zetaM k) ≠ 1 := by
+  rw [excess_eq_four_iff_chi hp hp2 hk hf he, PT, pow_one, kappa_add_four_eq, chiTest_mul,
+    chiTest_of_lt_sixteen hp hp2 hk hf four_ne_zero' (by rw [OrderIso.lt_iff_lt]; norm_num),
+    one_mul]
+
 end TheoremF
 
 end TransfiniteNim

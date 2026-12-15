@@ -139,3 +139,6 @@ open TransfiniteNim
 #print axioms norm_eq_prod_tau
 #print axioms excess_eq_one_iff_prod
 #print axioms exists_tau
+#print axioms orderOf_kappa_three_pow
+#print axioms orderOf_zeta
+#print axioms excess_eq_four_iff_cyclotomic
