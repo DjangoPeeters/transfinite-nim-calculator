@@ -587,4 +587,305 @@ theorem excess_eq_zero_iff_fermatTest_level {p e i m : ℕ} (hp : p.Prime) (hp2 
   have : Fact p.Prime := ⟨hp⟩
   rw [excess_eq_zero_iff_fermatTest hp hp2 he hf, ne_eq, ne_eq, fermat_test_iff hf hi him]
 
+/-! ## Theorem F: all or nothing for `f(p) = 2·3^k`
+
+Let `s = 3^k`, `κ = κ_s` and `χ(x) = x^((2^(4s) - 1)/p)` (`chiTest`), the `p`-th power test in
+`GF(2^(4s)) ⊇ GF(16)(κ)`. The Frobenius `σ = x ↦ x^(2^(3^(k-1)))` sends `κ` to `∗2·κ⁻¹`
+(`kappa_pow_frob`, by lifting the exponent: `2^(3^(k-1)) + 1 = 3^k (3w + 1)`), so
+
+  `σ(κ + ζ) = κ⁻¹ ζ' (κ + ∗2 ζ'⁻¹)`, `ζ' = σ(ζ)`,
+
+and `χ(κ + ζ)^(2^(3^(k-1))) = χ(κ + ∗2 ζ'⁻¹)` (`chiTest_frob`). With the Frobenius
+`x ↦ x^(2^(2s))` (`ζ ↦ ζ^4`) this links all twelve `κ + ∗4^j` (`5 ∤ j`), and
+**`excess_eq_four_iff_all`**: the excess is `4` iff `κ + ∗4^j` is not a `p`-th power, for any one
+(equivalently every) `j` with `5 ∤ j`. -/
+
+/-- Lifting the exponent at `3`: `2^(3^j) + 1 = 3^(j+1) (3w + 1)`. -/
+theorem two_pow_three_pow_add_one (j : ℕ) : ∃ w, 2 ^ 3 ^ j + 1 = 3 ^ (j + 1) * (3 * w + 1) := by
+  induction j with
+  | zero => exact ⟨0, by norm_num⟩
+  | succ j ih =>
+    obtain ⟨w, hw⟩ := ih
+    set c := 3 * w + 1 with hc
+    have hle : 3 ^ j * c ^ 2 ≤ 3 ^ (2 * j) * c ^ 3 := by
+      have h1 : 3 ^ j ≤ 3 ^ (2 * j) := Nat.pow_le_pow_right (by norm_num) (by omega)
+      have h2 : c ^ 2 ≤ c ^ 3 := Nat.pow_le_pow_right (by omega) (by norm_num)
+      exact Nat.mul_le_mul h1 h2
+    refine ⟨3 ^ (2 * j) * c ^ 3 - 3 ^ j * c ^ 2 + w, ?_⟩
+    have hx : (2 : ℤ) ^ 3 ^ j = 3 ^ (j + 1) * c - 1 := by
+      have := congrArg (fun n : ℕ => (n : ℤ)) hw; push_cast at this; linarith
+    zify [hle]
+    rw [pow_succ 3 j, pow_mul, hx]
+    push_cast [hc]
+    ring
+
+theorem four_pow_five : (∗4 : Nimber.{0}) ^ 5 = ∗2 := by
+  have h : (∗4 + 1) * ∗4 = (∗4 : Nimber.{0}) ^ 2 + ∗4 := by ring
+  rw [pow_succ, four_pow_four, h, four_sq, add_right_comm, add_self, zero_add]
+
+theorem four_pow_fifteen : (∗4 : Nimber.{0}) ^ 15 = 1 := by
+  rw [show 15 = 5 * 3 by norm_num, pow_mul, four_pow_five]; simp
+
+theorem isField_sixteen : IsField (∗16 : Nimber.{0}) := by
+  have := isField_two_two_pow.{0} 2
+  simpa using this
+
+theorem pow_fifteen_of_lt {y : Nimber.{0}} (hy0 : y ≠ 0) (hy : y < ∗16) : y ^ 15 = 1 := by
+  have h16 : y ^ 16 = y := by simpa using pow_sixteen_pow_of_lt hy 1
+  have : y ^ 15 * y = 1 * y := by rw [← pow_succ, h16, one_mul]
+  exact mul_right_cancel₀ hy0 this
+
+theorem lt_sixteen_lt_omega {y : Nimber.{0}} (hy : y < ∗16) : y < ∗ω :=
+  hy.trans (by rw [OrderIso.lt_iff_lt]; exact_mod_cast natCast_lt_omega0 16)
+
+/-- `σ(κ) = ∗2 · κ⁻¹` for `σ = x ↦ x^(2^(3^(k-1)))`, `κ = κ_{3^k}`. -/
+theorem kappa_pow_frob {k : ℕ} (hk : 1 ≤ k) :
+    (kappa (3 ^ k) : Nimber.{0}) ^ 2 ^ 3 ^ (k - 1) = ∗2 * (kappa (3 ^ k))⁻¹ := by
+  have hκ3 : (kappa (3 ^ k) : Nimber.{0}) ^ 3 ^ k = ∗2 := by
+    rw [kappa_pow_self Nat.prime_three (by norm_num) hk, alpha_three]
+  have hκ0 : (kappa (3 ^ k) : Nimber.{0}) ≠ 0 := by
+    intro h; rw [h, zero_pow (by positivity)] at hκ3; exact absurd hκ3.symm (by simp)
+  obtain ⟨w, hw⟩ := two_pow_three_pow_add_one (k - 1)
+  rw [show k - 1 + 1 = k by omega] at hw
+  rw [eq_mul_inv_iff_mul_eq₀ hκ0, ← pow_succ, hw, pow_mul, hκ3, pow_succ, pow_mul]
+  simp
+
+section TheoremF
+
+variable {p k : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hk : 1 ≤ k) (hf : ordTwo p = 2 * 3 ^ k)
+include hp hp2 hk hf
+
+/-- The `p`-th power test in `GF(2^(4·3^k))`. -/
+noncomputable def chiTest (p k : ℕ) (x : Nimber.{0}) : Nimber.{0} :=
+  x ^ ((2 ^ (4 * 3 ^ k) - 1) / p)
+
+omit hp hp2 hk hf in
+theorem chiTest_mul (x y : Nimber.{0}) : chiTest p k (x * y) = chiTest p k x * chiTest p k y :=
+  mul_pow _ _ _
+
+theorem three_lt_of_two_mul_three_pow : 3 < p := by
+  have h3 : 3 ≤ 3 ^ k := by
+    calc 3 = 3 ^ 1 := by norm_num
+      _ ≤ 3 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+  have : Fact p.Prime := ⟨hp⟩
+  have h := ordTwo_dvd_sub_one (p := p) hp2
+  rw [hf] at h
+  have := Nat.le_of_dvd (by have := hp.two_le; omega) h
+  omega
+
+omit hp2 hk in
+theorem chiTest_pow_p {x : Nimber.{0}} (hx0 : x ≠ 0) (hx : x ^ 2 ^ (4 * 3 ^ k) = x) :
+    chiTest p k x ^ p = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hpD : p ∣ 2 ^ (4 * 3 ^ k) - 1 :=
+    (dvd_two_pow_sub_one_iff _).mpr (by rw [hf]; exact ⟨2, by ring⟩)
+  rw [chiTest, ← pow_mul, Nat.div_mul_cancel hpD]
+  exact pow_two_pow_sub_one_eq_one hx0 hx
+
+theorem chiTest_of_lt_sixteen {y : Nimber.{0}} (hy0 : y ≠ 0) (hy : y < ∗16) :
+    chiTest p k y = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hp3 := three_lt_of_two_mul_three_pow hp hp2 hk hf
+  have hpD : p ∣ 2 ^ (4 * 3 ^ k) - 1 :=
+    (dvd_two_pow_sub_one_iff _).mpr (by rw [hf]; exact ⟨2, by ring⟩)
+  have h15 : 15 ∣ 2 ^ (4 * 3 ^ k) - 1 := by
+    have := two_pow_sub_one_dvd (e := 4) (D := 4 * 3 ^ k) (dvd_mul_right 4 _)
+    simpa using this
+  have hp5 : p ≠ 5 := by
+    rintro rfl
+    have h4 : ordTwo 5 ∣ 4 := by
+      rw [← dvd_two_pow_sub_one_iff]; norm_num
+    rw [hf] at h4
+    have := Nat.le_of_dvd (by norm_num) h4
+    have : 6 ≤ 2 * 3 ^ k := by
+      have : 3 ≤ 3 ^ k := by
+        calc 3 = 3 ^ 1 := by norm_num
+          _ ≤ 3 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+      omega
+    omega
+  have hcop : Nat.Coprime 15 p := by
+    rw [show 15 = 3 * 5 by norm_num]
+    refine Nat.coprime_mul_iff_left.mpr ⟨?_, ?_⟩
+    · exact (Nat.coprime_primes Nat.prime_three hp).mpr (by omega)
+    · exact (Nat.coprime_primes (by norm_num) hp).mpr (Ne.symm hp5)
+  obtain ⟨c, hc⟩ : 15 ∣ (2 ^ (4 * 3 ^ k) - 1) / p := by
+    refine hcop.dvd_of_dvd_mul_left ?_
+    rwa [Nat.mul_div_cancel' hpD]
+  rw [chiTest, hc, pow_mul, pow_fifteen_of_lt hy0 hy, one_pow]
+
+theorem kappa_lt_kappa_p : (kappa (3 ^ k) : Nimber.{0}) < kappa p :=
+  kappa_lt_kappa_of_lt Nat.prime_three hp (by omega) (three_lt_of_two_mul_three_pow hp hp2 hk hf)
+
+theorem chiTest_kappa : chiTest p k (kappa (3 ^ k)) = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hk0 : k ≠ 0 := by omega
+  have hK : kappaH (ordTwo p) = kappa (3 ^ k) := by
+    rw [kappaH_eq_sum (by rw [hf]; have := Nat.one_le_pow k 3 (by norm_num); omega), hf,
+      kappaSet_two_mul_three_pow hk]
+    simp
+  obtain ⟨b, hb, hbp⟩ := rule_4_4_zero hp hp2 hk hf
+  rw [hK] at hbp
+  have hκ0 : (kappa (3 ^ k) : Nimber.{0}) ≠ 0 := by
+    have := omega_le_kappa_odd Nat.prime_three (by norm_num) hk0
+    intro h; rw [h] at this; exact absurd this (by simp)
+  have hpd : p ∣ 2 ^ deg (kappa (3 ^ k) : Nimber.{0}) - 1 := by
+    rw [deg_kappa_three_pow hk, dvd_two_pow_sub_one_iff, hf]
+  have h1 := (isPthPower_iff hp hp2 (kappa_lt_kappa_p hp hp2 hk hf) hκ0 hpd).mp ⟨b, hb, hbp⟩
+  rw [deg_kappa_three_pow hk] at h1 hpd
+  rw [chiTest, pow_test_norm _ hp.pos (e := 2 * 3 ^ k) ⟨2, by ring⟩ hpd, ← pow_mul, mul_comm,
+    pow_mul, h1, one_pow]
+
+/-- **The Frobenius relation.** For `0 ≠ ζ < ∗16`, with `σ = x ↦ x^(2^(3^(k-1)))`:
+`χ(κ + ζ)^(2^(3^(k-1))) = χ(κ + ∗2 · σ(ζ)⁻¹)`. -/
+theorem chiTest_frob {ζ : Nimber.{0}} (hζ0 : ζ ≠ 0) (hζ : ζ < ∗16) :
+    chiTest p k (kappa (3 ^ k) + ζ) ^ 2 ^ 3 ^ (k - 1) =
+      chiTest p k (kappa (3 ^ k) + ∗2 * (ζ ^ 2 ^ 3 ^ (k - 1))⁻¹) := by
+  have hκ0 : (kappa (3 ^ k) : Nimber.{0}) ≠ 0 := by
+    have := omega_le_kappa_odd Nat.prime_three (by norm_num) (show k ≠ 0 by omega)
+    intro h; rw [h] at this; exact absurd this (by simp)
+  have hκE := kappa_pow_frob hk
+  set κ : Nimber.{0} := kappa (3 ^ k) with hκdef
+  set E := 2 ^ 3 ^ (k - 1)
+  have hζ'0 : ζ ^ E ≠ 0 := pow_ne_zero _ hζ0
+  have hζ'lt : ζ ^ E < ∗16 := isField_sixteen.toIsRing.pow_lt hζ
+  have hsplit : (κ + ζ) ^ E = κ⁻¹ * ζ ^ E * (κ + ∗2 * (ζ ^ E)⁻¹) := by
+    rw [pow_two_pow_add, hκE]
+    field_simp
+    ring
+  rw [chiTest, ← pow_mul, mul_comm, pow_mul, ← chiTest, hsplit, chiTest_mul, chiTest_mul,
+    chiTest_of_lt_sixteen hp hp2 hk hf hζ'0 hζ'lt, mul_one]
+  have hinv : chiTest p k κ⁻¹ = 1 := by
+    rw [chiTest, inv_pow, ← chiTest, chiTest_kappa hp hp2 hk hf, inv_one]
+  rw [hinv, one_mul]
+
+omit hp hp2 hk hf in
+/-- In characteristic `2`, `a^(2^n) = b` gives `a = 1 ↔ b = 1`. -/
+theorem eq_one_iff_of_pow_two_pow {a b : Nimber.{0}} {n : ℕ} (h : a ^ 2 ^ n = b) :
+    a = 1 ↔ b = 1 := by
+  subst h
+  constructor
+  · rintro rfl; simp
+  · intro h
+    have h0 : (a + 1) ^ 2 ^ n = 0 := by rw [pow_two_pow_add, one_pow, h, add_self]
+    have h1 : a + 1 = 0 := pow_eq_zero_iff (by positivity) |>.mp h0
+    rw [← add_add_cancel a 1, h1, zero_add]
+
+omit hp hp2 hk hf in
+theorem chiTest_pow_comm (x : Nimber.{0}) (n : ℕ) :
+    chiTest p k x ^ n = chiTest p k (x ^ n) := by
+  rw [chiTest, chiTest, ← pow_mul, ← pow_mul, mul_comm]
+
+omit hp hp2 hk hf in
+theorem four_pow_lt (e : ℕ) : (∗4 : Nimber.{0}) ^ e < ∗16 ∧ (∗4 : Nimber.{0}) ^ e ≠ 0 :=
+  ⟨isField_sixteen.toIsRing.pow_lt (by rw [OrderIso.lt_iff_lt]; norm_num),
+    pow_ne_zero _ (by simp)⟩
+
+omit hp hp2 hk hf in
+/-- `∗2 · (∗4^m)⁻¹ = ∗4^(5 + 14m)`. -/
+theorem two_mul_inv_four_pow (m : ℕ) :
+    ∗2 * ((∗4 : Nimber.{0}) ^ m)⁻¹ = (∗4 : Nimber.{0}) ^ (5 + 14 * m) := by
+  rw [eq_comm, eq_mul_inv_iff_mul_eq₀ (four_pow_lt m).2, ← pow_add,
+    show 5 + 14 * m + m = 5 + 15 * m by ring, pow_add, pow_mul, four_pow_five, four_pow_fifteen,
+    one_pow, mul_one]
+
+omit hp hp2 hk hf in
+theorem two_pow_odd_mod_fifteen (m : ℕ) : 2 ^ (2 * m + 1) % 15 = 2 ∨ 2 ^ (2 * m + 1) % 15 = 8 := by
+  induction m with
+  | zero => norm_num
+  | succ m ih =>
+    rw [show 2 * (m + 1) + 1 = (2 * m + 1) + 2 by ring, pow_add, Nat.mul_mod]
+    rcases ih with h | h <;> rw [h] <;> norm_num
+
+/-- `P(e)`: `κ + ∗4^e` passes the `p`-th power test. -/
+def PT (p k e : ℕ) : Prop := chiTest p k (kappa (3 ^ k) + (∗4 : Nimber.{0}) ^ e) = 1
+
+omit hp hp2 hk hf in
+theorem PT_mod {e e' : ℕ} (h : e % 15 = e' % 15) : PT p k e ↔ PT p k e' := by
+  rw [PT, PT, pow_eq_pow_mod e four_pow_fifteen, pow_eq_pow_mod e' four_pow_fifteen, h]
+
+omit hp hp2 hf in
+/-- The Frobenius `x ↦ x^(2^(2s))` fixes `κ` and sends `∗4` to `∗4^4`. -/
+theorem PT_four_mul (e : ℕ) : PT p k e ↔ PT p k (4 * e) := by
+  have hκN : (kappa (3 ^ k) : Nimber.{0}) ^ 2 ^ (2 * 3 ^ k) = kappa (3 ^ k) :=
+    (pow_two_pow_eq_self_iff _ _).mpr (by rw [deg_kappa_three_pow hk])
+  have h4N : (∗4 : Nimber.{0}) ^ 2 ^ (2 * 3 ^ k) = (∗4 : Nimber.{0}) ^ 4 := by
+    rw [four_pow_four_pow_odd (Odd.pow (by decide)), four_pow_four]
+  apply eq_one_iff_of_pow_two_pow (n := 2 * 3 ^ k)
+  rw [chiTest_pow_comm, pow_two_pow_add, hκN, ← pow_mul, mul_comm, pow_mul, h4N, ← pow_mul]
+
+/-- The Frobenius `σ = x ↦ x^(2^(3^(k-1)))`: `P(e) ↔ P(5 + 13e)`. -/
+theorem PT_pi (e : ℕ) : PT p k e ↔ PT p k (5 + 13 * e) := by
+  set E := 2 ^ 3 ^ (k - 1) with hE
+  have hfr := chiTest_frob hp hp2 hk hf (four_pow_lt e).2 (four_pow_lt e).1
+  rw [← pow_mul, two_mul_inv_four_pow] at hfr
+  have h1 : PT p k e ↔ PT p k (5 + 14 * (e * E)) := eq_one_iff_of_pow_two_pow hfr
+  obtain ⟨m, hm⟩ : Odd (3 ^ (k - 1)) := Odd.pow (by decide)
+  have hE15 := two_pow_odd_mod_fifteen m
+  rw [← hm, ← hE] at hE15
+  obtain ⟨q, r, hr, hEq⟩ : ∃ q r, (r = 2 ∨ r = 8) ∧ E = 15 * q + r :=
+    ⟨E / 15, E % 15, hE15, (Nat.div_add_mod E 15).symm⟩
+  have hexp : 5 + 14 * (e * E) = 15 * (14 * e * q) + (5 + 14 * r * e) := by rw [hEq]; ring
+  rw [h1, hexp]
+  rcases hr with rfl | rfl
+  · exact PT_mod (by omega)
+  · rw [PT_four_mul hk]
+    exact PT_mod (by omega)
+
+/-- All twelve `κ + ∗4^j` with `5 ∤ j` pass or fail the test together. -/
+theorem PT_iff_PT_one {j : ℕ} (hj : ¬ 5 ∣ j) : PT p k j ↔ PT p k 1 := by
+  have hπ := PT_pi hp hp2 hk hf
+  have h4 := PT_four_mul (p := p) hk
+  have q3 : PT p k 3 ↔ PT p k 1 := ((hπ 1).trans (PT_mod (by norm_num))).symm
+  have q14 : PT p k 14 ↔ PT p k 1 := ((hπ 3).trans (PT_mod (by norm_num))).symm.trans q3
+  have q7 : PT p k 7 ↔ PT p k 1 := ((hπ 14).trans (PT_mod (by norm_num))).symm.trans q14
+  have q6 : PT p k 6 ↔ PT p k 1 := ((hπ 7).trans (PT_mod (by norm_num))).symm.trans q7
+  have q8 : PT p k 8 ↔ PT p k 1 := ((hπ 6).trans (PT_mod (by norm_num))).symm.trans q6
+  have q4 : PT p k 4 ↔ PT p k 1 := (h4 1).symm
+  have q2 : PT p k 2 ↔ PT p k 1 := (h4 2).trans q8
+  have q12 : PT p k 12 ↔ PT p k 1 := (h4 3).symm.trans q3
+  have q9 : PT p k 9 ↔ PT p k 1 := ((h4 6).trans (PT_mod (by norm_num))).symm.trans q6
+  have q13 : PT p k 13 ↔ PT p k 1 := ((h4 7).trans (PT_mod (by norm_num))).symm.trans q7
+  have q11 : PT p k 11 ↔ PT p k 1 := ((h4 11).trans (PT_mod (by norm_num))).trans q14
+  rw [PT_mod (e' := j % 15) (Nat.mod_mod j 15).symm]
+  have hlt : j % 15 < 15 := Nat.mod_lt _ (by norm_num)
+  interval_cases h : j % 15 <;> first | omega | exact Iff.rfl
+
+theorem excess_eq_four_iff_chi {e : ℕ} (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) :
+    e = 4 ↔ ¬ PT p k 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hpd : p ∣ 2 ^ (2 * 3 ^ k) - 1 := by rw [dvd_two_pow_sub_one_iff, hf]
+  have hs1 : 3 ≤ 3 ^ k := by
+    calc 3 = 3 ^ 1 := by norm_num
+      _ ≤ 3 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+  have hexp : (2 ^ (4 * 3 ^ k) - 1) / (2 ^ (2 * 3 ^ k) - 1) = 2 ^ (2 * 3 ^ k) + 1 := by
+    have hpos : 0 < 2 ^ (2 * 3 ^ k) - 1 := by
+      have := Nat.one_lt_two_pow (n := 2 * 3 ^ k) (by omega); omega
+    rw [show 4 * 3 ^ k = 2 * (2 * 3 ^ k) by ring, two_pow_two_mul_sub_one,
+      Nat.mul_div_cancel_left _ hpos]
+  have hκN : (kappa (3 ^ k) : Nimber.{0}) ^ 2 ^ (2 * 3 ^ k) = kappa (3 ^ k) :=
+    (pow_two_pow_eq_self_iff _ _).mpr (by rw [deg_kappa_three_pow hk])
+  have h4N : (∗4 : Nimber.{0}) ^ 2 ^ (2 * 3 ^ k) = ∗4 + 1 :=
+    four_pow_four_pow_odd (Odd.pow (by decide))
+  have hnorm : ((kappa (3 ^ k) : Nimber.{0}) + ∗4) ^ (2 ^ (2 * 3 ^ k) + 1) =
+      (kappa (3 ^ k) : Nimber.{0}) ^ 2 + kappa (3 ^ k) + ∗2 := by
+    rw [pow_succ, pow_two_pow_add, hκN, h4N]
+    set κ : Nimber.{0} := kappa (3 ^ k)
+    have : (κ + (∗4 + 1)) * (κ + ∗4) =
+        κ ^ 2 + κ + ((∗4 : Nimber.{0}) ^ 2 + ∗4) + (κ * ∗4 + κ * ∗4) := by ring
+    rw [this, four_sq, add_self, add_zero,
+      show (∗4 : Nimber.{0}) + ∗2 + ∗4 = ∗2 + (∗4 + ∗4) by ring, add_self, add_zero]
+  have key : ((kappa (3 ^ k) : Nimber.{0}) + ∗4) ^ ((2 ^ (4 * 3 ^ k) - 1) / p) =
+      ((kappa (3 ^ k) : Nimber.{0}) ^ 2 + kappa (3 ^ k) + ∗2) ^ ((2 ^ (2 * 3 ^ k) - 1) / p) := by
+    rw [pow_test_norm _ hp.pos (e := 2 * 3 ^ k) ⟨2, by ring⟩ hpd, hexp, hnorm]
+  rw [excess_eq_four_iff hp hp2 hk hf he, PT, pow_one, chiTest, key]
+
+/-- **Theorem F (all or nothing).** For `f(p) = 2·3^k` and any `j` with `5 ∤ j`, the excess is `4`
+iff `κ_{3^k} + ∗4^j` is not a `p`-th power, i.e. fails the test in `GF(2^(4·3^k))`. -/
+theorem excess_eq_four_iff_all {e j : ℕ} (hj : ¬ 5 ∣ j)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) :
+    e = 4 ↔ chiTest p k (kappa (3 ^ k) + (∗4 : Nimber.{0}) ^ j) ≠ 1 := by
+  rw [excess_eq_four_iff_chi hp hp2 hk hf he, ← PT_iff_PT_one hp hp2 hk hf hj, PT]
+
+end TheoremF
+
 end TransfiniteNim

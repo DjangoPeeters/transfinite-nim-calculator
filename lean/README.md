@@ -84,6 +84,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.fermat_pow_self`, `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_of_fermat_prime` | **Theorem B**: `F^N = F + 1` (`F = ∗N`, `N = 2^(2^m)`); for `f(p) = 2^(m+1)`, excess 0 iff `((F+1)/F)^(F_m/p) ≠ 1`; Fermat primes unconditionally | — |
 | `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
 | `Sharpness.fermatTest_eq`, `fermat_test_iff`, `fermat_cube`, `excess_eq_zero_iff_fermatTest_level` | **Cube theorem**: for `f(p) = 2^(i+1)`, the p-th power test of `F_m = ∗2^(2^m)` in `GF(2^(2^(m+1)))` is that of `F_i` raised to `3^(m−i−1)`; so for `i ≥ 1` one element `F_m` decides sharpness at every factor of `2^(2^i)+1`, `i ≤ m`, and `F_m` is a cube for `m ≥ 2` | — |
+| `Sharpness.kappa_pow_frob`, `chiTest_frob`, `PT_iff_PT_one`, `excess_eq_four_iff_all` | **Theorem F (all or nothing)**: for `f(p) = 2·3^k`, `σ = x ↦ x^(2^(3^(k−1)))` sends `κ_{3^k}` to `∗2·κ⁻¹`, so the p-th power tests of the twelve `κ_{3^k} + ∗4^j` (`5 ∤ j`) in `GF(2^(4·3^k))` are equivalent; excess 4 iff any one of them fails | guess 4 |
 | `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
@@ -366,6 +367,14 @@ F_m alone decides sharpness at every prime factor of 2^(2^i) + 1 with i ≤ m
 (`excess_eq_zero_iff_fermatTest_level`). For p = 3, F_m is a cube for m ≥ 2 (`fermat_cube`), so
 ∗2^(2^m) is never a generator there. The Fermat-family conjecture for all levels up to m is
 therefore: ∗2^(2^m) has order (2^(2^(m+1)) − 1)/3.
+
+**Theorem F** (`excess_eq_four_iff_all`): for f = 2·3^k, the Frobenius σ = x ↦ x^(2^(3^(k−1)))
+sends κ = κ_{3^k} to ∗2·κ⁻¹ (`kappa_pow_frob`, by lifting the exponent:
+2^(3^(k−1)) + 1 = 3^k(3w + 1)). So σ(κ + ζ) = κ⁻¹ζ'(κ + ∗2ζ'⁻¹), and the p-th power test χ in
+GF(2^(4·3^k)) satisfies χ(κ + ζ)^(2^(3^(k−1))) = χ(κ + ∗2·σ(ζ)⁻¹) (`chiTest_frob`). Writing
+ζ = ∗4^e, this together with ζ ↦ ζ⁴ gives P(e) ↔ P(5 + 13e) and P(e) ↔ P(4e) mod 15, which
+link all twelve e with 5 ∤ e (`PT_iff_PT_one`). Hence the excess is 4 iff κ + ∗4^j is not a p-th
+power, for any one j with 5 ∤ j.
 
 All of these are `sorry`-free, with (3.1) as an explicit hypothesis, as in `ExcessSearch`.
 Outside Lean, quick numerical checks confirm the criteria for all prime factors of F_0…F_10, for

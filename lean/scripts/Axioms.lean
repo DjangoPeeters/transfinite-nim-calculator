@@ -128,3 +128,7 @@ open TransfiniteNim
 #print axioms fermat_test_iff
 #print axioms fermat_cube
 #print axioms excess_eq_zero_iff_fermatTest_level
+#print axioms kappa_pow_frob
+#print axioms chiTest_frob
+#print axioms PT_iff_PT_one
+#print axioms excess_eq_four_iff_all
