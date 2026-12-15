@@ -173,3 +173,5 @@ open TransfiniteNim
 #print axioms excess_gap_four_mul_three_pow
 #print axioms excess_ne_one_fermat
 #print axioms excess_even_fermat
+#print axioms degKappaH_dvd_of_alphaClosed
+#print axioms mem_kappaSet_of_not_dvd

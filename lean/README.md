@@ -97,6 +97,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.KatzBound`, `excess_lt_of_katz` | **Upper bound, assuming Katz's estimate** (`KatzBound`, the instance of Katz, JAMS 1989, for `GF(2^(2^k)) ⊆ GF(2^D)`; a hypothesis, not in Mathlib): if `q = 2^(2^k)` divides `h + m`, `f` divides `D = lcm(d(cand p m), 2^k)`, and `D/2^k − 1 < √q`, then the excess is `< m + q` | upper bound |
 | `Sharpness.isPthPower_frob_shift`, `cand_status_frob` | **Frobenius invariance**: with `cand p m = O + ∗(h + m)`, the candidates `O + z` and `O + z^(2^(d(O)))` are p-th powers together, so the excess `e` has `h + e` least in its orbit | structure |
 | `Sharpness.exists_four_pow`, `excess_gap_two_mul_three_pow`, `excess_gap_four_mul_three_pow`, `excess_ne_one_fermat`, `excess_even_fermat` | **Gaps** (unconditional): `GF(16) ∖ GF(4) = {∗4^j : 5 ∤ j}`, so by Theorems F and I the candidates `∗4, …, ∗15` share one status. Hence for `f(p) = 2·3^k` the excess is 4 or ≥ 16, and for `f(p) = 4·3^k` it is 0 or ≥ 12. For `f(p) = 2^(m+1)` the Frobenius pairs `F + 2t` with `F + 2t + 1`, so an excess below `2^(2^m)` is even (in particular ≠ 1) | structure |
+| `QSet.degKappaH_dvd_of_alphaClosed`, `mem_kappaSet_of_not_dvd` | **Q-sets**: `d(κ_h)` divides every `α`-closed multiple of `h`; so if `q` (the full power of the smallest prime of `h`) does not divide some `α`-closed multiple of `g = h/q`, then `q ∈ Q(h)` | `kappa_set` |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
 
