@@ -403,4 +403,188 @@ theorem excess_eq_guess_iff_norm_ne_one {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 
       cand p (guess p) ^ ((2 ^ deg (cand p (guess p)) - 1) / (2 ^ ordTwo p - 1)) ≠ 1 := by
   rw [excess_eq_guess_iff_norm hp hp2 he hfd, hM, Nat.div_self hp.pos, pow_one]
 
+/-! ## The cube theorem: coherence of the Fermat family across levels
+
+Write `L_j = GF(2^(2^(j+1)))`, `F_j = ∗2^(2^j) = fermat j ∈ L_j`, and for a prime `p` with
+`f(p) = 2^(i+1)` (i.e. `p ∣ 2^(2^i) + 1`) let `t_j = F_j^((|L_j| - 1)/p)` (`fermatTest p j`), the
+`p`-th power test of `F_j` in `L_j`. The norm `L_(n+1) → L_n` of `F_(n+1)` is `F_(n+1)(F_(n+1) + 1) =
+∏_{j ≤ n} F_j`, and the `F_j` with `j < i` lie in fields of order prime to `p`. This gives
+`t_(i+1) = t_i` and `t_(n+1) = t_n^3` for `n > i` (`fermatTest_eq`), so `t_(i+1+k) = t_i^(3^k)`:
+
+* **`fermat_test_iff`** (`i ≥ 1`): `F_m` is a `p`-th power in `L_m` iff `F_i` is one in `L_i`, for
+  every `m ≥ i`. With Theorem B, the excess at every prime factor of `2^(2^i) + 1` (`1 ≤ i ≤ m`) is
+  read off the single element `F_m` (`excess_eq_zero_iff_fermatTest_level`).
+* **`fermat_cube`** (`p = 3`, `i = 0`): `F_m` is a cube in `L_m` for every `m ≥ 2`. So
+  `∗2^(2^m)` never generates `L_m^×` for `m ≥ 2` (e.g. `∗16` has order `85 = 255/3`). -/
+
+/-- The `p`-th power test of `F_j = ∗2^(2^j)` in its field `L_j = GF(2^(2^(j+1)))`. -/
+noncomputable def fermatTest (p j : ℕ) : Nimber.{0} := fermat j ^ ((2 ^ 2 ^ (j + 1) - 1) / p)
+
+/-- If `x^(2^d) = x` (`d ≥ 1`), the norm exponent `(2^(dr) - 1)/(2^d - 1)` acts on `x` as `r`. -/
+theorem pow_norm_of_fixed {M : Type*} [CommMonoid M] {x : M} {d : ℕ} (hd : 0 < d)
+    (hx : x ^ 2 ^ d = x) (r : ℕ) : x ^ ((2 ^ (d * r) - 1) / (2 ^ d - 1)) = x ^ r := by
+  have hpos : 0 < 2 ^ d - 1 := by have := Nat.one_lt_two_pow hd.ne'; omega
+  rw [← two_pow_sub_one_mul_geom, Nat.mul_div_cancel_left _ hpos, ← Finset.prod_pow_eq_pow_sum]
+  have hfix : ∀ i, x ^ ((2 ^ d) ^ i) = x := by
+    intro i
+    induction i with
+    | zero => simp
+    | succ i ih => rw [pow_succ, pow_mul, ih, hx]
+  simp [hfix]
+
+theorem fermat_fixed (j : ℕ) : fermat.{0} j ^ 2 ^ 2 ^ (j + 1) = fermat j :=
+  (pow_two_pow_eq_self_iff _ _).mpr (by rw [deg_fermat])
+
+/-- The norm of `F_m` from `L_m` to `L_(m-1)`: `F_m^(N+1) = F_m (F_m + 1) = F_m / 2`. -/
+theorem fermat_norm (m : ℕ) : fermat.{0} m ^ (2 ^ 2 ^ m + 1) = fermatHalf m := by
+  have h : (fermat.{0} m + 1) * fermat m = fermat m ^ 2 + fermat m := by ring
+  rw [pow_succ, fermat_pow_self, h, fermat_sq, add_right_comm, add_self, zero_add]
+
+section CubeTheorem
+
+variable {p i : ℕ} [hpf : Fact p.Prime] (hf : ordTwo p = 2 ^ (i + 1))
+include hf
+
+theorem dvd_level_iff (j : ℕ) : p ∣ 2 ^ 2 ^ (j + 1) - 1 ↔ i ≤ j := by
+  rw [dvd_two_pow_sub_one_iff, hf, Nat.pow_dvd_pow_iff_le_right (by norm_num)]
+  omega
+
+theorem fermat_pow_test_low {j n : ℕ} (hji : j < i) (hin : i ≤ n) :
+    fermat.{0} j ^ ((2 ^ 2 ^ (n + 1) - 1) / p) = 1 := by
+  have hx1 : fermat.{0} j ^ (2 ^ 2 ^ (j + 1) - 1) = 1 :=
+    pow_two_pow_sub_one_eq_one (fermat_ne_zero j) (fermat_fixed j)
+  have hnp : ¬ p ∣ 2 ^ 2 ^ (j + 1) - 1 := by rw [dvd_level_iff hf]; omega
+  have hpD : p ∣ 2 ^ 2 ^ (n + 1) - 1 := (dvd_level_iff hf n).mpr hin
+  have hdD : 2 ^ 2 ^ (j + 1) - 1 ∣ 2 ^ 2 ^ (n + 1) - 1 :=
+    two_pow_sub_one_dvd (Nat.pow_dvd_pow 2 (by omega))
+  have hcop : Nat.Coprime (2 ^ 2 ^ (j + 1) - 1) p :=
+    Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd hpf.out).mpr hnp)
+  obtain ⟨c, hc⟩ : 2 ^ 2 ^ (j + 1) - 1 ∣ (2 ^ 2 ^ (n + 1) - 1) / p := by
+    refine hcop.dvd_of_dvd_mul_left ?_
+    rwa [Nat.mul_div_cancel' hpD]
+  rw [hc, pow_mul, hx1, one_pow]
+
+theorem fermat_pow_test_high {j n : ℕ} (hij : i ≤ j) (hjn : j ≤ n) :
+    fermat.{0} j ^ ((2 ^ 2 ^ (n + 1) - 1) / p) = fermatTest p j ^ 2 ^ (n - j) := by
+  have hpe : p ∣ 2 ^ 2 ^ (j + 1) - 1 := (dvd_level_iff hf j).mpr hij
+  have hD : 2 ^ (n + 1) = 2 ^ (j + 1) * 2 ^ (n - j) := by
+    rw [← pow_add]; congr 1; omega
+  rw [pow_test_norm _ hpf.out.pos (e := 2 ^ (j + 1)) (Nat.pow_dvd_pow 2 (by omega)) hpe, hD,
+    pow_norm_of_fixed (by positivity) (fermat_fixed j), fermatTest, ← pow_mul, ← pow_mul,
+    mul_comm]
+
+/-- `t_(n+1) = ∏_{j ≤ n} g_j^(2^(n-j))`, with `g_j = t_j` for `j ≥ i` and `1` below. -/
+theorem fermatTest_succ {n : ℕ} (hin : i ≤ n) :
+    fermatTest p (n + 1) = ∏ j ∈ Finset.range (n + 1),
+      (if i ≤ j then fermatTest p j else 1) ^ 2 ^ (n - j) := by
+  have hpe : p ∣ 2 ^ 2 ^ (n + 1) - 1 := (dvd_level_iff hf n).mpr hin
+  have hexp : (2 ^ 2 ^ (n + 1 + 1) - 1) / (2 ^ 2 ^ (n + 1) - 1) = 2 ^ 2 ^ (n + 1) + 1 := by
+    have hpos : 0 < 2 ^ 2 ^ (n + 1) - 1 := by
+      have := Nat.one_lt_two_pow (n := 2 ^ (n + 1)) (by positivity); omega
+    rw [show 2 ^ (n + 1 + 1) = 2 * 2 ^ (n + 1) by ring, two_pow_two_mul_sub_one,
+      Nat.mul_div_cancel_left _ hpos]
+  rw [fermatTest, pow_test_norm _ hpf.out.pos (e := 2 ^ (n + 1))
+      (Nat.pow_dvd_pow 2 (by omega)) hpe, hexp, fermat_norm, ← prod_fermat, ← Finset.prod_pow]
+  refine Finset.prod_congr rfl fun j hj => ?_
+  have hjn : j ≤ n := by have := Finset.mem_range.mp hj; omega
+  split_ifs with hij
+  · exact fermat_pow_test_high hf hij hjn
+  · rw [one_pow]; exact fermat_pow_test_low hf (by omega) hin
+
+omit hf in
+theorem prod_range_two_pow_succ {M : Type*} [CommMonoid M] (g : ℕ → M) (n : ℕ) :
+    ∏ j ∈ Finset.range (n + 1 + 1), g j ^ 2 ^ (n + 1 - j) =
+      (∏ j ∈ Finset.range (n + 1), g j ^ 2 ^ (n - j)) ^ 2 * g (n + 1) := by
+  rw [Finset.prod_range_succ, Nat.sub_self, pow_zero, pow_one, ← Finset.prod_pow]
+  congr 1
+  refine Finset.prod_congr rfl fun j hj => ?_
+  have hjn : j ≤ n := by have := Finset.mem_range.mp hj; omega
+  rw [← pow_mul, ← pow_succ, show n - j + 1 = n + 1 - j by omega]
+
+/-- **Level coherence.** `t_(i+1+k) = t_i^(3^k)`. -/
+theorem fermatTest_eq (k : ℕ) : fermatTest p (i + 1 + k) = fermatTest p i ^ 3 ^ k := by
+  set g : ℕ → Nimber.{0} := fun j => if i ≤ j then fermatTest p j else 1 with hg
+  have hS : ∀ n, i ≤ n → fermatTest p (n + 1) = ∏ j ∈ Finset.range (n + 1), g j ^ 2 ^ (n - j) :=
+    fun n hn => fermatTest_succ hf hn
+  induction k with
+  | zero =>
+    rw [add_zero, hS i le_rfl, Finset.prod_range_succ, Nat.sub_self, pow_zero, pow_one,
+      Finset.prod_eq_one fun j hj => by
+        simp [hg, show ¬ i ≤ j from by have := Finset.mem_range.mp hj; omega]]
+    simp [hg]
+  | succ k ih =>
+    have e1 : i + 1 + (k + 1) = i + k + 1 + 1 := by ring
+    have hg1 : g (i + k + 1) = fermatTest p (i + k + 1) := by simp [hg]; omega
+    rw [e1, hS (i + k + 1) (by omega), prod_range_two_pow_succ, ← hS (i + k) (by omega), hg1,
+      show i + k + 1 = i + 1 + k by ring, ih]
+    ring
+
+theorem fermatTest_pow_p : fermatTest p i ^ p = 1 := by
+  have hpe : p ∣ 2 ^ 2 ^ (i + 1) - 1 := (dvd_level_iff hf i).mpr le_rfl
+  rw [fermatTest, ← pow_mul, Nat.div_mul_cancel hpe]
+  exact pow_two_pow_sub_one_eq_one (fermat_ne_zero i) (fermat_fixed i)
+
+/-- **Cube theorem, coherence part.** For `i ≥ 1` and `m ≥ i`, `F_m` is a `p`-th power in `L_m`
+iff `F_i` is one in `L_i`. -/
+theorem fermat_test_iff (hi : 1 ≤ i) {m : ℕ} (him : i ≤ m) :
+    fermatTest p m = 1 ↔ fermatTest p i = 1 := by
+  obtain ⟨k, rfl⟩ | rfl : (∃ k, m = i + 1 + k) ∨ m = i := by
+    rcases Nat.eq_or_lt_of_le him with h | h
+    · exact Or.inr h.symm
+    · exact Or.inl ⟨m - i - 1, by omega⟩
+  · rw [fermatTest_eq hf]
+    constructor
+    · intro h
+      have hp3 : p ≠ 3 := by
+        rintro rfl
+        have := Nat.le_of_dvd (by norm_num) (hf ▸ ordTwo_dvd_sub_one (p := 3) (by norm_num))
+        have : 4 ≤ 2 ^ (i + 1) := by
+          calc 4 = 2 ^ 2 := by norm_num
+            _ ≤ 2 ^ (i + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
+        omega
+      have hcop : Nat.Coprime (3 ^ k) p :=
+        Nat.Coprime.pow_left _ ((Nat.coprime_primes Nat.prime_three hpf.out).mpr (Ne.symm hp3))
+      have hd := Nat.dvd_gcd (orderOf_dvd_of_pow_eq_one h)
+        (orderOf_dvd_of_pow_eq_one (fermatTest_pow_p hf))
+      rw [hcop.gcd_eq_one] at hd
+      exact orderOf_eq_one_iff.mp (Nat.dvd_one.mp hd)
+    · intro h; rw [h, one_pow]
+  · exact Iff.rfl
+
+end CubeTheorem
+
+theorem ordTwo_three : ordTwo 3 = 2 ^ (0 + 1) := by
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  simpa [ordTwo] using orderOf_eq_prime (G := ZMod 3) (x := 2) (by decide) (by decide)
+
+/-- **Cube theorem, `p = 3`.** `∗2^(2^m)` is a cube in `GF(2^(2^(m+1)))` for every `m ≥ 2`. -/
+theorem fermat_cube {m : ℕ} (hm : 2 ≤ m) : fermat.{0} m ^ ((2 ^ 2 ^ (m + 1) - 1) / 3) = 1 := by
+  have : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+  obtain ⟨k, rfl⟩ : ∃ k, m = 0 + 1 + (k + 1) := ⟨m - 2, by omega⟩
+  have h := fermatTest_eq ordTwo_three (k + 1)
+  rw [fermatTest] at h
+  rw [h, pow_succ', pow_mul, fermatTest_pow_p ordTwo_three, one_pow]
+
+/-- Theorem B in level form: for `f(p) = 2^(i+1)`, the excess is `0` iff `F_i` fails the `p`-th
+power test in `L_i`. -/
+theorem excess_eq_zero_iff_fermatTest {p e i : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hf : ordTwo p = 2 ^ (i + 1)) :
+    e = 0 ↔ fermatTest p i ≠ 1 := by
+  have hc := cand_of_two_pow hp hp2 hf
+  have hfd : ordTwo p ∣ deg (cand p (guess p)) := by rw [hc, deg_fermat, hf]
+  have hA := excess_eq_guess_iff_norm hp hp2 he hfd
+  rw [hc, guess_of_two_pow hf] at hA
+  have hpos : 0 < 2 ^ 2 ^ (i + 1) - 1 := by
+    have := Nat.one_lt_two_pow (n := 2 ^ (i + 1)) (by positivity); omega
+  rw [hA, deg_fermat, hf, Nat.div_self hpos, pow_one, fermatTest]
+
+/-- **One element per level.** If `f(p) = 2^(i+1)` with `i ≥ 1`, then for any `m ≥ i` the excess
+at `p` is `0` iff `∗2^(2^m)` is not a `p`-th power in `GF(2^(2^(m+1)))`. So the single element
+`∗2^(2^m)` decides sharpness at every prime factor of `2^(2^i) + 1`, `1 ≤ i ≤ m`. -/
+theorem excess_eq_zero_iff_fermatTest_level {p e i m : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hf : ordTwo p = 2 ^ (i + 1)) (hi : 1 ≤ i)
+    (him : i ≤ m) : e = 0 ↔ fermatTest p m ≠ 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  rw [excess_eq_zero_iff_fermatTest hp hp2 he hf, ne_eq, ne_eq, fermat_test_iff hf hi him]
+
 end TransfiniteNim

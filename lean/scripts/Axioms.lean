@@ -123,3 +123,8 @@ open TransfiniteNim
 #print axioms excess_eq_zero_of_fermat_prime
 #print axioms four_pow_four_pow_odd
 #print axioms excess_eq_four_iff
+#print axioms fermat_norm
+#print axioms fermatTest_eq
+#print axioms fermat_test_iff
+#print axioms fermat_cube
+#print axioms excess_eq_zero_iff_fermatTest_level

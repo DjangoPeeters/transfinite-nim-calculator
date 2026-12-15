@@ -83,6 +83,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.excess_eq_guess_iff`, `excess_eq_guess_iff_norm` | **Theorem A**: excess = guess iff the norm ν of `[κ_{f(p)} + guess]` down to `GF(2^f)` has `ν^((2^f−1)/p) ≠ 1` (ν depends only on f) | the starting guess `excess1` is the final answer |
 | `Sharpness.fermat_pow_self`, `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_of_fermat_prime` | **Theorem B**: `F^N = F + 1` (`F = ∗N`, `N = 2^(2^m)`); for `f(p) = 2^(m+1)`, excess 0 iff `((F+1)/F)^(F_m/p) ≠ 1`; Fermat primes unconditionally | — |
 | `Sharpness.four_pow_four_pow_odd`, `excess_eq_four_iff` | **Theorem C**: for `f(p) = 2·3^k`, excess 4 iff `κ_{3^k}² + κ_{3^k} + ∗2` is not a p-th power in `GF(2^(2·3^k))` | guess 4 |
+| `Sharpness.fermatTest_eq`, `fermat_test_iff`, `fermat_cube`, `excess_eq_zero_iff_fermatTest_level` | **Cube theorem**: for `f(p) = 2^(i+1)`, the p-th power test of `F_m = ∗2^(2^m)` in `GF(2^(2^(m+1)))` is that of `F_i` raised to `3^(m−i−1)`; so for `i ≥ 1` one element `F_m` decides sharpness at every factor of `2^(2^i)+1`, `i ≤ m`, and `F_m` is a cube for `m ≥ 2` | — |
 | `Sharpness.excess_eq_guess_iff_norm_ne_one` | Mersenne primes `p = 2^f − 1`: excess = guess iff ν ≠ 1 | — |
 
 ## Skeleton of Lenstra's paper (`TransfiniteNim/Lenstra.lean`)
@@ -355,9 +356,16 @@ order for each prime p with ord_p(2) = f. This is an Artin-type primitivity stat
 
 | Family | Lean | Element that must not be a p-th power | Proved unconditionally |
 |---|---|---|---|
-| f = 2^(m+1) (p ∣ F_m) | `excess_eq_zero_iff_of_two_pow` | u = (F+1)/F in the norm-one torus (order F_m), F = ∗2^(2^m) | Fermat primes (`excess_eq_zero_of_fermat_prime`) |
+| f = 2^(m+1) (p ∣ F_m) | `excess_eq_zero_iff_of_two_pow`, `excess_eq_zero_iff_fermatTest_level` | u = (F+1)/F in the norm-one torus (order F_m), F = ∗2^(2^m) | Fermat primes (`excess_eq_zero_of_fermat_prime`) |
 | f = 2·3^k | `excess_eq_four_iff` | κ_{3^k}² + κ_{3^k} + ∗2 in GF(2^(2·3^k)) | — |
 | p = 2^f − 1 Mersenne | `excess_eq_guess_iff_norm_ne_one` | ν itself must be ≠ 1 | — |
+
+**Cube theorem** (`fermatTest_eq`): the norm of F_m = ∗2^(2^m) down a level is ∏_{j<m} F_j. So the
+p-th power tests satisfy t_(i+1) = t_i and t_(n+1) = t_n^3 above the level i of p. For i ≥ 1,
+F_m alone decides sharpness at every prime factor of 2^(2^i) + 1 with i ≤ m
+(`excess_eq_zero_iff_fermatTest_level`). For p = 3, F_m is a cube for m ≥ 2 (`fermat_cube`), so
+∗2^(2^m) is never a generator there. The Fermat-family conjecture for all levels up to m is
+therefore: ∗2^(2^m) has order (2^(2^(m+1)) − 1)/3.
 
 All of these are `sorry`-free, with (3.1) as an explicit hypothesis, as in `ExcessSearch`.
 Outside Lean, quick numerical checks confirm the criteria for all prime factors of F_0…F_10, for
