@@ -2,12 +2,16 @@
 #include "important_funcs.hpp"
 #include "calc_trace.hpp"
 #include "excess_power_checkpoint.hpp"
+#include "sparse_apply_pool.hpp"
 #include "../number_theory/nt_funcs.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <vector>
+#include <memory>
 #include <set>
 #include <ctime>
 #include <thread>
@@ -40,6 +44,25 @@ uint32_t term_count_calc(const vector<uint16_t>& q_components_) {
         term_count *= prime_pow(q_components[i]).first;
     }
     return term_count;
+}
+
+uint64_t algebra_memory_estimate(const vector<uint16_t>& q_components_) {
+    vector<uint16_t> q_components = q_components_;
+    sort(q_components.begin(), q_components.end(), [](uint16_t a, uint16_t b)
+                                        {
+                                            return prime_pow(a) < prime_pow(b);
+                                        });
+    q_components.erase(unique(q_components.begin(), q_components.end()), q_components.end());
+    uint64_t term_count = 1, degree_sum = 0;
+    for (const uint16_t q : q_components) {
+        term_count *= prime_pow(q).first;
+        degree_sum += prime_pow(q).first - 1;
+    }
+    // q_power_times_term_table: term_count * degree_sum rows, each an 8-byte offset plus 1-2
+    // four-byte indices on average (measured 15-16 bytes per row in peak RSS on alpha(263),
+    // alpha(653) and, on the cluster, alpha(6619)). Then about 64 bytes per term for the
+    // square and fused tables, basis_search and the term_arrays.
+    return 16 * term_count * degree_sum + 64 * term_count;
 }
 
 impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& log_queue, std::atomic<bool>& calculation_done,
@@ -136,7 +159,7 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
     // a dense term_count-sized bitset per entry would need tens of GB for realistic algebras.
     // index_estimate is just a reserve() hint (observed average ~1.3 set bits/entry; 2x for
     // headroom) — a wrong guess costs reallocations, not correctness.
-    q_power_times_term_table = flat_term_table((uint32_t)q_power_times_term_table_size, term_count,
+    q_power_times_term_table = flat_term_table(q_power_times_term_table_size, term_count,
         q_power_times_term_table_size * 2);
     build_q_power_times_term_table();
 
@@ -178,7 +201,7 @@ impartial_term_algebra::~impartial_term_algebra() {
 // dense term_count-sized bitsets avoids doing O(term_count) work for O(1)-ish content.
 
 // Source is one row of a flat_term_table (the row-index-keyed q_power_times_term_table).
-static void xor_merge_row_into(vector<uint32_t>& dst, const flat_term_table& table, uint32_t row, vector<uint32_t>& scratch) {
+static void xor_merge_row_into(vector<uint32_t>& dst, const flat_term_table& table, size_t row, vector<uint32_t>& scratch) {
     scratch.clear();
     scratch.reserve(dst.size() + table.row_bit_count(row));
     size_t a = 0;
@@ -212,32 +235,46 @@ inline size_t impartial_term_algebra::q_power_times_term_row(size_t q_index, uin
            term;
 }
 
+// kappa(q)'s expansion (kappa_table[q_index]) times the term `low`, as a sorted index list:
+// the expensive part of a q_power_times_term_table row that wraps around (q_exponent plus the
+// term's own q-digit reaching the degree of q). It depends only on `low`, the term's digits below
+// q_index, and not on q_exponent or the higher digits, so build_q_power_times_term_table()
+// computes it once per `low` (basis[q_index] values) instead of once per wrapping row (about half
+// of (degree - 1) * term_count rows). Only reads strictly lower q_index levels of
+// q_power_times_term_table. Returns a reference to scratch.qptc_merged_.
+const vector<uint32_t>& impartial_term_algebra::kappa_times_low_calc(size_t q_index, uint32_t low, calc_scratch& scratch) const {
+    vector<uint32_t>& qptc_merged_ = scratch.qptc_merged_;
+    qptc_merged_.clear();
+    kappa_table[q_index].for_each_set_bit([&](uint32_t i) {
+        xor_merge_vec_into(qptc_merged_, term_times_term(low, i, scratch), scratch.qptc_scratch_);
+    });
+    return qptc_merged_;
+}
+
+// Row (q_index, q_exponent, term) of q_power_times_term_table: kappa(q)^q_exponent * term.
+// `kappa_times_low` holds kappa_times_low_calc(q_index, low) for every low < basis[q_index].
 // Returns a reference to scratch.qptc_result_, valid until the next call made with that same
 // scratch instance — safe for concurrent calls from different threads as long as each has its
 // own `scratch` (see build_q_power_times_term_table()). Entries here average ~1-2 set bits, so
-// building the result as a sparse vector end-to-end (rather than through a dense
-// term_count-sized term_array) avoids O(term_count) work for O(1)-ish content, same reasoning
-// as square_term_table's rows.
-const vector<uint32_t>& impartial_term_algebra::q_power_times_term_calc(size_t q_index, uint16_t q_exponent, uint32_t term, calc_scratch& scratch) const {
+// the result is built as a sparse vector end-to-end, same reasoning as square_term_table's rows.
+const vector<uint32_t>& impartial_term_algebra::q_power_times_term_calc(size_t q_index, uint16_t q_exponent, uint32_t term,
+    const flat_term_table& kappa_times_low, calc_scratch& scratch) const {
     const uint16_t p = q_degrees[q_index];
     const uint16_t q_exponent_in_term = (uint16_t)((term % basis[q_index + 1]) / basis[q_index]); // see headerfile why I'm casting
     const uint16_t q_exponent_new = q_exponent + q_exponent_in_term;
     vector<uint32_t>& qptc_result_ = scratch.qptc_result_;
-    vector<uint32_t>& qptc_merged_ = scratch.qptc_merged_;
     qptc_result_.clear();
     if (q_exponent_new < p) {
         qptc_result_.push_back(term + (uint32_t)q_exponent * basis[q_index]);
     } else {
+        // kappa^(q_exponent_new) = kappa^(q_exponent_new mod p) * kappa^p, and kappa^p's
+        // expansion lives entirely in the lower digits, so adding high_order_part to each index
+        // of kappa^p * low can't carry into it.
         const uint32_t high_order_part = (term / basis[q_index + 1]) * basis[q_index + 1] + (q_exponent_new % p) * basis[q_index];
         const uint32_t low_order_part = term % basis[q_index];
-        const term_array& kappa_expansion = kappa_table[q_index];
-
-        qptc_merged_.clear();
-        kappa_expansion.for_each_set_bit([&](uint32_t i) {
-            xor_merge_vec_into(qptc_merged_, term_times_term(low_order_part, i, scratch), scratch.qptc_scratch_);
+        kappa_times_low.for_each_set_bit_in_row(low_order_part, [&](uint32_t i) {
+            qptc_result_.push_back(high_order_part + i);
         });
-
-        for (uint32_t i : qptc_merged_) qptc_result_.push_back(high_order_part + i);
     }
     return qptc_result_;
 }
@@ -252,7 +289,7 @@ const vector<uint32_t>& impartial_term_algebra::term_times_term(uint32_t x, uint
         if (x_exp > 0) {
             ttt_next_.clear();
             for (uint32_t i : ttt_result_) {
-                const uint32_t row = (uint32_t)q_power_times_term_row(xip1 - 1, x_exp, i);
+                const size_t row = q_power_times_term_row(xip1 - 1, x_exp, i);
                 xor_merge_row_into(ttt_next_, q_power_times_term_table, row, scratch.ttt_scratch_);
             }
             ttt_result_.swap(ttt_next_);
@@ -261,81 +298,95 @@ const vector<uint32_t>& impartial_term_algebra::term_times_term(uint32_t x, uint
     return ttt_result_;
 }
 
-// Parallelizes q_power_times_term_table's construction level-by-level (by q_index). Within one
-// level, q_power_times_term_calc(q_index, q_exp, term) for every (q_exp, term) only ever reads
-// q_power_times_term_table rows belonging to STRICTLY LOWER q_index values: term_times_term only
-// follows rows for x's nonzero digits, and it's only ever called here with
-// low_order_part = term % basis[q_index], which by construction has no nonzero digits at or
-// above q_index. So every row within a level is independent of every other row in that level,
-// and depends only on lower levels — which are already fully finalized by the time this level
-// runs. That makes each level parallel-safe: every worker thread only ever *reads*
-// q_power_times_term_table (all writes for a level happen after every thread for it has joined,
-// so there's no race), as long as each thread uses its own calc_scratch — the two functions are
-// otherwise stateless.
+// Appends `row_count` rows to `target`, row r being row_fn(r, scratch), computed on up to all
+// hardware threads in contiguous chunks, each thread with its own Scratch. row_fn must be safe to
+// call concurrently with distinct scratch instances, and deterministic.
 //
-// Each thread accumulates its chunk of the level into its own local flat_term_table (built up
-// sequentially within the thread — safe, since it's a fully independent object) rather than a
-// vector<vector<uint32_t>> per row, to avoid millions of tiny heap allocations for a large,
-// sparse level. After joining, the chunks are appended into q_power_times_term_table in order;
-// that final step is single-threaded but just a bulk copy, cheap given how sparse the data is.
-void impartial_term_algebra::build_q_power_times_term_table() {
+// Rows are written straight into place in two passes: the first computes every row's length (into
+// its slot of target.row_offsets), a prefix sum turns lengths into offsets, and the second computes
+// every row again and copies it to its final position in target.index_data. That computes each
+// row twice, but never holds the rows twice: building per-thread chunks and appending them made
+// the largest level (nearly all of q_power_times_term_table for e.g. alpha(653)) briefly exist in
+// both places, which set the peak memory of the whole calculation.
+template <typename Scratch, typename RowFn>
+static void build_rows_parallel(flat_term_table& target, size_t row_count, RowFn row_fn) {
     const unsigned hw_threads = std::max(1u, std::thread::hardware_concurrency());
-    // Below this many rows, thread spawn/join overhead isn't worth it — just do it inline.
-    constexpr size_t MIN_ROWS_PER_LEVEL_TO_PARALLELIZE = 20000;
-    // Rough per-thread reserve() hint, same reasoning as the global table's own hint.
-    constexpr size_t INDEX_ESTIMATE_PER_ROW = 2;
+    const unsigned num_threads = (unsigned)std::min<size_t>(
+        row_count < PARALLEL_MIN_ROWS ? 1 : hw_threads, row_count);
 
+    if (num_threads <= 1) {
+        Scratch scratch;
+        for (size_t r = 0; r < row_count; r++) target.add_row(row_fn(r, scratch));
+        return;
+    }
+
+    vector<size_t> chunk_starts(num_threads + 1);
+    for (unsigned t = 0; t <= num_threads; t++) chunk_starts[t] = row_count * t / num_threads;
+    auto in_parallel = [&](const std::function<void(size_t, size_t)>& chunk_fn) {
+        vector<std::thread> workers;
+        workers.reserve(num_threads);
+        for (unsigned t = 0; t < num_threads; t++) {
+            workers.emplace_back([&chunk_fn, &chunk_starts, t]() { chunk_fn(chunk_starts[t], chunk_starts[t + 1]); });
+        }
+        for (auto& w : workers) w.join();
+    };
+
+    // Pass 1: row lengths, into row_offsets[first + 1 + r].
+    const size_t first = target.row_offsets.size() - 1; // index of the first new row
+    target.row_offsets.resize(first + 1 + row_count);
+    uint64_t* offsets = target.row_offsets.data();
+    in_parallel([&](size_t lo, size_t hi) {
+        Scratch scratch;
+        for (size_t r = lo; r < hi; r++) offsets[first + 1 + r] = row_fn(r, scratch).size();
+    });
+
+    // Lengths -> offsets.
+    for (size_t r = 0; r < row_count; r++) offsets[first + 1 + r] += offsets[first + r];
+
+    // Pass 2: the rows themselves, each into its final place.
+    target.index_data.resize((size_t)offsets[first + row_count]);
+    uint32_t* data = target.index_data.data();
+    in_parallel([&](size_t lo, size_t hi) {
+        Scratch scratch;
+        for (size_t r = lo; r < hi; r++) {
+            const vector<uint32_t>& row = row_fn(r, scratch);
+            assert(row.size() == offsets[first + 1 + r] - offsets[first + r]);
+            std::copy(row.begin(), row.end(), data + offsets[first + r]);
+        }
+    });
+}
+
+// Builds q_power_times_term_table level by level (by q_index), each level in parallel. Within one
+// level, every row only ever reads q_power_times_term_table rows belonging to STRICTLY LOWER
+// q_index values: term_times_term only follows rows for x's nonzero digits, and it's only ever
+// called here with low = term % basis[q_index], which by construction has no nonzero digits at
+// or above q_index. So the rows of a level are independent of each other and depend only on
+// lower levels, which are already final when the level runs; worker threads only *read*
+// q_power_times_term_table, each with its own calc_scratch.
+//
+// Each level first tabulates kappa(q) * low for every low < basis[q_index] (see
+// kappa_times_low_calc), then fills its (degree - 1) * term_count rows from that by lookup. Before
+// this split, every wrapping row recomputed its kappa(q) * low — for alpha(653)'s top level
+// (q = 163) that was ~4M recomputations of 324 distinct products, nearly all of construction.
+void impartial_term_algebra::build_q_power_times_term_table() {
     for (size_t q_index = 0; q_index < q_components.size(); q_index++) {
         const size_t level_row_count = (size_t)(q_degrees[q_index] - 1) * term_count;
         if (level_row_count == 0) continue;
 
-        const unsigned num_threads = (unsigned)std::min<size_t>(
-            level_row_count < MIN_ROWS_PER_LEVEL_TO_PARALLELIZE ? 1 : hw_threads, level_row_count);
-
-        if (num_threads <= 1) {
-            calc_scratch scratch;
-            for (uint16_t q_exp = 1; q_exp < q_degrees[q_index]; q_exp++) {
-                for (uint32_t term = 0; term < term_count; term++) {
-                    q_power_times_term_table.add_row(q_power_times_term_calc(q_index, q_exp, term, scratch));
-                }
-            }
-            continue;
-        }
-
-        vector<size_t> chunk_starts(num_threads + 1);
-        for (unsigned t = 0; t <= num_threads; t++) {
-            chunk_starts[t] = level_row_count * t / num_threads;
-        }
-        vector<flat_term_table> chunks;
-        chunks.reserve(num_threads);
-        for (unsigned t = 0; t < num_threads; t++) {
-            const size_t chunk_size = chunk_starts[t + 1] - chunk_starts[t];
-            chunks.emplace_back((uint32_t)chunk_size, term_count, chunk_size * INDEX_ESTIMATE_PER_ROW);
-        }
-
-        vector<std::thread> workers;
-        workers.reserve(num_threads);
-        for (unsigned t = 0; t < num_threads; t++) {
-            workers.emplace_back([this, q_index, &chunk_starts, &chunks, t]() {
-                calc_scratch scratch;
-                for (size_t local_row = chunk_starts[t]; local_row < chunk_starts[t + 1]; local_row++) {
-                    const uint16_t q_exp = (uint16_t)(1 + local_row / term_count);
-                    const uint32_t term = (uint32_t)(local_row % term_count);
-                    chunks[t].add_row(q_power_times_term_calc(q_index, q_exp, term, scratch));
-                }
+        const uint32_t low_count = basis[q_index];
+        flat_term_table kappa_times_low(low_count, term_count, (size_t)low_count * 2);
+        build_rows_parallel<calc_scratch>(kappa_times_low, low_count,
+            [this, q_index](size_t low, calc_scratch& scratch) -> const vector<uint32_t>& {
+                return kappa_times_low_calc(q_index, (uint32_t)low, scratch);
             });
-        }
-        for (auto& w : workers) w.join();
 
-        for (unsigned t = 0; t < num_threads; t++) {
-            const flat_term_table& chunk = chunks[t];
-            const uint64_t base = (uint64_t)q_power_times_term_table.index_data.size();
-            q_power_times_term_table.index_data.insert(q_power_times_term_table.index_data.end(),
-                chunk.index_data.begin(), chunk.index_data.end());
-            for (size_t k = 1; k < chunk.row_offsets.size(); k++) {
-                q_power_times_term_table.row_offsets.push_back(base + chunk.row_offsets[k]);
-            }
-        }
+        const uint32_t tc = term_count;
+        build_rows_parallel<calc_scratch>(q_power_times_term_table, level_row_count,
+            [this, q_index, tc, &kappa_times_low](size_t local_row, calc_scratch& scratch) -> const vector<uint32_t>& {
+                const uint16_t q_exp = (uint16_t)(1 + local_row / tc);
+                const uint32_t term = (uint32_t)(local_row % tc);
+                return q_power_times_term_calc(q_index, q_exp, term, kappa_times_low, scratch);
+            });
     }
 }
 
@@ -346,12 +397,40 @@ void impartial_term_algebra::accumulate_term_product(uint32_t x, uint32_t y) {
     } else {
         const uint32_t bi = basis[basis_search[y]];
         // 0 <= `y / bi` < some prime from `q_degrees`
-        const uint32_t row = (uint32_t)q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
+        const size_t row = q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
         q_power_times_term_table.for_each_set_bit_in_row(row, [&](uint32_t i) {
             accumulate_term_product(i, y % bi);
         });
         return;
     }
+}
+
+// Same recursion as accumulate_term_product, but appends the product's terms to `out` (a term
+// appearing an even number of times cancels; see xor_normalize) instead of flipping them in the
+// shared accumulator — so it's const and safe to run on several threads at once.
+void impartial_term_algebra::collect_term_product(uint32_t x, uint32_t y, vector<uint32_t>& out) const {
+    if (y == 0) {
+        out.push_back(x);
+        return;
+    }
+    const uint32_t bi = basis[basis_search[y]];
+    const size_t row = q_power_times_term_row(basis_search[y], (uint16_t)(y / bi), x);
+    q_power_times_term_table.for_each_set_bit_in_row(row, [&](uint32_t i) {
+        collect_term_product(i, y % bi, out);
+    });
+}
+
+// Sorts v and keeps the indices that occur an odd number of times: the XOR of its entries.
+static void xor_normalize(vector<uint32_t>& v) {
+    std::sort(v.begin(), v.end());
+    size_t w = 0;
+    for (size_t r = 0; r < v.size();) {
+        size_t e = r;
+        while (e < v.size() && v[e] == v[r]) e++;
+        if ((e - r) & 1) v[w++] = v[r];
+        r = e;
+    }
+    v.resize(w);
 }
 
 const vector<uint16_t>& impartial_term_algebra::get_q_components() const {
@@ -397,6 +476,45 @@ void impartial_term_algebra::square_with_table(term_array& a, bool need_bit_coun
     return;
 }
 
+// In-place a := a^2 for the long squaring loops (excess_power, degree, q_set_degree): on `pool`'s
+// threads when there is one (see sparse_apply_pool.hpp), else square_with_table. Like that
+// function, a's bit_count is only refreshed when need_bit_count is set.
+void impartial_term_algebra::square_step(term_array& a, bool need_bit_count, sparse_apply_pool* pool) {
+    if (!pool) {
+        square_with_table(a, need_bit_count);
+        return;
+    }
+    pool->apply(a, square_term_table, accumulator);
+    if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
+    a.swap(accumulator);
+}
+
+// x := (the linear map given by `table`)(x), using `accumulator` as the output buffer (then
+// swapped into x): on `pool`'s threads when there is one, else a serial scatter.
+template <typename Offset>
+static void apply_table_step(term_array& x, const flat_term_table_base<Offset>& table, term_array& accumulator,
+                             bool need_bit_count, sparse_apply_pool* pool) {
+    if (pool) {
+        pool->apply(x, table, accumulator);
+    } else {
+        accumulator.clear_all();
+        x.for_each_set_bit([&](uint32_t i) {
+            table.for_each_set_bit_in_row(i, [&](uint32_t idx) { accumulator.flip_no_count(idx); });
+        });
+    }
+    if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
+    x.swap(accumulator);
+}
+
+// A pool for this algebra's squaring loops, or null when the algebra is too small for threads to
+// pay off (or threading is disabled; see excess_power_thread_count).
+static std::unique_ptr<sparse_apply_pool> make_pool(uint32_t term_count) {
+    std::unique_ptr<sparse_apply_pool> pool;
+    const unsigned threads = excess_power_thread_count(term_array::words_for(term_count));
+    if (threads > 1) pool.reset(new sparse_apply_pool(threads, term_count));
+    return pool;
+}
+
 // a must already be sorted. need_bit_count skips the O(word_count) popcount scan when the
 // caller knows it won't read the result's bit_count (see square_with_table for the same idea).
 term_array impartial_term_algebra::square(const term_array& a, bool need_bit_count) {
@@ -431,7 +549,6 @@ term_array impartial_term_algebra::power(const term_array& a, const cpp_int& n) 
     return result;
 }
 
-//TODO optimize
 // a must already be sorted
 void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, term_array& res, uint16_t p, uint8_t excess_trying) {
     term_array result(term_count);
@@ -450,15 +567,32 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         vn[i] = bit_test(n, i);
     }
 
-    // Same reserve()-hint reasoning as square_term_table's — rows here scale with a.bit_count
-    // rather than a fixed constant, so the estimate follows suit (2x headroom).
-    flat_term_table term_times_a_table(term_count, term_count,
-        (size_t)term_count * std::max<uint32_t>(a.bit_count, 1) * 2);
-    term_array term_as_array(term_count);
-    for (uint32_t term = 0; term < term_count; term++) {
-        term_as_array.set(term);
-        term_times_a_table.add_row(multiply(term_as_array, a));
-        term_as_array.clear_bit(term);
+    // a's set-bit indices — needed to build the fused table below, to validate a resumed
+    // checkpoint against this exact trial, and to save one for whichever trial we end up running.
+    vector<uint32_t> alpha_terms;
+    a.for_each_set_bit([&](uint32_t idx) { alpha_terms.push_back(idx); });
+
+    // Fused table for the loop's "square, then multiply by a" steps: row t is a * t^2, the sum of
+    // s * j over the terms s of t^2 (square_term_table's row t) and j of a. One pass over x per
+    // such step instead of two (and one clear/swap/barrier round instead of two). Rows come out
+    // about as long as the two maps' rows combined (8.6 vs 4.3 + 2.0 for alpha(269), no
+    // cancellation), so a fused step does more flips but saves a pass: measured 3% faster
+    // single-threaded, more with threads. Rows are built sparsely (no term_count-sized bitset
+    // per row, which made this O(term_count^2)) and in parallel.
+    // Same reserve()-hint reasoning as square_term_table's: rows scale with a.bit_count.
+    flat_term_table square_times_a_table(term_count, term_count,
+        (size_t)term_count * std::max<uint32_t>(a.bit_count, 1) * 5);
+    {
+        struct row_scratch { vector<uint32_t> terms; };
+        build_rows_parallel<row_scratch>(square_times_a_table, term_count,
+            [this, &alpha_terms](size_t t, row_scratch& scratch) -> const vector<uint32_t>& {
+                scratch.terms.clear();
+                square_term_table.for_each_set_bit_in_row((uint32_t)t, [&](uint32_t sq) {
+                    for (uint32_t j : alpha_terms) collect_term_product(sq, j, scratch.terms);
+                });
+                xor_normalize(scratch.terms);
+                return scratch.terms;
+            });
     }
     {
         // Runs on calc_thread, concurrently with the paired log_thread's own cout writes
@@ -467,11 +601,6 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         std::lock_guard<std::mutex> lock(calc_trace::cout_mutex);
         cout << "Precomputed values done." << '\n';
     }
-
-    // a's set-bit indices — needed both to validate a resumed checkpoint against this exact
-    // trial (below) and to save one for whichever trial we end up running.
-    vector<uint32_t> alpha_terms;
-    a.for_each_set_bit([&](uint32_t idx) { alpha_terms.push_back(idx); });
 
     // Resume from a matching checkpoint if one is on disk for this prime. Every field is
     // compared against the trial actually being run — q_components/term_count/testpow/
@@ -500,6 +629,12 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
     while (!log_queue_.push({(unsigned)index, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }
+    // Both kinds of step in the loop below (squaring, and squaring then multiplying by a) apply a
+    // sparse linear map; for large algebras they're spread over all available cores (see
+    // sparse_apply_pool.hpp).
+    // The pool's threads exist (spinning) only for the duration of this loop.
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count);
+
     time_t last_push_time = time(nullptr);
     while (ip1 > 0) {
         const bool is_last = (ip1 == 1);
@@ -517,16 +652,10 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
             due = now - last_push_time >= PROGRESS_LOG_SECONDS;
         }
         const bool need_bit_count = is_last || due;
-        square_with_table(result, need_bit_count);
         if (vn[ip1-1]) {
-            accumulator.clear_all();
-            result.for_each_set_bit([&](uint32_t i) {
-                term_times_a_table.for_each_set_bit_in_row(i, [&](uint32_t idx) {
-                    accumulator.flip_no_count(idx);
-                });
-            });
-            if (need_bit_count) accumulator.bit_count = accumulator.recompute_bit_count();
-            result.swap(accumulator);
+            apply_table_step(result, square_times_a_table, accumulator, need_bit_count, pool.get());
+        } else {
+            square_step(result, need_bit_count, pool.get());
         }
         index++;
         if (due) { // Send progress update
@@ -551,6 +680,7 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
         }
         ip1--;
     }
+    pool.reset(); // stop the spinning workers before handing back to the caller
     while (!log_queue_.push({msbnp1, msbnp1, a.bit_count, result.bit_count})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
     }
@@ -566,10 +696,11 @@ void impartial_term_algebra::excess_power(const term_array&a, const cpp_int& n, 
 
 // a must already be sorted
 uint32_t impartial_term_algebra::degree(const term_array& a) {
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count);
     term_array respow = square(a, false); // bit_count is never read here
     uint32_t result = 1;
     while (respow != a) {
-        respow = square(respow, false);
+        square_step(respow, false, pool.get());
         result++;
     }
     return result;
@@ -577,6 +708,7 @@ uint32_t impartial_term_algebra::degree(const term_array& a) {
 
 // a must already be sorted
 void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
+    std::unique_ptr<sparse_apply_pool> pool = make_pool(term_count); // see excess_power
     term_array respow = square(a, true); // logged unconditionally right after
     uint32_t result = 1;
     constexpr unsigned MASK = ((unsigned)1 << PUSH_INTERVAL) - 1; // only check the wall clock when first PUSH_INTERVAL bits are off
@@ -595,7 +727,7 @@ void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
             now = time(nullptr);
             due = now - last_push_time >= PROGRESS_LOG_SECONDS;
         }
-        respow = square(respow, due);
+        square_step(respow, due, pool.get());
         result++;
         if (due) { // Send progress update
             last_push_time = now;
@@ -607,6 +739,7 @@ void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
     // The loop's last squaring may not have refreshed bit_count (it's not known to be the last
     // iteration in advance, since the loop ends on a data-dependent condition) — this final log
     // line needs it accurate regardless.
+    pool.reset(); // stop the spinning workers before handing back to the caller
     respow.bit_count = respow.recompute_bit_count();
     while (!log_queue_.push({result, result, respow.bit_count, 0})) {
         std::this_thread::sleep_for(std::chrono::microseconds(10));
