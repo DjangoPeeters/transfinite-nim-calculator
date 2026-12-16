@@ -36,6 +36,10 @@ If you're running this on a server with a wall-time cap (e.g. a 72-hour job limi
 ./bin/main logs alphas 3000000 nth_prime 40
 ```
 
+For large algebras, the squaring loop at the heart of the excess calculation runs on all CPU cores the process may use (for a batch job: the cores it was given). Set `EXCESS_POWER_THREADS` to use fewer, e.g. `EXCESS_POWER_THREADS=4 ./bin/main logs alpha 269`; `EXCESS_POWER_THREADS=1` runs single-threaded.
+
+Memory, not the exponent, is often what limits a batch job: an algebra needs about 16 bytes × its exponent × the sum of (l − 1) over its components (l the prime of each component), so one large component makes it explode (alpha(7027) needs about 52 GB at exponent 2.7 million, alpha(10883) about 259 GB at 3 million). Set `MAX_MEMORY_GB` to the job's memory so primes that won't fit are skipped (`Skipping 10883 (excess(10883) needs 258.8 GB)`) instead of the job being killed, e.g. `MAX_MEMORY_GB=70 ./bin/main logs alphas 3000000`. The estimate is slightly conservative, about 3–9% above measured peaks.
+
 You can also let the program calculate a specific alpha(p), for example:
 ```
 ./bin/main logs alpha 47
@@ -48,7 +52,14 @@ There's also the option to just leave this information out. In this case, the pr
 ```
 ./bin/main logs alpha
 ```
-IMPORTANT NOTE: the current implementation only works for primes smaller than 12289, the 1470-th prime. (This is because the Q-set of 12289 would be {2048, 3}, and this leads to a finite summand not fitting in a `uint256_t`.)
+`alpha` uses the same default size limit (1000000) as `alphas`. To raise it, put the limit after the prime (write `next` for the first unknown prime):
+```
+./bin/main logs alpha 11909 2100000
+```
+```
+./bin/main logs alpha next 2100000
+```
+IMPORTANT NOTE: the current implementation only works for primes smaller than 12289, the 1470-th prime. (This is because the Q-set of 12289 would be {2048, 3}, and this leads to a finite summand not fitting in a `uint256_t`.) `alphas` stops before 12289, and `alpha` refuses primes from 12289 on.
 
 Last but not least, you can convert the stored Lenstra excess (inside `logs/excess_records.txt`) to an a-file for OEIS:
 ```
@@ -76,5 +87,19 @@ Beyond computing individual alpha(p) values, you can evaluate ordinal/nimber ari
 Large enough nim-multiplications/-powers will compute alpha(p) values on demand behind the scenes, same as the `alpha`/`alphas` commands, and are subject to the same prime-size limitation noted above.
 
 A bare (unparenthesized) exponent after `w^` can only be `w` itself or a plain integer, since exponentiation binds tighter than `+`/`*` — anything more needs explicit parentheses, e.g. `w^(w*2)` or `w^(w^2 + 3)`.
+
+## Testing and benchmarking
+
+The unit tests (`test/test.cpp`) build and run with:
+```
+make test && ./bin/main_test
+```
+Each test works in a fresh directory under `test_logs/`, so nothing is read from your `logs/` cache.
+
+To compare the speed of two builds (e.g. `main` against a change), `scripts/bench_ab.py` times `alpha P` for both, interleaving the runs, on a copy of `logs/` in which only P's own results are forgotten. It also checks that each run reproduces the recorded alpha(P):
+```
+scripts/bench_ab.py old_main bin/main 269 --rounds 3
+```
+Timings on a laptop or VM vary by several percent between identical runs, so trust a difference only if it holds across rounds.
 
 That's it!

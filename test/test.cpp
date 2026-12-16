@@ -1,9 +1,12 @@
 #include "acutest.h"
+#include "../src/alpha_calc/calc_trace.hpp"
 #include "../src/alpha_calc/calculation_logger.hpp"
 #include "../src/alpha_calc/constants.hpp"
+#include "../src/alpha_calc/excess_power_checkpoint.hpp"
 #include "../src/alpha_calc/impartial_term_algebra.hpp"
 #include "../src/alpha_calc/important_funcs.hpp"
 #include "../src/alpha_calc/ring_buffer_queue.hpp"
+#include "../src/alpha_calc/sparse_apply_pool.hpp"
 #include "../src/number_theory/nt_funcs.hpp"
 #include "../src/number_theory/prime_generator.hpp"
 #include "../src/www_nim_calc/fin_nim.hpp"
@@ -15,11 +18,13 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <random>
 #include <string>
 #include <utility>
 #include <vector>
+#include <unistd.h> // truncate
 
 using namespace prime_generator;
 using namespace fin_nim;
@@ -252,6 +257,43 @@ void test_important_funcs(void) {
     remove_logs_dir(logs_dir);
 }
 
+// The memory guard: algebra_memory_estimate() and MAX_MEMORY_BYTES.
+void test_memory_limit(void) {
+    // alpha(653)'s algebra: term_count 2*2*3*3*3*3*163 = 52812, and sum(l - 1) over the components
+    // 1+1+2+2+2+2+162 = 172 rows of q_power_times_term_table per term. Measured peak: 144 MB.
+    const vector<uint16_t> comps653{2, 4, 3, 9, 27, 81, 163};
+    const uint64_t est = algebra_memory_estimate(comps653);
+    TEST_CHECK_(est == 16ull * 52812 * 172 + 64ull * 52812, "estimate %llu", (unsigned long long)est);
+    TEST_CHECK_(est > 120000000ull && est < 180000000ull, "estimate %llu near the measured 144 MB",
+                (unsigned long long)est);
+    // Order and duplicates don't matter (callers pass merged, possibly repeated component lists).
+    TEST_CHECK(algebra_memory_estimate({163, 81, 2, 27, 4, 9, 3, 2, 4}) == est);
+    // alpha(7109)'s algebra: 1818 * 2366964 rows, past 2^32 -- the estimate must not wrap.
+    TEST_CHECK(algebra_memory_estimate({2, 4, 3, 9, 37, 1777}) > 16ull * 4294967296ull);
+
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+    const uint64_t saved = MAX_MEMORY_BYTES;
+
+    // Over the budget: excess(7) fails, at its first algebra (excess(3)'s, on the way), as an
+    // own-limit failure reported in GB...
+    MAX_MEMORY_BYTES = 1;
+    calc_trace::reset_own_limit_failure();
+    const excess_return over = excess(7);
+    TEST_CHECK(over.failed);
+    const std::string why = calc_trace::last_own_limit_failure();
+    TEST_CHECK_(why == "excess(3) needs 0.0 GB", "failure description: %s", why.c_str());
+
+    // ...and isn't cached as a failure: with the budget lifted it computes normally.
+    MAX_MEMORY_BYTES = 0;
+    const excess_return ok = excess(7);
+    TEST_CHECK(!ok.failed);
+    TEST_CHECK(ok.result == 1);
+
+    MAX_MEMORY_BYTES = saved;
+    remove_logs_dir(logs_dir);
+}
+
 // --- impartial_term_algebra checks ---------------------------------------------------------
 
 static term_array alg_add(const term_array& a, const term_array& b) {
@@ -359,6 +401,323 @@ void test_impartial_term_algebra(void) {
     remove_logs_dir(logs_dir);
 }
 
+// --- excess_power checks ---------------------------------------------------------------------
+
+// excess_power(a, n). Nothing drains the algebra's log queue in these tests: each call pushes only
+// a handful of progress records, far below the ring size, so no logger thread is needed.
+static term_array run_excess_power(impartial_term_algebra& algebra, const term_array& a, const cpp_int& n,
+                                   uint16_t p, uint8_t excess_trying) {
+    term_array res;
+    algebra.excess_power(a, n, res, p, excess_trying);
+    return res;
+}
+
+static bool file_exists(const std::string& path) {
+    std::ifstream f(path);
+    return f.good();
+}
+
+// excess_power (the hot, table-driven square-and-multiply loop) agrees with the plain power().
+void test_excess_power(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    // {components, sampled bases, random exponents}: power() is the slow reference here (a full
+    // general multiply per set exponent bit), so the T = 684 algebra only gets the
+    // exponents excess() actually uses.
+    struct excess_case { vector<uint16_t> components; unsigned samples; int random_exponents; };
+    const vector<excess_case> cases{
+        {{2, 4, 3, 5}, 4, 4}, {{2, 3, 7}, 4, 4}, {{2, 4, 8, 16}, 4, 4}, {{2, 4, 3, 9, 19}, 1, 0}};
+    for (const excess_case& ec : cases) {
+        ring_buffer_calculation_queue log_queue;
+        std::atomic<bool> calculation_done{false};
+        vector<uint16_t> comps = ec.components; // the constructor takes a mutable reference
+        impartial_term_algebra algebra(log_queue, calculation_done, comps);
+        const uint32_t T = algebra.get_term_count();
+        TEST_ASSERT(T != 0);
+        const cpp_int order = (cpp_int(1) << T) - 1;
+        std::mt19937 rng(777u + T);
+
+        vector<cpp_int> exponents{0, 1, 2, 3};
+        if (ec.random_exponents > 0) { exponents.push_back(order); exponents.push_back(order + 1); }
+        for (uint32_t p : {3u, 5u, 7u, 17u, 257u, 524287u}) { // 2^19 - 1 divides 2^684 - 1
+            if (order % p == 0) exponents.push_back(order / p); // the exponents excess() really uses
+        }
+        for (int k = 0; k < ec.random_exponents; k++) { // random exponents of up to 2T bits
+            cpp_int n = 0;
+            for (uint32_t b = 0; b < 2 * T; b += 32) n = (n << 32) | cpp_int(rng());
+            exponents.push_back(n);
+        }
+
+        vector<term_array> bases, expected; // expected[s * |exponents| + e] = bases[s]^exponents[e]
+        for (unsigned s = 0; s < ec.samples; s++) {
+            bases.push_back(alg_random(T, rng, 1 + T / 4));
+            for (const cpp_int& n : exponents) {
+                expected.push_back(algebra.power(bases.back(), n));
+                TEST_CHECK_(alg_eq(run_excess_power(algebra, bases.back(), n, 3, 0), expected.back()),
+                            "excess_power == power, T=%u, n has %u bits", (unsigned)T,
+                            n.is_zero() ? 0u : (unsigned)msb(n) + 1);
+            }
+        }
+        // No checkpoint is left behind once a trial finishes.
+        TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(3)));
+
+        // Same with the multi-threaded loop forced on (these algebras are far below the size
+        // where excess_power would choose it by itself).
+        const uint32_t saved_min_words = PARALLEL_MIN_WORDS;
+        const unsigned saved_threads = EXCESS_POWER_THREADS;
+        const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
+        PARALLEL_MIN_WORDS = 0;
+        PARALLEL_MIN_BITS = 0;
+        EXCESS_POWER_THREADS = 4;
+        for (size_t s = 0; s < bases.size(); s++) {
+            for (size_t e = 0; e < exponents.size(); e++) {
+                TEST_CHECK_(alg_eq(run_excess_power(algebra, bases[s], exponents[e], 3, 0),
+                                   expected[s * exponents.size() + e]),
+                            "threaded excess_power == power, T=%u", (unsigned)T);
+            }
+        }
+        PARALLEL_MIN_WORDS = saved_min_words;
+        PARALLEL_MIN_BITS = saved_min_bits;
+        EXCESS_POWER_THREADS = saved_threads;
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
+// sparse_apply_pool computes the same table application as the serial scatter loop, for every
+// thread count, on a random sparse table large enough to have many scatter blocks.
+void test_sparse_apply_pool(void) {
+    std::mt19937 rng(99u);
+    for (uint32_t T : {1u, 64u, 700u, 5000u, 20011u}) {
+        flat_term_table table(T, T);
+        for (uint32_t row = 0; row < T; row++) {
+            term_array bits(T);
+            const unsigned len = rng() % 12; // includes empty rows
+            for (unsigned k = 0; k < len; k++) bits.flip(rng() % T);
+            table.add_row(bits);
+        }
+        for (int sample = 0; sample < 3; sample++) {
+            term_array x(T);
+            const uint32_t set = sample == 0 ? T : 1 + rng() % T; // sample 0: every bit set
+            for (uint32_t k = 0; k < set; k++) {
+                if (sample == 0) x.set(k); else x.flip(rng() % T);
+            }
+            term_array expected(T);
+            x.for_each_set_bit([&](uint32_t i) {
+                table.for_each_set_bit_in_row(i, [&](uint32_t idx) { expected.flip_no_count(idx); });
+            });
+            const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
+            for (uint32_t min_bits : {0u, 64u, saved_min_bits}) { // threaded / either / mostly serial
+                PARALLEL_MIN_BITS = min_bits;
+                for (unsigned threads = 1; threads <= 7; threads++) {
+                    sparse_apply_pool pool(threads, T);
+                    term_array out(T);
+                    for (int rep = 0; rep < 3; rep++) { // reuse: no state leaks between applications
+                        pool.apply(x, table, out);
+                        TEST_CHECK_(alg_eq(out, expected), "T=%u threads=%u min_bits=%u rep=%d",
+                                    (unsigned)T, threads, (unsigned)min_bits, rep);
+                    }
+                }
+            }
+            PARALLEL_MIN_BITS = saved_min_bits;
+        }
+    }
+}
+
+// The multi-threaded table builds (q_power_times_term_table's levels, excess_power's fused table)
+// give the same algebra as the single-threaded ones: an algebra built with threads forced on
+// agrees with a serially built one on products, squares and excess_power.
+void test_parallel_construction(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    const vector<vector<uint16_t>> algebras{{2, 4, 3, 5}, {2, 3, 7}, {2, 4, 8, 16}, {2, 4, 3, 9, 19}};
+    for (const auto& components : algebras) {
+        ring_buffer_calculation_queue log_queue_s, log_queue_p;
+        std::atomic<bool> done_s{false}, done_p{false};
+        vector<uint16_t> comps_s = components, comps_p = components;
+        impartial_term_algebra serial(log_queue_s, done_s, comps_s);
+
+        const uint32_t saved_min_rows = PARALLEL_MIN_ROWS;
+        PARALLEL_MIN_ROWS = 0;
+        impartial_term_algebra parallel(log_queue_p, done_p, comps_p);
+        const uint32_t T = serial.get_term_count();
+        TEST_ASSERT(T != 0 && parallel.get_term_count() == T);
+        std::mt19937 rng(2024u + T);
+
+        for (int s = 0; s < 6; s++) {
+            const term_array x = alg_random(T, rng, 1 + T / 3);
+            const term_array y = alg_random(T, rng, 1 + T / 3);
+            TEST_CHECK_(alg_eq(serial.multiply(x, y), parallel.multiply(x, y)), "multiply, T=%u", (unsigned)T);
+            TEST_CHECK_(alg_eq(serial.square(x, false), parallel.square(x, false)), "square, T=%u", (unsigned)T);
+        }
+        // excess_power builds its fused table with threads too (still forced on here).
+        const term_array a = alg_random(T, rng, 1 + T / 4);
+        const cpp_int order = (cpp_int(1) << T) - 1;
+        const vector<cpp_int> exps{cpp_int(5), cpp_int(order / 3), order};
+        for (const cpp_int& n : exps) {
+            term_array rs, rp;
+            serial.excess_power(a, n, rs, 3, 0);
+            parallel.excess_power(a, n, rp, 3, 0);
+            TEST_CHECK_(alg_eq(rs, rp), "excess_power, T=%u", (unsigned)T);
+        }
+        PARALLEL_MIN_ROWS = saved_min_rows;
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
+// degree() and q_set_degree() (the other two squaring loops) give the true degree of a over F_2 —
+// the least d with a^(2^d) = a, checked with power() — both serially and with threads forced on.
+void test_degree(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    const vector<vector<uint16_t>> algebras{{2, 4, 3, 5}, {2, 3, 7}, {2, 4, 8, 16}, {2, 4, 3, 9, 19}};
+    for (const auto& components : algebras) {
+        ring_buffer_calculation_queue log_queue;
+        std::atomic<bool> calculation_done{false};
+        vector<uint16_t> comps = components;
+        impartial_term_algebra algebra(log_queue, calculation_done, comps);
+        const uint32_t T = algebra.get_term_count();
+        TEST_ASSERT(T != 0);
+        std::mt19937 rng(31u + T);
+
+        vector<term_array> elements;
+        elements.push_back(alg_one(T)); // degree 1
+        for (size_t i = 0; i < comps.size(); i++) { // the generators kappa(q)
+            term_array k(T);
+            k.set(algebra.get_basis()[i]);
+            k.bit_count = 1;
+            elements.push_back(k);
+        }
+        for (int s = 0; s < 3; s++) {
+            term_array r = alg_random(T, rng, 1 + T / 4);
+            r.bit_count = r.recompute_bit_count();
+            elements.push_back(r);
+        }
+
+        for (const term_array& a : elements) {
+            if (alg_is_zero(a)) continue;
+            const uint32_t d = algebra.degree(a);
+            TEST_CHECK_(T % d == 0, "degree %u divides T=%u", (unsigned)d, (unsigned)T);
+            TEST_CHECK(alg_eq(algebra.power(a, cpp_int(1) << d), a));
+            for (uint32_t e = 1; e < d; e++) { // and no smaller one works (proper divisors suffice)
+                if (d % e == 0) TEST_CHECK(!alg_eq(algebra.power(a, cpp_int(1) << e), a));
+            }
+
+            const uint32_t saved_min_words = PARALLEL_MIN_WORDS;
+            const uint32_t saved_min_bits = PARALLEL_MIN_BITS;
+            const unsigned saved_threads = EXCESS_POWER_THREADS;
+            for (int threaded = 0; threaded < 2; threaded++) {
+                PARALLEL_MIN_WORDS = threaded ? 0 : saved_min_words;
+                PARALLEL_MIN_BITS = threaded ? 0 : saved_min_bits;
+                EXCESS_POWER_THREADS = threaded ? 4 : 1;
+                TEST_CHECK_(algebra.degree(a) == d, "degree, T=%u threaded=%d", (unsigned)T, threaded);
+                uint32_t qd = 0;
+                algebra.q_set_degree(a, qd);
+                TEST_CHECK_(qd == d, "q_set_degree, T=%u threaded=%d", (unsigned)T, threaded);
+            }
+            PARALLEL_MIN_WORDS = saved_min_words;
+            PARALLEL_MIN_BITS = saved_min_bits;
+            EXCESS_POWER_THREADS = saved_threads;
+        }
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
+// A checkpoint on disk is resumed from when (and only when) it matches the trial exactly.
+void test_excess_power_checkpoint(void) {
+    logs_dir = fresh_logs_dir();
+    important_funcs::init();
+
+    vector<uint16_t> components{2, 4, 3, 9, 19};
+    ring_buffer_calculation_queue log_queue;
+    std::atomic<bool> calculation_done{false};
+    impartial_term_algebra algebra(log_queue, calculation_done, components);
+    const uint32_t T = algebra.get_term_count();
+    TEST_ASSERT(T != 0);
+    const uint16_t p = 19;
+    const uint8_t excess_trying = 4;
+    std::mt19937 rng(4242u);
+
+    term_array a(T);
+    a.set(0); // 1 + kappa: never 0 or 1, so distinct exponents below give distinct powers
+    a.set(algebra.get_basis()[1]);
+    a.bit_count = a.recompute_bit_count();
+    cpp_int n = 0;
+    for (uint32_t b = 0; b < T; b += 32) n = (n << 32) | cpp_int(rng());
+    n |= cpp_int(1) << (T - 1); // exactly T bits
+    const size_t bits = (size_t)msb(n) + 1;
+    const term_array expected = algebra.power(a, n);
+
+    // A checkpoint "after the top bits - ip1 bits of n" holds a^(n >> ip1). Plant a deliberately
+    // different value, a^((n >> ip1) ^ 1), so the result proves the loop really resumed from the
+    // file: it must come out as a^(n ^ (1 << ip1)), not a^n.
+    const size_t ip1 = bits / 2;
+    auto make_ckpt = [&]() {
+        excess_power_checkpoint c;
+        c.p = p;
+        c.excess_trying = excess_trying;
+        c.q_components = algebra.get_q_components();
+        c.term_count = T;
+        c.testpow = n;
+        a.for_each_set_bit([&](uint32_t idx) { c.alpha_terms.push_back(idx); });
+        c.ip1 = ip1;
+        c.result = algebra.power(a, (n >> ip1) ^ 1);
+        return c;
+    };
+    const term_array tampered = algebra.power(a, n ^ (cpp_int(1) << ip1));
+    TEST_ASSERT(!alg_eq(tampered, expected));
+
+    // Round trip through the file.
+    {
+        const excess_power_checkpoint c = make_ckpt();
+        c.save();
+        excess_power_checkpoint loaded;
+        TEST_ASSERT(excess_power_checkpoint::try_load(p, loaded));
+        TEST_CHECK(loaded.p == p && loaded.excess_trying == excess_trying);
+        TEST_CHECK(loaded.q_components == c.q_components && loaded.term_count == T);
+        TEST_CHECK(loaded.testpow == n && loaded.alpha_terms == c.alpha_terms && loaded.ip1 == ip1);
+        TEST_CHECK(alg_eq(loaded.result, c.result));
+        excess_power_checkpoint other;
+        TEST_CHECK(!excess_power_checkpoint::try_load(p + 4, other)); // no file for 23
+    }
+
+    // Matching checkpoint: resumed, and removed afterwards.
+    TEST_CHECK(alg_eq(run_excess_power(algebra, a, n, p, excess_trying), tampered));
+    TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(p)));
+
+    // Any mismatch: ignored, computed from scratch.
+    for (int field = 0; field < 4; field++) {
+        excess_power_checkpoint c = make_ckpt();
+        cpp_int run_n = n;
+        uint8_t run_excess = excess_trying;
+        if (field == 0) run_excess = excess_trying + 1;      // a different trial of excess(p)
+        if (field == 1) { c.testpow = n + 2; }               // a different exponent
+        if (field == 2) { c.alpha_terms.push_back(1); }      // a different base
+        if (field == 3) { c.ip1 = bits + 1; }                // out of range position
+        c.save();
+        TEST_CHECK_(alg_eq(run_excess_power(algebra, a, run_n, p, run_excess), expected),
+                    "mismatched checkpoint (field %d) ignored", field);
+        TEST_CHECK(!file_exists(excess_power_checkpoint::file_path(p)));
+    }
+
+    // A truncated file is treated as no checkpoint.
+    {
+        make_ckpt().save();
+        const std::string path = excess_power_checkpoint::file_path(p);
+        TEST_ASSERT(truncate(path.c_str(), 20) == 0);
+        excess_power_checkpoint loaded;
+        TEST_CHECK(!excess_power_checkpoint::try_load(p, loaded));
+        TEST_CHECK(alg_eq(run_excess_power(algebra, a, n, p, excess_trying), expected));
+    }
+
+    remove_logs_dir(logs_dir);
+}
+
 // should we constants.hpp, calculation_logger.hpp, ring_buffer_queue.hpp?
 
 TEST_LIST = {
@@ -372,5 +731,11 @@ TEST_LIST = {
     { "test nimbers below w^(w^w)", test_www_nim },
     { "test important functions", test_important_funcs },
     { "test impartial term algebra", test_impartial_term_algebra },
+    { "test sparse apply pool", test_sparse_apply_pool },
+    { "test excess power", test_excess_power },
+    { "test degree", test_degree },
+    { "test parallel construction", test_parallel_construction },
+    { "test excess power checkpoint", test_excess_power_checkpoint },
+    { "test memory limit", test_memory_limit },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };

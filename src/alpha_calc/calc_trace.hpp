@@ -84,6 +84,10 @@ namespace calc_trace {
     // last_own_limit_failure() — see reset_own_limit_failure() below.
     void log_own_limit_failure(const std::string& what, uint32_t term_count_needed, uint32_t max_term_count);
 
+    // Same, for the memory limit: `what`'s algebra would need about `bytes_needed` bytes, more than
+    // MAX_MEMORY_GB allows. Recorded as last_own_limit_failure() too.
+    void log_memory_limit_failure(const std::string& what, uint64_t bytes_needed, uint64_t max_bytes);
+
     // `what`'s value was already known — read from a cache instead of (re)computed. Dropped
     // under CALC_TRACE_QUIET.
     void log_cached(const std::string& what, const std::string& value);
@@ -94,7 +98,8 @@ namespace calc_trace {
     void reset_own_limit_failure();
 
     // Describes whichever log_own_limit_failure() call was the most recent since the last
-    // reset_own_limit_failure() on this thread — e.g. "kappa_set(69) needs exponent 5060" —
+    // reset_own_limit_failure() on this thread — e.g. "kappa_set(69) needs exponent 5060" or
+    // "excess(7027) needs 52.3 GB" —
     // or an empty string if none was recorded (this computation hasn't failed that way, e.g.
     // it's still running or hasn't hit the size limit anywhere in its dependency chain).
     std::string last_own_limit_failure();
