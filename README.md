@@ -10,6 +10,10 @@ This project is licensed under the GNU General Public License v3.0. See the [LIC
 
 Django Peeters
 
+## Building
+
+Needs a C++11 compiler, Boost (header-only multiprecision) and NTL with gf2x and GMP, e.g. on Debian/Ubuntu `apt install libboost-dev libntl-dev libgf2x-dev libgmp-dev`. Then run `make`.
+
 ## Usage
 
 Currently, there is support for nim-addition, nim-multiplication and nim-powers. This also (necessarily) includes calculating Lenstra excess and converting the results to an a-file and a b-file for the [OEIS](https://oeis.org/A380496), needing the most time and space in the calculation and the programming itself. When calculating Lenstra excess, some other values are calculated as well (Q-sets, the nimbers alpha(p), degree of kappa(p)). Following are some examples of these features.
@@ -39,6 +43,8 @@ If you're running this on a server with a wall-time cap (e.g. a 72-hour job limi
 For large algebras, the squaring loop at the heart of the excess calculation runs on all CPU cores the process may use (for a batch job: the cores it was given). Set `EXCESS_POWER_THREADS` to use fewer, e.g. `EXCESS_POWER_THREADS=4 ./bin/main logs alpha 269`; `EXCESS_POWER_THREADS=1` runs single-threaded.
 
 Memory, not the exponent, is often what limits a batch job: an algebra needs about 16 bytes × its exponent × the sum of (l − 1) over its components (l the prime of each component), so one large component makes it explode (alpha(7027) needs about 52 GB at exponent 2.7 million, alpha(10883) about 259 GB at 3 million). Set `MAX_MEMORY_GB` to the job's memory so primes that won't fit are skipped (`Skipping 10883 (excess(10883) needs 258.8 GB)`) instead of the job being killed, e.g. `MAX_MEMORY_GB=70 ./bin/main logs alphas 3000000`. The estimate is slightly conservative, about 3–9% above measured peaks.
+
+Excess has a fast path, the Kummer lift (`src/kummer_lift`). Let q be the largest odd prime power in the Q-set. When the rest of the candidate splits off from q (the lift applies to about a third of the hardest primes), each candidate is tested through its norm down to GF(2^f(p)). Only a field of degree d/q is built, as an ordinary finite field (NTL), instead of the term algebra of degree d. This is typically hundreds of times faster on large fields: for example, excess(983) at degree 1.4 million takes about 20 s. When the lift does not apply, or when a field exceeds `NIM_LIFT_MAX_K` (default 60000) or `NIM_LIFT_MAX_D` (default 10^8), the term-algebra search runs as before. Set `NIM_NO_LIFT=1` to always use the term algebra, for example to cross-check results.
 
 You can also let the program calculate a specific alpha(p), for example:
 ```

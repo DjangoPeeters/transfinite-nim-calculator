@@ -6,6 +6,7 @@
 #include "calc_trace.hpp"
 #include "../number_theory/nt_funcs.hpp"
 #include "../misc.hpp"
+#include "../kummer_lift/kummer_lift.hpp"
 
 #include <cstdint>
 #include <cstdlib>
@@ -530,6 +531,44 @@ namespace important_funcs {
             excess1 = 4;
         } else if (q_set1.size() == 1 && (q_set1[0] & 1) != 0) {
             excess1 = 1;
+        }
+
+        // Fast path: the Kummer lift (src/kummer_lift) tests each candidate through its norm to
+        // GF(2^f), building only a field of degree d/q. It returns -1 when it does not apply (the
+        // top prime power of Q(f) does not split off, the field is over the limits, or a needed
+        // value is unavailable); then the term-algebra search below runs as before.
+        // NIM_NO_LIFT=1 disables it.
+        if (kummer_lift::enabled()) {
+            kummer_lift::providers pr;
+            pr.q_set = [](uint16_t r, vector<uint16_t>& out) {
+                const auto res = q_set(r);
+                if (res.first != 0) return false;
+                out = res.second;
+                return true;
+            };
+            pr.excess = [](uint16_t r, uint8_t& out) {
+                const excess_return res = excess(r);
+                if (res.failed) return false;
+                out = res.result;
+                return true;
+            };
+            uint8_t m = excess1;
+            while (true) {
+                string info;
+                const int t = kummer_lift::test(p, m, pr, &info);
+                calc_trace::log(what + ": candidate " + to_string((unsigned)m) + ": " + info
+                    + (t < 0 ? "" : (t == 1 ? " -> not a p-th power" : " -> p-th power")));
+                if (t < 0) break;
+                if (t == 1) {
+                    cache_excess(p, m);
+                    excess_return r;
+                    r.failed = false;
+                    r.result = m;
+                    r.used_cache = false;
+                    return r;
+                }
+                m++;
+            }
         }
 
         bool done = false;

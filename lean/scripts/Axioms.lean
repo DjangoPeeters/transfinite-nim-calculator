@@ -168,3 +168,17 @@ open TransfiniteNim
 #print axioms isPthPower_frob_shift
 #print axioms cand_status_frob
 #print axioms nuH_three_torus
+#print axioms exists_four_pow
+#print axioms excess_gap_two_mul_three_pow
+#print axioms excess_gap_four_mul_three_pow
+#print axioms excess_ne_one_fermat
+#print axioms excess_even_fermat
+#print axioms degKappaH_dvd_of_alphaClosed
+#print axioms mem_kappaSet_of_not_dvd
+#print axioms alphaClosed_deg_alpha
+#print axioms alphaClosed_degKappaH
+#print axioms degKappaH_eq_alphaClosure
+#print axioms mem_kappaSet_iff
+#print axioms degKappaH_eq_alphaHull
+#print axioms deg_alpha_dvd_iff
+#print axioms degKappaH_dvd_iff
