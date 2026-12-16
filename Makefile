@@ -7,6 +7,7 @@ SOURCES = src/alpha_calc/calc_trace.cpp \
 		  src/alpha_calc/important_funcs.cpp \
 		  src/alpha_calc/ring_buffer_queue.cpp \
 		  src/alpha_calc/sparse_apply_pool.cpp \
+		  src/kummer_lift/kummer_lift.cpp \
 		  src/number_theory/nt_funcs.cpp \
 		  src/number_theory/prime_generator.cpp \
 		  src/www_nim_calc/fin_nim.cpp \
@@ -27,6 +28,8 @@ TARGET = bin/main
 
 CXX = g++
 CXXFLAGS = -std=c++11 -Wall -Wextra -pthread
+# NTL (with gf2x and GMP) is used by the Kummer-lift excess test (src/kummer_lift)
+LDLIBS = -lntl -lgf2x -lgmp
 # Separate targets for release and profiling
 RELEASE_FLAGS = -O3 -DNDEBUG -mpopcnt
 DEBUG_FLAGS = -fsanitize=address -g -O0 -DDEBUG
@@ -67,7 +70,7 @@ obj/test:
 
 # Release build
 $(TARGET): $(OBJECTS) | bin
-	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) $(OBJECTS) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(RELEASE_FLAGS) $(OBJECTS) -o $(TARGET) $(LDLIBS)
 
 # Release object files
 obj/%.o: src/%.cpp | obj
@@ -76,7 +79,7 @@ obj/%.o: src/%.cpp | obj
 
 # Debug build
 $(TARGET)_debug: $(DEBUG_OBJECTS) | bin
-	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) $(DEBUG_OBJECTS) -o $(TARGET)_debug
+	$(CXX) $(CXXFLAGS) $(DEBUG_FLAGS) $(DEBUG_OBJECTS) -o $(TARGET)_debug $(LDLIBS)
 
 # Debug object files
 obj/debug/%.o: src/%.cpp | obj/debug
@@ -85,7 +88,7 @@ obj/debug/%.o: src/%.cpp | obj/debug
 
 # Profile build
 $(TARGET)_prof: $(PROF_OBJECTS) | bin
-	$(CXX) $(CXXFLAGS) $(PROFILE_FLAGS) $(PROF_OBJECTS) -o $(TARGET)_prof
+	$(CXX) $(CXXFLAGS) $(PROFILE_FLAGS) $(PROF_OBJECTS) -o $(TARGET)_prof $(LDLIBS)
 
 # Profile object files
 obj/prof/%.o: src/%.cpp | obj/prof
@@ -94,7 +97,7 @@ obj/prof/%.o: src/%.cpp | obj/prof
 
 # perf build
 $(TARGET)_perf: $(PERF_OBJECTS) | bin
-	$(CXX) $(CXXFLAGS) $(PERF_FLAGS) $(PERF_OBJECTS) -o $(TARGET)_perf
+	$(CXX) $(CXXFLAGS) $(PERF_FLAGS) $(PERF_OBJECTS) -o $(TARGET)_perf $(LDLIBS)
 
 # perf object files
 obj/perf/%.o: src/%.cpp | obj/perf
@@ -103,7 +106,7 @@ obj/perf/%.o: src/%.cpp | obj/perf
 
 # Test build
 $(TARGET)_test: $(OBJECTS) $(TEST_OBJECTS) | bin
-	$(CXX) $(CXXFLAGS) $(TEST_FLAGS) $(TEST_OBJECTS) $(subst obj/main.o,,$(OBJECTS)) -o $(TARGET)_test
+	$(CXX) $(CXXFLAGS) $(TEST_FLAGS) $(TEST_OBJECTS) $(subst obj/main.o,,$(OBJECTS)) -o $(TARGET)_test $(LDLIBS)
 
 # Test object files
 obj/test/%.o: test/%.cpp | obj/test
