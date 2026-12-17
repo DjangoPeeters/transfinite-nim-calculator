@@ -170,6 +170,8 @@ open TransfiniteNim
 #print axioms nuH_three_torus
 #print axioms nuH_three_torus_ne_one
 #print axioms excess_eq_one_of_cyclotomic_three
+#print axioms kappa_not_root_low
+#print axioms excess_eq_four_of_cyclotomic_six
 #print axioms exists_four_pow
 #print axioms excess_gap_two_mul_three_pow
 #print axioms excess_gap_four_mul_three_pow
