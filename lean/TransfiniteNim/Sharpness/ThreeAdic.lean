@@ -867,4 +867,54 @@ theorem excess_eq_one_iff_torus3 {p e n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (h
     exact ((Nat.Prime.dvd_mul hp).mp hpN).resolve_left hpA
   rw [hΦ, Nat.mul_div_cancel_left _ hA, Nat.mul_div_assoc _ hpΦ, pow_mul]
 
+
+/-! ## Theorem W₃: sharpness at the primes `Φ_{3^n}(2)`
+
+The torus element `w_n = ν_n^(2^(3^(n-1)) - 1)` is never `1`: otherwise `ν_n = κ + κ⁻¹` would be
+fixed by `σ = x ↦ x^(2^(3^(n-1)))`, which by `nuH_three_frob` forces `κ² = ∗2`, so `κ⁶ = 1`,
+contradicting `orderOf κ = 3^(n+1)`. When the torus has prime order `p`, any `w_n ≠ 1` generates
+it, so the excess is `1`. This is the `3`-adic analogue of the Fermat-prime case. -/
+
+theorem nuH_three_torus_ne_one {n : ℕ} (hn : 1 ≤ n) :
+    nuH 3 n ^ (2 ^ 3 ^ (n - 1) - 1) ≠ 1 := by
+  set κ : Nimber.{0} := kappa (3 ^ n) with hκ
+  have hκ0 : κ ≠ 0 := kappa_ne_zero_odd Nat.prime_three (by norm_num) hn
+  have ht : 2 ≤ 2 ^ 3 ^ (n - 1) := by
+    calc 2 = 2 ^ 1 := by norm_num
+      _ ≤ 2 ^ 3 ^ (n - 1) := Nat.pow_le_pow_right (by norm_num) (Nat.one_le_pow _ _ (by norm_num))
+  intro h1
+  have hfix : nuH 3 n ^ 2 ^ 3 ^ (n - 1) = nuH 3 n := by
+    rw [← Nat.sub_add_cancel (show 1 ≤ 2 ^ 3 ^ (n - 1) by omega), pow_succ, h1, one_mul]
+  rw [nuH_three_frob hn, nuH_three hn, ← hκ] at hfix
+  have h22 : (∗2 : Nimber.{0}) ^ 2 = ∗2 + 1 := two_sq
+  have h20 : (∗2 : Nimber.{0}) ≠ 0 := by
+    intro h; have := two_pow_three; rw [h] at this; simp at this
+  have h2 : (2 : Nimber.{0}) = 0 := by
+    have := add_self (1 : Nimber.{0}); rwa [one_add_one_eq_two] at this
+  have hsq : κ ^ 2 = ∗2 := by
+    have e1 : (∗2 * κ⁻¹ + (∗2 + 1) * κ) * κ = (κ + κ⁻¹) * κ := by rw [hfix]
+    have hi : κ⁻¹ * κ = 1 := inv_mul_cancel₀ hκ0
+    have e2 : ∗2 + (∗2 + 1) * κ ^ 2 = κ ^ 2 + 1 := by
+      linear_combination e1 + (1 + ∗2) * hi + (∗2 - ∗2 * κ * κ⁻¹) * h2
+    have e3 : ∗2 * (κ ^ 2 + ∗2) = 0 := by
+      linear_combination e2 + h22 + h2
+    have := (mul_eq_zero.mp e3).resolve_left h20
+    linear_combination this - ∗2 * h2
+  have h6 : κ ^ 6 = 1 := by
+    rw [show 6 = 2 * 3 by rfl, pow_mul, hsq, two_pow_three]
+  have hdvd := orderOf_dvd_of_pow_eq_one h6
+  rw [hκ, orderOf_kappa_three_pow hn] at hdvd
+  have h9 : 9 ∣ 3 ^ (n + 1) := by
+    rw [show 9 = 3 ^ 2 by rfl]; exact Nat.pow_dvd_pow 3 (by omega)
+  have := Nat.le_of_dvd (by norm_num) (h9.trans hdvd)
+  omega
+
+/-- **Theorem W₃.** If `f(p) = 3^n` and `p = Φ_{3^n}(2) = (2^(3^n) - 1)/(2^(3^(n-1)) - 1)`, then
+the excess of `p` is `1` (it equals the guess). Covers `7, 73, 262657`. -/
+theorem excess_eq_one_of_cyclotomic_three {p e n : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) (hn : 1 ≤ n)
+    (hf : ordTwo p = 3 ^ n) (hΦ : p = (2 ^ 3 ^ n - 1) / (2 ^ 3 ^ (n - 1) - 1))
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) : e = 1 := by
+  rw [excess_eq_one_iff_torus3 hp hp2 hn hf he, ← hΦ, Nat.div_self hp.pos, pow_one]
+  exact nuH_three_torus_ne_one hn
+
 end TransfiniteNim
