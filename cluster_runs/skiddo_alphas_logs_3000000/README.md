@@ -47,9 +47,7 @@ both jobs' results, without conflicts:
 - the 14 alphas above, with their excess values (1,051 excess records in all);
 - 1,352 Q-sets, 71 of them new in the second job. Every skipped prime up to 9,371 now has one,
   except those that stop earlier at a smaller prime's excess. All 1,351 odd-prime entries are
-  reproduced by
-  `lean/scripts/check_conjectures.py` (which also needs `logs/degree_kappa_records.txt`, not part
-  of this copy);
+  reproduced by `lean/scripts/check_conjectures.py`;
 - 418 "Skipping" lines, each naming the computation that is too big and the exponent it really
   needs. 17 of those exponents grew in the second job, e.g. 7043: 12625300 → 265131300 and
   8627: 2154684 → 122816988. The largest is 4,250,143,124.
@@ -57,8 +55,10 @@ both jobs' results, without conflicts:
 ## Merged into `logs/`
 
 The first job's records were merged into `logs/` on 2026-12-07 (3 alphas, 123 Q-sets, and the
-rewritten "Skipping" lines up to 7013). **The second job's records have not been merged**:
-`logs/` still skips 7027 and holds 1,281 Q-sets and 1,040 excess records.
+rewritten "Skipping" lines up to 7013), the second job's on 2026-12-18 (11 alphas, 71 Q-sets,
+and the "Skipping" lines up to 9,371). Both merges replaced the three files in `logs/` outright,
+since the run's copies extend them without conflicts, and `lean/scripts/check_conjectures.py`
+passes on the result. `degree_kappa_records.txt` was not part of either copy.
 
 ## Memory
 
