@@ -1,4 +1,5 @@
 import TransfiniteNim.Sharpness.Gaps
+import TransfiniteNim.Sharpness.Cyclotomic
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -51,6 +52,14 @@ and Theorem D (`excess_eq_one_iff_prod`, guess `1`).
 * **`excess_eq_one_iff_torus3`, `nuH_three_torus`** (`ℓ = 3`): for `f(p) = 3^n` the test is that of
   `w_n = ω (1 + η^(1 + 2·3^n)) / (1 + η)` (`η = κ_{3^n}²`, `ω = ∗2`) in the torus of order
   `Φ_{3^n}(2)`, the reduction behind Conjecture T₃.
+
+`TransfiniteNim.Sharpness.ThreeAdic` (end) and `TransfiniteNim.Sharpness.Cyclotomic`: sharpness at
+cyclotomic primes, unconditionally given (3.1).
+
+* **`excess_eq_one_of_cyclotomic_three`** (Theorem W₃): if `p = Φ_{3^n}(2)` is prime, the excess
+  is `1` (`7, 73, 262657`).
+* **`excess_eq_four_of_cyclotomic_six`** (Theorem W₆): if `3p = Φ_{2·3^k}(2)` with `k ≥ 2`, the
+  excess is `4` (`19, 87211`). Key step: `kappa_not_root_low`.
 
 `TransfiniteNim.Sharpness.Bounds`: the general picture and upper bounds.
 
