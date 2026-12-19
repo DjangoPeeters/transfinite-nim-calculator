@@ -15,6 +15,16 @@
 // kappa_{l^i}^l = kappa_{l^(i-1)}, F_j^2 + F_j = prod_{i<j} F_i). Any root works, since every
 // step is an irreducible extension.
 //
+// When K itself would still be large (degree over NIM_LIFT_TWO_K, default 2000), a second level
+// is peeled off the same way: alpha_l = kappa_{q1} + a with a in a smaller K, so the candidate
+// lives in K[Y][Z] with Y^q1 = alpha_{l1} and Z^q = Y + a. K shrinks by the factor q1, and since
+// Frobenius on a coefficient costs O(deg K^2) bit operations, that is the step the second level
+// pays for; the Kronecker-packed products are the same size either way.
+//
+// Two knobs on top of the limits NIM_LIFT_MAX_K and NIM_LIFT_MAX_D: NIM_LIFT_TWO_K is the degree
+// above which a second level is used when one exists, and NIM_LIFT_MUL_DEPTH (default 2) is how
+// many Karatsuba levels of the big polynomial products run on their own threads.
+//
 // test() returns -1 if the lift does not apply (or a needed value is unavailable), 0 if the
 // candidate kappa_f + m is a p-th power, and 1 if it is not.
 

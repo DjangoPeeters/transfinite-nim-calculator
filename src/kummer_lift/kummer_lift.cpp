@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -161,10 +162,75 @@ GF2E ellroot(const GF2E& a, long l, long kd) { // an l-th root of a in the subfi
     return r;
 }
 
+// ---------- big GF2X products, split over a few threads (Karatsuba) ----------
+// NTL multiplies the Kronecker-packed operands; for the largest lifts one product is minutes of
+// work, so the top Karatsuba levels run in parallel. NIM_LIFT_MUL_DEPTH sets the depth (0 = off).
+long mul_depth() { static const long d = (long)env_u64("NIM_LIFT_MUL_DEPTH", 2); return d; }
+void wslice(GF2X& out, const GF2X& a, long lo, long hi) {
+    long n = a.xrep.length(); lo = std::min(lo, n); hi = std::min(hi, n); long len = std::max(0L, hi - lo);
+    out.xrep.SetLength(len);
+    for (long i = 0; i < len; i++) out.xrep[i] = a.xrep[lo + i];
+    out.normalize();
+}
+void addshift(GF2X& z, const GF2X& x, long wsh) { // z += x << (wsh words)
+    long need = x.xrep.length() + wsh;
+    if (z.xrep.length() < need) { long old = z.xrep.length(); z.xrep.SetLength(need); for (long i = old; i < need; i++) z.xrep[i] = 0; }
+    for (long i = 0; i < x.xrep.length(); i++) z.xrep[i + wsh] ^= x.xrep[i];
+    z.normalize();
+}
+void mul_big(GF2X& Z, const GF2X& A, const GF2X& B, long depth) {
+    long n = std::max(A.xrep.length(), B.xrep.length());
+    if (depth <= 0 || n < 20000) { mul(Z, A, B); return; }
+    long h = (n + 1) / 2;
+    GF2X A0, A1, B0, B1; wslice(A0, A, 0, h); wslice(A1, A, h, n); wslice(B0, B, 0, h); wslice(B1, B, h, n);
+    GF2X Am = A0 + A1, Bm = B0 + B1, P0, P1, P2;
+    std::thread t1([&] { mul_big(P0, A0, B0, depth - 1); });
+    std::thread t2([&] { mul_big(P2, A1, B1, depth - 1); });
+    mul_big(P1, Am, Bm, depth - 1);
+    t1.join(); t2.join();
+    P1 += P0; P1 += P2;
+    Z = P0; addshift(Z, P1, h); addshift(Z, P2, 2 * h);
+}
+
 // L = K[Y]/(Y^q - A)
 typedef vector<GF2E> LE;
 long Lq, SW, fL; vector<GF2E> Apow;
-GF2E frobK(GF2E x, long e) { e %= kdeg; if (e < 0) e += kdeg; for (long i = 0; i < e; i++) sqr(x, x); return x; }
+GF2E frobK_slow(GF2E x, long e) { e %= kdeg; if (e < 0) e += kdeg; for (long i = 0; i < e; i++) sqr(x, x); return x; }
+// x -> x^(2^e) is GF(2)-linear, and every coefficient of a lifted element needs the same e, so
+// the images of the basis are computed once (kdeg multiplications) and reused as a bit table.
+long FT_e = -1, FT_W = 0; vector<_ntl_ulong> FT_tab;
+void frob_table(long e) {
+    if (FT_e == e) return;
+    FT_e = e; FT_W = (kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG;
+    FT_tab.assign((size_t)kdeg * FT_W, 0);
+    GF2X xx; SetCoeff(xx, 1); GF2E g; conv(g, xx);
+    for (long i = 0; i < e; i++) sqr(g, g);
+    GF2E cur; set(cur);
+    for (long i = 0; i < kdeg; i++) {
+        const GF2X& r = rep(cur); long L = r.xrep.length();
+        for (long w = 0; w < L; w++) FT_tab[(size_t)i * FT_W + w] = r.xrep[w];
+        cur *= g;
+    }
+}
+GF2E frobK(const GF2E& x, long e) {
+    e %= kdeg; if (e < 0) e += kdeg;
+    if (e == 0) return x;
+    frob_table(e);
+    const GF2X& r = rep(x); long L = r.xrep.length(), W = FT_W;
+    vector<_ntl_ulong> acc(W, 0);
+    for (long w = 0; w < L; w++) {
+        _ntl_ulong v = r.xrep[w];
+        while (v) {
+            long b = NTL_BITS_PER_LONG * w + (long)__builtin_ctzl(v); v &= v - 1;
+            const _ntl_ulong* src = &FT_tab[(size_t)b * W];
+            for (long i = 0; i < W; i++) acc[i] ^= src[i];
+        }
+    }
+    GF2X out; out.xrep.SetLength(W);
+    for (long i = 0; i < W; i++) out.xrep[i] = acc[i];
+    out.normalize();
+    GF2E res; conv(res, out); return res;
+}
 void pack(GF2X& X, const LE& x) {
     long n = Lq * SW; X.xrep.SetLength(n); _ntl_ulong* w = X.xrep.elts();
     for (long i = 0; i < n; i++) w[i] = 0;
@@ -172,7 +238,7 @@ void pack(GF2X& X, const LE& x) {
     X.normalize();
 }
 LE Lmul(const LE& x, const LE& y) { // Kronecker-packed product, then fold Y^(q+j) = A Y^j
-    GF2X X, Yp, Z; pack(X, x); pack(Yp, y); mul(Z, X, Yp);
+    GF2X X, Yp, Z; pack(X, x); pack(Yp, y); mul_big(Z, X, Yp, mul_depth());
     long zl = Z.xrep.length(); LE r(Lq);
     for (long j = 0; j < 2 * Lq - 1; j++) {
         long st = j * SW; if (st >= zl) break;
@@ -213,6 +279,120 @@ LE Lpow(const LE& x, const ZZ& e) { // left-to-right, 4-bit window
     }
     return r;
 }
+// ---------- second level: L2 = L[Z]/(Z^q2 - A2), A2 = Y + a with a in K ----------
+// Used when one level would still need too large a K: the top kappa_{q2} and the kappa_{q1} just
+// below it are both held as Kummer variables, so K shrinks by the factor q1.
+typedef vector<LE> L2E; // q2 columns, each an element of L = K[Y]/(Y^q1 - A1)
+long Q2; vector<LE> A2pow;
+void addTo(LE& a, const LE& b) { for (long i = 0; i < Lq; i++) a[i] += b[i]; }
+void pack2(GF2X& X, const L2E& x) {
+    long S1 = 2 * Lq - 1, n = S1 * Q2 * SW; X.xrep.SetLength(n); _ntl_ulong* w = X.xrep.elts();
+    for (long i = 0; i < n; i++) w[i] = 0;
+    for (long j2 = 0; j2 < Q2; j2++) for (long j1 = 0; j1 < Lq; j1++) {
+        const GF2X& r = rep(x[j2][j1]); long L = r.xrep.length();
+        for (long i = 0; i < L; i++) w[(j1 + S1 * j2) * SW + i] = r.xrep[i];
+    }
+    X.normalize();
+}
+L2E Mul2(const L2E& x, const L2E& y) { // one Kronecker product in both directions, then fold
+    GF2X X, Yp, Z; pack2(X, x); pack2(Yp, y); mul_big(Z, X, Yp, mul_depth());
+    long S1 = 2 * Lq - 1, nb2 = 2 * Q2 - 1, zl = Z.xrep.length();
+    vector<LE> cols(nb2, LE(Lq));
+    for (long i2 = 0; i2 < nb2; i2++) for (long i1 = 0; i1 < S1; i1++) {
+        long st = (i1 + S1 * i2) * SW; if (st >= zl) continue;
+        long len = std::min(SW, zl - st); GF2X b; b.xrep.SetLength(len);
+        for (long i = 0; i < len; i++) b.xrep[i] = Z.xrep[st + i];
+        b.normalize(); if (IsZero(b)) continue;
+        GF2E c; conv(c, b);
+        if (i1 < Lq) cols[i2][i1] += c; else cols[i2][i1 - Lq] += c * Apow[1];
+    }
+    L2E r(Q2, LE(Lq));
+    for (long i2 = 0; i2 < nb2; i2++) {
+        if (i2 < Q2) addTo(r[i2], cols[i2]); else addTo(r[i2 - Q2], Lmul(cols[i2], A2pow[1]));
+    }
+    return r;
+}
+L2E Sqr2(const L2E& x) {
+    L2E r(Q2, LE(Lq)); vector<LE> hi(Q2, LE(Lq)); bool anyhi = false;
+    for (long j2 = 0; j2 < Q2; j2++) {
+        LE sq = Lsqr(x[j2]); long e = 2 * j2;
+        if (e < Q2) addTo(r[e], sq); else { addTo(hi[e - Q2], sq); anyhi = true; }
+    }
+    if (anyhi) for (long c = 0; c < Q2; c++) {
+        bool z = true; for (long i = 0; i < Lq && z; i++) if (!IsZero(hi[c][i])) z = false;
+        if (!z) addTo(r[c], Lmul(hi[c], A2pow[1]));
+    }
+    return r;
+}
+bool Is1_2(const L2E& x) {
+    if (!IsOne(x[0][0])) return false;
+    for (long j = 0; j < Q2; j++) for (long i = 0; i < Lq; i++) if (!(j == 0 && i == 0) && !IsZero(x[j][i])) return false;
+    return true;
+}
+bool Eq2(const L2E& x, const L2E& y) {
+    for (long j = 0; j < Q2; j++) for (long i = 0; i < Lq; i++) if (x[j][i] != y[j][i]) return false;
+    return true;
+}
+struct FrobPow2 { long i; GF2E c1; long r1; LE C2; long r2; }; // Y -> c1 Y^r1, Z -> C2 Z^r2
+L2E applyFrob2(const FrobPow2& Fp, const L2E& x) {
+    long ek = fexp(Fp.i);
+    vector<GF2E> k1(Lq); vector<long> t1(Lq); GF2E cj; set(cj);
+    for (long j = 0; j < Lq; j++) { long e = (long)((__int128)Fp.r1 * j); k1[j] = cj * Apow[e / Lq]; t1[j] = e % Lq; cj *= Fp.c1; }
+    vector<LE> P2(Q2); LE cp(Lq); set(cp[0]);
+    for (long j = 0; j < Q2; j++) { long e = (long)((__int128)Fp.r2 * j); P2[j] = Lmul(cp, A2pow[e / Q2]); cp = Lmul(cp, Fp.C2); }
+    L2E r(Q2, LE(Lq));
+    for (long j2 = 0; j2 < Q2; j2++) {
+        LE col(Lq); bool z = true;
+        for (long j1 = 0; j1 < Lq; j1++) { if (IsZero(x[j2][j1])) continue; col[t1[j1]] += frobK(x[j2][j1], ek) * k1[j1]; z = false; }
+        if (z) continue;
+        long e = (long)((__int128)Fp.r2 * j2);
+        addTo(r[e % Q2], Lmul(col, P2[j2]));
+    }
+    return r;
+}
+FrobPow2 compose2(const FrobPow2& A, const FrobPow2& B) {
+    FrobPow2 R; R.i = A.i + B.i;
+    GF2E t = frobK(B.c1, fexp(A.i)) * power(A.c1, B.r1);
+    long e1 = (long)(((__int128)A.r1 * B.r1) / Lq); R.r1 = (long)(((__int128)A.r1 * B.r1) % Lq);
+    R.c1 = t * power(Apow[1], e1);
+    FrobPow FA; FA.i = A.i; FA.c = A.c1; FA.r = A.r1;
+    LE u = Lmul(applyFrob(FA, B.C2), Lpow(A.C2, ZZ(B.r2)));
+    long e2 = (long)(((__int128)A.r2 * B.r2) / Q2); R.r2 = (long)(((__int128)A.r2 * B.r2) % Q2);
+    R.C2 = Lmul(u, A2pow[e2]);
+    return R;
+}
+L2E Pow2(const L2E& x, const ZZ& e) {
+    vector<L2E> tab(16); L2E x2 = Sqr2(x); tab[1] = x;
+    for (int i = 3; i < 16; i += 2) tab[i] = Mul2(tab[i - 2], x2);
+    L2E r(Q2, LE(Lq)); set(r[0][0]); long i = NumBits(e) - 1;
+    while (i >= 0) {
+        if (!bit(e, i)) { r = Sqr2(r); i--; continue; }
+        long j = std::max(0L, i - 3); while (!bit(e, j)) j++;
+        long v = 0; for (long t = i; t >= j; t--) { r = Sqr2(r); v = 2 * v + bit(e, t); }
+        r = Mul2(r, tab[v]); i = j - 1;
+    }
+    return r;
+}
+bool lift2_is_pth_power(long q1, long q2, const GF2E& A1, const GF2E& a, const GF2E& C, long f, long p) {
+    Lq = q1; Q2 = q2; fL = f; SW = (2 * kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG + 1;
+    Apow.assign(q1 + 1, GF2E()); set(Apow[0]); for (long i = 1; i <= q1; i++) Apow[i] = Apow[i - 1] * A1;
+    LE A2(q1); A2[0] = a; set(A2[1]); // A2 = Y + a
+    A2pow.assign(q2 + 1, LE(q1)); set(A2pow[0][0]);
+    for (long i = 1; i <= q2; i++) A2pow[i] = Lmul(A2pow[i - 1], A2);
+    ZZ two_f = power2_ZZ(f);
+    FrobPow2 F1; F1.i = 1;
+    F1.r1 = conv<long>(two_f % q1); F1.c1 = power(A1, (two_f - F1.r1) / q1);
+    F1.r2 = conv<long>(two_f % q2); F1.C2 = Lpow(A2, (two_f - F1.r2) / q2);
+    L2E beta(q2, LE(q1)); beta[0][0] = C; set(beta[1][0]); // beta = Z + C
+    long mm = (long)(((__int128)kdeg * q1 * q2) / f);
+    L2E P = beta; FrobPow2 FP = F1; ZZ M(mm);
+    for (long b = NumBits(M) - 2; b >= 0; b--) {
+        P = Mul2(P, applyFrob2(FP, P)); FP = compose2(FP, FP);
+        if (bit(M, b)) { P = Mul2(beta, applyFrob2(F1, P)); FP = compose2(F1, FP); }
+    }
+    if (!Eq2(applyFrob2(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
+    return Is1_2(Pow2(P, (two_f - 1) / p));
+}
 bool lift_is_pth_power(long q, const GF2E& A, const GF2E& C, long f, long p) {
     Lq = q; fL = f; SW = (2 * kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG + 1;
     Apow.assign(q + 1, GF2E()); set(Apow[0]); for (long i = 1; i <= q; i++) Apow[i] = Apow[i - 1] * A;
@@ -247,19 +427,42 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
         uint64_t k = lcm64(pl.dalpha(l), degsmall(tail));
         for (auto q : Qp) if (q != qs) k = lcm64(k, pl.Dq(q));
         const uint64_t maxk = env_u64("NIM_LIFT_MAX_K", 60000), maxd = env_u64("NIM_LIFT_MAX_D", 100000000);
-        if (k >= BIG || k % l == 0 || k > maxk || qs * k > maxd) return -1;
-        // values needed to build K: Q-sets and excesses of every odd prime dividing k, and of l
-        const auto kf = factor(k);
+        // One level needs K of degree k. When that is still too large, the kappa_{q1} just below
+        // kappa_{qs} becomes a second Kummer variable: alpha_l = kappa_{q1} + a with a in K, so
+        // K shrinks to k/q1 and the candidate lives in K[Y][Z] with Y^q1 = alpha_{l1}, Z^qs = Y + a.
+        const uint64_t twok = env_u64("NIM_LIFT_TWO_K", 2000);
+        bool two = false;
+        uint64_t q1 = 0, l1 = 0, kbase = k;
+        if (k >= BIG || k % l == 0) return -1;
+        if (k > twok) { // a second level also divides the Frobenius work by q1, so prefer it
+            const vector<uint16_t> Ql = pl.Q((uint16_t)l);
+            for (auto q : Ql) if ((q & 1) && q > q1) q1 = q;
+            if (q1 != 0) {
+                l1 = prime_power(q1).first;
+                uint64_t k2 = lcm64(degsmall(tail), degsmall(head_plus(Ql, pl.E((uint16_t)l))));
+                for (auto q : Qp) if (q != qs) k2 = lcm64(k2, pl.Dq(q));
+                for (auto q : Ql) if (q != q1) k2 = lcm64(k2, pl.Dq(q));
+                k2 = lcm64(k2, pl.dalpha(l1));
+                if (k2 < BIG && k2 % l1 != 0 && (k2 * q1) % l != 0 && k2 < k && k2 <= maxk) {
+                    two = true; kbase = k2;
+                    pl.Q((uint16_t)l1); pl.E((uint16_t)l1);
+                }
+            }
+        }
+        if (kbase > maxk || qs * k > maxd) return -1;
+        // values needed to build K: Q-sets and excesses of every odd prime dividing kbase, and of l
+        const auto kf = factor(kbase);
         for (auto& pe : kf) if (pe.first != 2) { pl.Q((uint16_t)pe.first); pl.E((uint16_t)pe.first); }
         pl.Q((uint16_t)l); pl.E((uint16_t)l);
 
         std::lock_guard<std::mutex> lock(lift_mutex);
         GF2EPush push;
-        kdeg = (long)k; Nk = power2_ZZ(kdeg) - 1;
+        kdeg = (long)kbase; Nk = power2_ZZ(kdeg) - 1;
+        FT_e = -1; FT_tab.clear();
         { GF2X P; BuildSparseIrred(P, kdeg); GF2E::init(P); }
         SetSeed(ZZ(12345));
         F.clear();
-        for (unsigned j = 0; j < val(k, 2); j++) { GF2E c; set(c); for (unsigned i = 0; i < j; i++) c *= F[i]; F.push_back(as_root(c, 2L << j)); }
+        for (unsigned j = 0; j < val(kbase, 2); j++) { GF2E c; set(c); for (unsigned i = 0; i < j; i++) c *= F[i]; F.push_back(as_root(c, 2L << j)); }
         map<uint64_t, GF2E> K; // kappa_q for odd prime powers q dividing k
         auto alpha = [&](uint64_t r) {
             const auto& Qr = pl.Q((uint16_t)r);
@@ -274,11 +477,20 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
             uint64_t q = r;
             for (unsigned i = 2; i <= pe.second; i++) { K[q * r] = ellroot(K[q], (long)r, (long)pl.Dq(q * r)); q *= r; }
         }
-        const GF2E A = alpha(l);
         GF2E C = nimconst(tail);
         for (auto q : Qp) if ((q & 1) && q != qs) C += K.at(q);
-        const bool pow = lift_is_pth_power((long)qs, A, C, f, p);
-        if (info) *info = "Kummer lift: q = " + std::to_string(qs) + ", k = " + std::to_string(k) + ", d = " + std::to_string(qs * k);
+        bool pow;
+        if (two) {
+            const vector<uint16_t>& Ql = pl.Q((uint16_t)l);
+            GF2E a = nimconst(head_plus(Ql, pl.E((uint16_t)l)));
+            for (auto q : Ql) if ((q & 1) && q != q1) a += K.at(q);
+            pow = lift2_is_pth_power((long)q1, (long)qs, alpha(l1), a, C, f, p);
+            if (info) *info = "Kummer lift (two levels): q = " + std::to_string(qs) + "*" + std::to_string(q1)
+                + ", k = " + std::to_string(kbase) + ", d = " + std::to_string(qs * q1 * kbase);
+        } else {
+            pow = lift_is_pth_power((long)qs, alpha(l), C, f, p);
+            if (info) *info = "Kummer lift: q = " + std::to_string(qs) + ", k = " + std::to_string(kbase) + ", d = " + std::to_string(qs * kbase);
+        }
         return pow ? 0 : 1;
     } catch (const std::exception& e) {
         if (info) *info = string("Kummer lift not used: ") + e.what();
