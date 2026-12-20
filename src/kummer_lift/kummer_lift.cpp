@@ -212,6 +212,24 @@ void frob_table(long e) {
         cur *= g;
     }
 }
+GF2E frobK_ro(const GF2E& x, long e) { // the table for e must already be built
+    e %= kdeg; if (e < 0) e += kdeg;
+    if (e == 0) return x;
+    const GF2X& r = rep(x); long L = r.xrep.length(), W = FT_W;
+    vector<_ntl_ulong> acc(W, 0);
+    for (long w = 0; w < L; w++) {
+        _ntl_ulong v = r.xrep[w];
+        while (v) {
+            long b = NTL_BITS_PER_LONG * w + (long)__builtin_ctzl(v); v &= v - 1;
+            const _ntl_ulong* src = &FT_tab[(size_t)b * W];
+            for (long i = 0; i < W; i++) acc[i] ^= src[i];
+        }
+    }
+    GF2X out; out.xrep.SetLength(W);
+    for (long i = 0; i < W; i++) out.xrep[i] = acc[i];
+    out.normalize();
+    GF2E res; conv(res, out); return res;
+}
 GF2E frobK(const GF2E& x, long e) {
     e %= kdeg; if (e < 0) e += kdeg;
     if (e == 0) return x;
@@ -294,6 +312,13 @@ void pack2(GF2X& X, const L2E& x) {
     }
     X.normalize();
 }
+GF2E A2const; // the "a" of A2 = Y + a
+LE mulA2(const LE& x) { // A2 is a binomial, so this is a shift and a scaling, not a product
+    LE r(Lq); GF2E top = x[Lq - 1];
+    for (long j = Lq - 1; j >= 1; j--) r[j] = x[j - 1] + A2const * x[j];
+    r[0] = A2const * x[0] + top * Apow[1];
+    return r;
+}
 L2E Mul2(const L2E& x, const L2E& y) { // one Kronecker product in both directions, then fold
     GF2X X, Yp, Z; pack2(X, x); pack2(Yp, y); mul_big(Z, X, Yp, mul_depth());
     long S1 = 2 * Lq - 1, nb2 = 2 * Q2 - 1, zl = Z.xrep.length();
@@ -308,7 +333,7 @@ L2E Mul2(const L2E& x, const L2E& y) { // one Kronecker product in both directio
     }
     L2E r(Q2, LE(Lq));
     for (long i2 = 0; i2 < nb2; i2++) {
-        if (i2 < Q2) addTo(r[i2], cols[i2]); else addTo(r[i2 - Q2], Lmul(cols[i2], A2pow[1]));
+        if (i2 < Q2) addTo(r[i2], cols[i2]); else addTo(r[i2 - Q2], mulA2(cols[i2]));
     }
     return r;
 }
@@ -320,7 +345,7 @@ L2E Sqr2(const L2E& x) {
     }
     if (anyhi) for (long c = 0; c < Q2; c++) {
         bool z = true; for (long i = 0; i < Lq && z; i++) if (!IsZero(hi[c][i])) z = false;
-        if (!z) addTo(r[c], Lmul(hi[c], A2pow[1]));
+        if (!z) addTo(r[c], mulA2(hi[c]));
     }
     return r;
 }
@@ -338,16 +363,40 @@ L2E applyFrob2(const FrobPow2& Fp, const L2E& x) {
     long ek = fexp(Fp.i);
     vector<GF2E> k1(Lq); vector<long> t1(Lq); GF2E cj; set(cj);
     for (long j = 0; j < Lq; j++) { long e = (long)((__int128)Fp.r1 * j); k1[j] = cj * Apow[e / Lq]; t1[j] = e % Lq; cj *= Fp.c1; }
-    vector<LE> P2(Q2); LE cp(Lq); set(cp[0]);
-    for (long j = 0; j < Q2; j++) { long e = (long)((__int128)Fp.r2 * j); P2[j] = Lmul(cp, A2pow[e / Q2]); cp = Lmul(cp, Fp.C2); }
-    L2E r(Q2, LE(Lq));
-    for (long j2 = 0; j2 < Q2; j2++) {
-        LE col(Lq); bool z = true;
-        for (long j1 = 0; j1 < Lq; j1++) { if (IsZero(x[j2][j1])) continue; col[t1[j1]] += frobK(x[j2][j1], ek) * k1[j1]; z = false; }
-        if (z) continue;
-        long e = (long)((__int128)Fp.r2 * j2);
-        addTo(r[e % Q2], Lmul(col, P2[j2]));
+    vector<LE> P2(Q2); LE cur(Lq); set(cur[0]); long carry = 0;
+    for (long j = 0; j < Q2; j++) {
+        long e = (long)((__int128)Fp.r2 * j), c = e / Q2;
+        while (carry < c) { cur = mulA2(cur); carry++; }
+        P2[j] = cur; cur = Lmul(cur, Fp.C2);
     }
+    L2E r(Q2, LE(Lq));
+    // j2 -> (r2*j2) mod q2 is a bijection, so the columns land in distinct places and are
+    // independent; NIM_LIFT_THREADS of them run at a time (the Frobenius table is read-only here).
+    long nth = (long)env_u64("NIM_LIFT_THREADS", 1); if (nth > Q2) nth = Q2;
+    if (ek) frob_table(((ek % kdeg) + kdeg) % kdeg);
+    if (nth <= 1) {
+        for (long j2 = 0; j2 < Q2; j2++) {
+            LE col(Lq); bool z = true;
+            for (long j1 = 0; j1 < Lq; j1++) { if (IsZero(x[j2][j1])) continue; col[t1[j1]] += frobK(x[j2][j1], ek) * k1[j1]; z = false; }
+            if (z) continue;
+            long e = (long)((__int128)Fp.r2 * j2);
+            addTo(r[e % Q2], Lmul(col, P2[j2]));
+        }
+        return r;
+    }
+    GF2EContext ctx; ctx.save();
+    vector<std::thread> th;
+    for (long t = 0; t < nth; t++) th.push_back(std::thread([&, t] {
+        ctx.restore();
+        for (long j2 = t; j2 < Q2; j2 += nth) {
+            LE col(Lq); bool z = true;
+            for (long j1 = 0; j1 < Lq; j1++) { if (IsZero(x[j2][j1])) continue; col[t1[j1]] += frobK_ro(x[j2][j1], ek) * k1[j1]; z = false; }
+            if (z) continue;
+            long e = (long)((__int128)Fp.r2 * j2);
+            r[e % Q2] = Lmul(col, P2[j2]);
+        }
+    }));
+    for (auto& t2 : th) t2.join();
     return r;
 }
 FrobPow2 compose2(const FrobPow2& A, const FrobPow2& B) {
@@ -376,9 +425,9 @@ L2E Pow2(const L2E& x, const ZZ& e) {
 bool lift2_is_pth_power(long q1, long q2, const GF2E& A1, const GF2E& a, const GF2E& C, long f, long p) {
     Lq = q1; Q2 = q2; fL = f; SW = (2 * kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG + 1;
     Apow.assign(q1 + 1, GF2E()); set(Apow[0]); for (long i = 1; i <= q1; i++) Apow[i] = Apow[i - 1] * A1;
-    LE A2(q1); A2[0] = a; set(A2[1]); // A2 = Y + a
+    LE A2(q1); A2[0] = a; set(A2[1]); A2const = a; // A2 = Y + a
     A2pow.assign(q2 + 1, LE(q1)); set(A2pow[0][0]);
-    for (long i = 1; i <= q2; i++) A2pow[i] = Lmul(A2pow[i - 1], A2);
+    for (long i = 1; i <= q2; i++) A2pow[i] = mulA2(A2pow[i - 1]);
     ZZ two_f = power2_ZZ(f);
     FrobPow2 F1; F1.i = 1;
     F1.r1 = conv<long>(two_f % q1); F1.c1 = power(A1, (two_f - F1.r1) / q1);
