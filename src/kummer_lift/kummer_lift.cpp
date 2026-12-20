@@ -5,8 +5,17 @@
 #include <NTL/GF2XFactoring.h>
 #include <NTL/ZZ.h>
 
+// The threaded paths (NIM_LIFT_THREADS > 1, NIM_LIFT_MUL_DEPTH > 0) use GF2E in several threads at
+// once; without NTL_THREADS NTL keeps its modulus and scratch space in plain globals, and those
+// threads would race silently.
+#ifndef NTL_THREADS
+#error "NTL must be built with NTL_THREADS=on (see README, Kummer lift)"
+#endif
+
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
+#include <iostream>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -28,6 +37,21 @@ std::mutex lift_mutex;
 uint64_t env_u64(const char* name, uint64_t dflt) {
     const char* s = std::getenv(name);
     return s ? std::strtoull(s, nullptr, 10) : dflt;
+}
+
+// ---------- progress output for long lifts ----------
+// A lift of degree at least NIM_LIFT_PROGRESS_D (default 10^8) can run for hours with nothing else
+// printed, so it reports each norm step and every 32 bits of the final exponent on stdout.
+bool prog_on = false; std::time_t prog_t0 = 0;
+void progress(const string& msg) {
+    if (!prog_on) return;
+    const long s = (long)(std::time(nullptr) - prog_t0);
+    char buf[32]; std::snprintf(buf, sizeof buf, "%ld:%02ld:%02ld", s / 3600, (s / 60) % 60, s % 60);
+    std::cout << "[kummer_lift +" << buf << "] " << msg << std::endl;
+}
+void progress_start(uint64_t d) {
+    prog_on = d >= env_u64("NIM_LIFT_PROGRESS_D", 100000000);
+    prog_t0 = std::time(nullptr);
 }
 
 // ---------- number theory (64-bit, saturating) ----------
@@ -195,7 +219,6 @@ void mul_big(GF2X& Z, const GF2X& A, const GF2X& B, long depth) {
 // L = K[Y]/(Y^q - A)
 typedef vector<GF2E> LE;
 long Lq, SW, fL; vector<GF2E> Apow;
-GF2E frobK_slow(GF2E x, long e) { e %= kdeg; if (e < 0) e += kdeg; for (long i = 0; i < e; i++) sqr(x, x); return x; }
 // x -> x^(2^e) is GF(2)-linear, and every coefficient of a lifted element needs the same e, so
 // the images of the basis are computed once (kdeg multiplications) and reused as a bit table.
 long FT_e = -1, FT_W = 0; vector<_ntl_ulong> FT_tab;
@@ -286,10 +309,12 @@ LE applyFrob(const FrobPow& Fp, const LE& x) {
     }
     return r;
 }
-LE Lpow(const LE& x, const ZZ& e) { // left-to-right, 4-bit window
+LE Lpow(const LE& x, const ZZ& e, bool report = false) { // left-to-right, 4-bit window
     vector<LE> tab(16); LE x2 = Lsqr(x); tab[1] = x; for (int i = 3; i < 16; i += 2) tab[i] = Lmul(tab[i - 2], x2);
     LE r(Lq); set(r[0]); long i = NumBits(e) - 1;
+    const long nb = NumBits(e); long next_report = nb - 32;
     while (i >= 0) {
+        if (report && i <= next_report) { progress("final test: " + std::to_string(nb - 1 - i) + "/" + std::to_string(nb) + " exponent bits"); next_report -= 32; }
         if (!bit(e, i)) { r = Lsqr(r); i--; continue; }
         long j = std::max(0L, i - 3); while (!bit(e, j)) j++;
         long v = 0; for (long t = i; t >= j; t--) { r = Lsqr(r); v = 2 * v + bit(e, t); }
@@ -414,7 +439,9 @@ L2E Pow2(const L2E& x, const ZZ& e) {
     vector<L2E> tab(16); L2E x2 = Sqr2(x); tab[1] = x;
     for (int i = 3; i < 16; i += 2) tab[i] = Mul2(tab[i - 2], x2);
     L2E r(Q2, LE(Lq)); set(r[0][0]); long i = NumBits(e) - 1;
+    const long nb = NumBits(e); long next_report = nb - 32;
     while (i >= 0) {
+        if (i <= next_report) { progress("final test: " + std::to_string(nb - 1 - i) + "/" + std::to_string(nb) + " exponent bits"); next_report -= 32; }
         if (!bit(e, i)) { r = Sqr2(r); i--; continue; }
         long j = std::max(0L, i - 3); while (!bit(e, j)) j++;
         long v = 0; for (long t = i; t >= j; t--) { r = Sqr2(r); v = 2 * v + bit(e, t); }
@@ -435,12 +462,18 @@ bool lift2_is_pth_power(long q1, long q2, const GF2E& A1, const GF2E& a, const G
     L2E beta(q2, LE(q1)); beta[0][0] = C; set(beta[1][0]); // beta = Z + C
     long mm = (long)(((__int128)kdeg * q1 * q2) / f);
     L2E P = beta; FrobPow2 FP = F1; ZZ M(mm);
+    const long steps = NumBits(M) - 1;
+    progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
     for (long b = NumBits(M) - 2; b >= 0; b--) {
         P = Mul2(P, applyFrob2(FP, P)); FP = compose2(FP, FP);
         if (bit(M, b)) { P = Mul2(beta, applyFrob2(F1, P)); FP = compose2(F1, FP); }
+        progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
     }
     if (!Eq2(applyFrob2(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
-    return Is1_2(Pow2(P, (two_f - 1) / p));
+    progress("norm is in GF(2^" + std::to_string(f) + "); final test (power (2^f - 1)/p)");
+    const bool one = Is1_2(Pow2(P, (two_f - 1) / p));
+    progress(std::string("final test done: ") + (one ? "p-th power" : "not a p-th power"));
+    return one;
 }
 bool lift_is_pth_power(long q, const GF2E& A, const GF2E& C, long f, long p) {
     Lq = q; fL = f; SW = (2 * kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG + 1;
@@ -449,12 +482,18 @@ bool lift_is_pth_power(long q, const GF2E& A, const GF2E& C, long f, long p) {
     LE beta(q); beta[0] = C; set(beta[1]);
     long mm = (kdeg * q) / f; // [L : GF(2^f)]
     LE P = beta; FrobPow FP = F1; ZZ M(mm);
+    const long steps = NumBits(M) - 1;
+    progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
     for (long b = NumBits(M) - 2; b >= 0; b--) {
         P = Lmul(P, applyFrob(FP, P)); FP = compose(FP, FP);
         if (bit(M, b)) { P = Lmul(beta, applyFrob(F1, P)); FP = compose(F1, FP); }
+        progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
     }
     if (!Leq(applyFrob(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
-    return Lisone(Lpow(P, (two_f - 1) / p));
+    progress("norm is in GF(2^" + std::to_string(f) + "); final test (power (2^f - 1)/p)");
+    const bool one = Lisone(Lpow(P, (two_f - 1) / p, true));
+    progress(std::string("final test done: ") + (one ? "p-th power" : "not a p-th power"));
+    return one;
 }
 
 } // namespace
@@ -505,6 +544,10 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
         pl.Q((uint16_t)l); pl.E((uint16_t)l);
 
         std::lock_guard<std::mutex> lock(lift_mutex);
+        progress_start(two ? qs * q1 * kbase : qs * kbase);
+        progress("p = " + std::to_string(p) + ", candidate " + std::to_string((unsigned)m) + ": "
+            + (two ? "two levels, q = " + std::to_string(qs) + "*" + std::to_string(q1) : "one level, q = " + std::to_string(qs))
+            + ", k = " + std::to_string(kbase) + ", d = " + std::to_string(two ? qs * q1 * kbase : qs * kbase) + "; building K");
         GF2EPush push;
         kdeg = (long)kbase; Nk = power2_ZZ(kdeg) - 1;
         FT_e = -1; FT_tab.clear();
@@ -526,6 +569,7 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
             uint64_t q = r;
             for (unsigned i = 2; i <= pe.second; i++) { K[q * r] = ellroot(K[q], (long)r, (long)pl.Dq(q * r)); q *= r; }
         }
+        progress("K built");
         GF2E C = nimconst(tail);
         for (auto q : Qp) if ((q & 1) && q != qs) C += K.at(q);
         bool pow;

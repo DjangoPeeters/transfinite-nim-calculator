@@ -3,7 +3,7 @@
 #PBS -l nodes=1:ppn=32
 #PBS -l mem=64gb
 #PBS -N nim_f359
-cd $PBS_O_WORKDIR/../../
+cd $PBS_O_WORKDIR/../../    # submit with qsub from cluster_runs/f359
 module load GCC/13.2.0 Boost/1.83.0-GCC-13.2.0
 
 # One Kummer lift of degree 1,258,230,380 (K = 19580, q = 179*359).
@@ -14,5 +14,5 @@ export NIM_LIFT_MAX_D=2000000000
 export NIM_LIFT_TWO_K=2000      # two levels whenever the base would exceed this
 
 mkdir -p logs_f359
-cp ../logs/*.txt logs_f359/ 2>/dev/null
+cp logs/*.txt logs_f359/   # the merged records, so only excess(719) is new
 /usr/bin/time -v ./bin/main logs_f359 alpha 719
