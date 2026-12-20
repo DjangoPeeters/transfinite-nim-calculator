@@ -1,5 +1,6 @@
 import TransfiniteNim.Sharpness.Gaps
 import TransfiniteNim.Sharpness.Cyclotomic
+import TransfiniteNim.Sharpness.OrbitGap
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -76,6 +77,10 @@ cyclotomic primes, unconditionally given (3.1).
 * **`excess_gap_two_mul_three_pow`**: for `f(p) = 2·3^k`, the excess is `4` or at least `16`.
 * **`excess_gap_four_mul_three_pow`**: for `f(p) = 4·3^k`, the excess is `0` or at least `12`.
 * **`excess_even_fermat`**: for `f(p) = 2^(m+1)`, an excess below `2^(2^m)` is even.
+
+`TransfiniteNim.Sharpness.OrbitGap`: the same Frobenius orbits for `f(p) = 3^k`.
+
+* **`excess_gap_three_pow`**: for `f(p) = 3^k`, the excess is `1`, `4`, or at least `16`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
