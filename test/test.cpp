@@ -5,6 +5,7 @@
 #include "../src/alpha_calc/excess_power_checkpoint.hpp"
 #include "../src/alpha_calc/impartial_term_algebra.hpp"
 #include "../src/alpha_calc/important_funcs.hpp"
+#include "../src/kummer_lift/kummer_lift.hpp"
 #include "../src/alpha_calc/ring_buffer_queue.hpp"
 #include "../src/alpha_calc/sparse_apply_pool.hpp"
 #include "../src/number_theory/nt_funcs.hpp"
@@ -720,6 +721,56 @@ void test_excess_power_checkpoint(void) {
 
 // should we constants.hpp, calculation_logger.hpp, ring_buffer_queue.hpp?
 
+// The Kummer lift (src/kummer_lift) against Lenstra's excess as recorded in logs/. For each prime
+// below, the Q-set is a single odd prime power, so candidate 0 (kappa_q itself) is provably a p-th
+// power, and candidate 1 is the recorded excess, so it must not be one. Each prime is run with one
+// level, then with the second level forced (NIM_LIFT_TWO_K=1) and threaded Frobenius columns.
+void test_kummer_lift(void) {
+    // {r, Q-set of r, excess of r}: every value the lifts below ask for, copied from logs/
+    static const struct { uint16_t r; std::vector<uint16_t> q; uint8_t e; } recs[] = {
+        {3, {2}, 0}, {5, {4}, 0}, {7, {3}, 1}, {11, {5}, 1}, {13, {4, 3}, 0}, {23, {11}, 1},
+        {29, {4, 7}, 0}, {41, {5}, 1}, {47, {23}, 1}, {53, {13}, 1}, {59, {29}, 1}, {83, {41}, 1},
+        {127, {7}, 1}, {3049, {127}, 1}, {3541, {59}, 1}, {6361, {53}, 1},
+    };
+    kummer_lift::providers pr;
+    pr.q_set = [](uint16_t r, std::vector<uint16_t>& out) {
+        for (const auto& x : recs) if (x.r == r) { out = x.q; return true; }
+        return false;
+    };
+    pr.excess = [](uint16_t r, uint8_t& out) {
+        for (const auto& x : recs) if (x.r == r) { out = x.e; return true; }
+        return false;
+    };
+    const uint16_t primes[] = {47, 83, 3049, 3541, 6361};
+    const char* saved_two_k = std::getenv("NIM_LIFT_TWO_K");
+    const char* saved_threads = std::getenv("NIM_LIFT_THREADS");
+    const std::string two_k = saved_two_k ? saved_two_k : "", threads = saved_threads ? saved_threads : "";
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 0) { setenv("NIM_LIFT_TWO_K", "100000000", 1); setenv("NIM_LIFT_THREADS", "1", 1); }
+        else { setenv("NIM_LIFT_TWO_K", "1", 1); setenv("NIM_LIFT_THREADS", "2", 1); }
+        for (const auto p : primes) {
+            std::string info;
+            TEST_CHECK(kummer_lift::test(p, 0, pr, &info) == 0);
+            TEST_MSG("p = %u, candidate 0, pass %d: %s", (unsigned)p, pass, info.c_str());
+            const bool two_levels = info.find("two levels") != std::string::npos;
+            TEST_CHECK(kummer_lift::test(p, 1, pr, &info) == 1);
+            TEST_MSG("p = %u, candidate 1, pass %d: %s", (unsigned)p, pass, info.c_str());
+            if (pass == 1) {
+                TEST_CHECK(two_levels);
+                TEST_MSG("p = %u: the second level was not used: %s", (unsigned)p, info.c_str());
+            }
+        }
+    }
+    if (saved_two_k) setenv("NIM_LIFT_TWO_K", two_k.c_str(), 1); else unsetenv("NIM_LIFT_TWO_K");
+    if (saved_threads) setenv("NIM_LIFT_THREADS", threads.c_str(), 1); else unsetenv("NIM_LIFT_THREADS");
+
+    // A value the planner needs but cannot get: the lift declines (-1) instead of guessing.
+    kummer_lift::providers none;
+    none.q_set = [](uint16_t, std::vector<uint16_t>&) { return false; };
+    none.excess = [](uint16_t, uint8_t&) { return false; };
+    TEST_CHECK(kummer_lift::test(47, 1, none) == -1);
+}
+
 TEST_LIST = {
     { "test miscelaneous", test_miscelaneous },
     { "test prime generator", test_prime_generator },
@@ -737,5 +788,6 @@ TEST_LIST = {
     { "test parallel construction", test_parallel_construction },
     { "test excess power checkpoint", test_excess_power_checkpoint },
     { "test memory limit", test_memory_limit },
+    { "test kummer lift", test_kummer_lift },
     { NULL, NULL }     /* zeroed record marking the end of the list */
 };
