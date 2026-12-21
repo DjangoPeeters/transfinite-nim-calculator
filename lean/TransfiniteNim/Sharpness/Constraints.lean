@@ -25,6 +25,9 @@ into conditions on `p` and on `w`.
 * **`excess_ne_guess_of_degenerate`**: in the degenerate case every prime of order `f` is a
   counterexample. So if one prime of order `f` is known to be sharp, a counterexample at `f` has
   a second primitive prime factor of `Φ_f(2)` dividing `Φ_f(2)/p`.
+* `deg_torusElt_eq_of_nondegenerate`: in the second case `w` generates `GF(2^f)`.
+* **`excess_eq_guess_of_dvd_orderOf`**: a prime `q` of order `f` dividing `orderOf w` with
+  `q² ∤ Φ_f(2)` is sharp, so in the second case `p` has a sharp sibling of the same order.
 * **`excess_eq_guess_of_cofactor`**: so if every prime factor of `Φ_f(2)/p` divides `f` (`p` is
   the only primitive prime divisor of `2^f - 1`, counted with multiplicity) and `orderOf w` has a
   prime factor not dividing `f`, the excess is the guess. This is the shape of Theorems W₃, W₆
@@ -256,6 +259,36 @@ theorem excess_ne_guess_of_degenerate {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
     rw [Nat.mul_div_cancel' (dvd_phiTwo hp hp2)]
     exact orderOf_dvd_of_pow_eq_one (torusElt_pow_phiTwo hp hp2 hfd)
   exact hw (orderOf_dvd_iff_pow_eq_one.mp (hcop.symm.dvd_of_dvd_mul_left hΦ))
+
+/-- **Case 2 has full degree.** If some prime factor of `orderOf w` does not divide `f`, then `w`
+generates `GF(2^f)`: `deg w = f`. -/
+theorem deg_torusElt_eq_of_nondegenerate {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (h : ∃ q, q.Prime ∧ q ∣ orderOf (torusElt p) ∧ ¬ q ∣ ordTwo p) :
+    deg (torusElt p) = ordTwo p := by
+  have : Fact p.Prime := ⟨hp⟩
+  obtain ⟨q, hq, hqw, hqf⟩ := h
+  have hd := deg_torusElt_dvd hp hp2 hfd
+  by_contra hne
+  have hlt : deg (torusElt p) < ordTwo p :=
+    lt_of_le_of_ne (Nat.le_of_dvd (ordTwo_pos hp2) hd) hne
+  exact hqf (prime_dvd_ordTwo_of_deg_lt hp hp2 hfd hlt hq hqw)
+
+/-- **Primes in the order of `w` are sharp.** If a prime `q` of order `f` divides `orderOf w`
+and `q² ∤ Φ_f(2)` (true unless `q` is a Wieferich prime), then the excess of `q` is its guess.
+So in the second case of `counterexample_dichotomy` the counterexample `p` has a sharp sibling
+`q ≠ p` of the same order (when `q` is not Wieferich). -/
+theorem excess_eq_guess_of_dvd_orderOf {p q e : ℕ} (hq : q.Prime) (hq2 : q ≠ 2)
+    (hf : ordTwo q = ordTwo p) (he : alpha q = ∗((kappaH (ordTwo q)).val + e))
+    (hfd : ordTwo q ∣ deg (cand q (guess q))) (hqw : q ∣ orderOf (torusElt p))
+    (hsq : ¬ q ^ 2 ∣ phiTwo (ordTwo p)) : e = guess q := by
+  by_contra hne
+  have d := orderOf_torusElt_dvd hq hq2 he hfd hne
+  rw [torusElt_congr hf, hf] at d
+  obtain ⟨c, hc⟩ := hqw.trans d
+  have hΦ : phiTwo (ordTwo p) / q * q = phiTwo (ordTwo p) :=
+    Nat.div_mul_cancel (hf ▸ dvd_phiTwo hq hq2)
+  exact hsq ⟨c, by rw [← hΦ, hc]; ring⟩
 
 /-- **Single primitive prime divisor.** If every prime factor of `Φ_f(2)/p` divides `f` (so `p` is
 the only primitive prime divisor of `2^f - 1`, with multiplicity) and `orderOf w` has a prime

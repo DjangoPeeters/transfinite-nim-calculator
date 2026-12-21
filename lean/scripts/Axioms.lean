@@ -187,6 +187,8 @@ open TransfiniteNim
 #print axioms prime_dvd_ordTwo_of_deg_lt
 #print axioms counterexample_dichotomy
 #print axioms excess_ne_guess_of_degenerate
+#print axioms deg_torusElt_eq_of_nondegenerate
+#print axioms excess_eq_guess_of_dvd_orderOf
 #print axioms excess_eq_guess_of_cofactor
 #print axioms degKappaH_dvd_of_alphaClosed
 #print axioms mem_kappaSet_of_not_dvd
