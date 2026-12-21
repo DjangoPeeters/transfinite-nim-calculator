@@ -1,6 +1,6 @@
 # transfinite-nim-calculator
 
-This is a C++ port of a program for calculating with transfinite nimbers, available in cgsuite and written in Scala, licensed under the GNU GPL v3.0 by Aaron Siegel.
+transfinite-nim-calculator computes with transfinite nimbers, chiefly Lenstra's excess and the nimbers alpha(p). It began as a C++ port of the nim-field code in Aaron Siegel's cgsuite (Scala, GNU GPL v3.0). Since then it has gained its own algorithms: a Kummer-lift excess test built on NTL, a multithreaded term algebra with checkpointing, and shortcuts justified by the Lean proofs in `lean/`.
 
 ## License
 
