@@ -85,9 +85,12 @@ cyclotomic primes, unconditionally given (3.1).
 * **`counterexample_dichotomy`**: either every prime factor of `orderOf w` divides `f` (the
   degenerate case, which contains `w` in a proper subfield, `prime_dvd_ordTwo_of_deg_lt`), or
   `Φ_f(2)/p` has a second primitive prime factor `q`, with `f < q ≤ Φ_f(2)/p`.
-* **`excess_eq_guess_of_cofactor`**: the general form of Theorems W₃, W₆ and the Fermat-prime
-  case: if `p` is the only primitive prime divisor of `2^f − 1` and `w` is not degenerate, the
-  excess is the guess.
+* **`excess_eq_guess_iff_dvd_orderOf`**: for `p² ∤ Φ_f(2)`, `p` is sharp iff `p ∣ orderOf w`.
+* **`two_mul_lt_of_counterexample_odd`**: for odd `f`, a non-degenerate counterexample has
+  `2f < Φ_f(2)/p`; `excess_eq_guess_of_dvd_orderOf`: the second prime `q` is sharp.
+* **`excess_eq_guess_iff_of_cofactor`**: the general form of Theorems W₃, W₆ and the Fermat-prime
+  case: if `p` is the only primitive prime divisor of `2^f − 1`, the excess is the guess iff
+  `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1` (`degenerate_iff_pow_fPart`).
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open

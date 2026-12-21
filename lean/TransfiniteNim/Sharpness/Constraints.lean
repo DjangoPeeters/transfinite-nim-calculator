@@ -32,6 +32,13 @@ into conditions on `p` and on `w`.
   the only primitive prime divisor of `2^f - 1`, counted with multiplicity) and `orderOf w` has a
   prime factor not dividing `f`, the excess is the guess. This is the shape of Theorems W₃, W₆
   and the Fermat-prime case, for every `f` at once.
+* **`excess_eq_guess_iff_dvd_orderOf`**: for `p² ∤ Φ_f(2)`, `p` is sharp iff `p ∣ orderOf w`, so the
+  counterexamples at `f` are exactly the primitive primes missing from `orderOf w`.
+* **`two_mul_lt_of_counterexample_odd`**: for odd `f`, a primitive prime is `1 mod 2f`
+  (`two_mul_lt_of_dvd_phiTwo`), so a non-degenerate counterexample has `2f < Φ_f(2)/p`.
+* **`degenerate_iff_pow_fPart`**: degenerate iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) = 1`, one equation.
+* **`excess_eq_guess_iff_of_cofactor`**: if `p` is the only primitive prime of `2^f - 1`, the excess
+  is the guess iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1`.
 
 By classical facts not formalized here (`gcd(f, Φ_f(2))` is `1` or the largest prime `r` of `f`,
 and then `r ∥ Φ_f(2)`), the degenerate case is exactly `w^r = 1` (`w = 1` when `r ∤ Φ_f(2)`). In
@@ -302,5 +309,133 @@ theorem excess_eq_guess_of_cofactor {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
   · obtain ⟨q, hq, hqw, hqf⟩ := hw
     exact hqf (h q hq hqw)
   · exact hqf (hcof q hq hqc)
+
+/-! ## Sharper forms -/
+
+/-- `Φ_f(2)` is odd for `f ≠ 0`: no prime factor is `2`. -/
+theorem ne_two_of_dvd_phiTwo {q f : ℕ} (hf : f ≠ 0) (hdvd : q ∣ phiTwo f) : q ≠ 2 := by
+  intro hq2
+  rw [hq2] at hdvd
+  have h := hdvd.trans (phiTwo_dvd f)
+  have h2 : 2 ∣ 2 ^ f := dvd_pow_self 2 hf
+  have h1 : 1 ≤ 2 ^ f := Nat.one_le_two_pow
+  generalize 2 ^ f = N at h h1 h2
+  omega
+
+/-- For odd `f`, a primitive prime divisor `q` of `2^f - 1` has `q ≡ 1 (mod 2f)`, so `2f < q`. -/
+theorem two_mul_lt_of_dvd_phiTwo {q f : ℕ} (hq : q.Prime) (hqf : ¬ q ∣ f) (hdvd : q ∣ phiTwo f)
+    (hodd : Odd f) : 2 * f < q := by
+  have : Fact q.Prime := ⟨hq⟩
+  have hf0 : f ≠ 0 := by rintro rfl; exact (Nat.not_odd_zero hodd)
+  have hq2 := ne_two_of_dvd_phiTwo hf0 hdvd
+  have h2 : (2 : ZMod q) ≠ 0 := by
+    intro h
+    have : ((2 : ℕ) : ZMod q) = 0 := by exact_mod_cast h
+    rw [ZMod.natCast_eq_zero_iff] at this
+    exact hq2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp this)
+  have hfq : f ∣ q - 1 := by
+    have := ZMod.orderOf_dvd_card_sub_one h2
+    rwa [orderOf_two_eq_of_dvd_phiTwo hq hqf hdvd] at this
+  have h2q : 2 ∣ q - 1 := by
+    rcases hq.eq_two_or_odd' with h | h
+    · exact absurd h hq2
+    · obtain ⟨k, hk⟩ := h; exact ⟨k, by omega⟩
+  have hcop : Nat.Coprime 2 f := (Nat.coprime_two_left).mpr hodd
+  have := Nat.le_of_dvd (by have := hq.two_le; omega) (hcop.mul_dvd_of_dvd_of_dvd h2q hfq)
+  omega
+
+/-- **Size bound for odd `f`.** In the non-degenerate case, a counterexample `p` with `f` odd has
+`2f < Φ_f(2)/p`, i.e. `p < Φ_f(2)/(2f)` (and `p ≤ Φ_f(2)/(2f + 1)`). -/
+theorem two_mul_lt_of_counterexample_odd {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (hne : e ≠ guess p) (hodd : Odd (ordTwo p))
+    (hw : ∃ q, q.Prime ∧ q ∣ orderOf (torusElt p) ∧ ¬ q ∣ ordTwo p) :
+    2 * ordTwo p < phiTwo (ordTwo p) / p := by
+  rcases counterexample_dichotomy hp hp2 he hfd hne with h | ⟨q, hq, hqc, hqf, -, -, hqle⟩
+  · obtain ⟨q, hq, hqw, hqf⟩ := hw
+    exact absurd (h q hq hqw) hqf
+  · have hqΦ : q ∣ phiTwo (ordTwo p) := hqc.trans (Nat.div_dvd_of_dvd (dvd_phiTwo hp hp2))
+    exact lt_of_lt_of_le (two_mul_lt_of_dvd_phiTwo hq hqf hqΦ hodd) hqle
+
+/-- **Sharp iff `p` divides the order of `w`** (for non-Wieferich `p`, i.e. `p² ∤ Φ_f(2)`). The
+forward direction holds for every `p`. So the counterexamples at `f` are exactly the primitive
+primes missing from `orderOf w`. -/
+theorem dvd_orderOf_of_excess_eq_guess {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (heq : e = guess p) : p ∣ orderOf (torusElt p) := by
+  by_contra hpw
+  have hw := (excess_eq_guess_iff_torus hp hp2 he hfd).mp heq
+  have hcop : Nat.Coprime p (orderOf (torusElt p)) := (Nat.Prime.coprime_iff_not_dvd hp).mpr hpw
+  have hΦ : orderOf (torusElt p) ∣ p * (phiTwo (ordTwo p) / p) := by
+    rw [Nat.mul_div_cancel' (dvd_phiTwo hp hp2)]
+    exact orderOf_dvd_of_pow_eq_one (torusElt_pow_phiTwo hp hp2 hfd)
+  exact hw (orderOf_dvd_iff_pow_eq_one.mp (hcop.symm.dvd_of_dvd_mul_left hΦ))
+
+theorem excess_eq_guess_iff_dvd_orderOf {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (hsq : ¬ p ^ 2 ∣ phiTwo (ordTwo p)) : e = guess p ↔ p ∣ orderOf (torusElt p) :=
+  ⟨dvd_orderOf_of_excess_eq_guess hp hp2 he hfd,
+    fun h => excess_eq_guess_of_dvd_orderOf hp hp2 rfl he hfd h hsq⟩
+
+/-- If every prime factor of `n ≠ 0` divides `m`, then `n ∣ m ^ n`. -/
+theorem dvd_pow_of_prime_dvd {n m : ℕ} (hn : n ≠ 0) (h : ∀ q, q.Prime → q ∣ n → q ∣ m) :
+    n ∣ m ^ n := by
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · rw [zero_pow hn]; exact dvd_zero n
+  rw [← Nat.factorization_le_iff_dvd hn (pow_ne_zero _ hm.ne')]
+  intro q
+  rw [Nat.factorization_pow, Finsupp.smul_apply, smul_eq_mul]
+  by_cases hq : n.factorization q = 0
+  · rw [hq]; exact Nat.zero_le _
+  have hqp : q.Prime := Nat.prime_of_mem_primeFactors (Finsupp.mem_support_iff.mpr hq)
+  have hqn : q ∣ n := Nat.dvd_of_mem_primeFactors (Finsupp.mem_support_iff.mpr hq)
+  have hqm : 1 ≤ m.factorization q :=
+    Nat.one_le_iff_ne_zero.mpr (Nat.Prime.factorization_pos_of_dvd hqp hm.ne' (h q hqp hqn)).ne'
+  have hlt : n.factorization q < n := Nat.factorization_lt q hn
+  nlinarith
+
+/-- The `f`-part of `Φ_f(2)`: `gcd(Φ_f(2), f^Φ_f(2))`. By a classical fact (not formalized here)
+it is `1` or the largest prime factor `r` of `f`. -/
+noncomputable def phiTwoFPart (f : ℕ) : ℕ := Nat.gcd (phiTwo f) (f ^ phiTwo f)
+
+/-- **Degenerate is one equation:** every prime factor of `orderOf w` divides `f` iff
+`w ^ gcd(Φ_f(2), f^Φ_f(2)) = 1`. -/
+theorem degenerate_iff_pow_fPart {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (hfd : ordTwo p ∣ deg (cand p (guess p))) :
+    (∀ q, q.Prime → q ∣ orderOf (torusElt p) → q ∣ ordTwo p) ↔
+      torusElt p ^ phiTwoFPart (ordTwo p) = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hΦ1 := torusElt_pow_phiTwo hp hp2 hfd
+  have hoΦ : orderOf (torusElt p) ∣ phiTwo (ordTwo p) := orderOf_dvd_of_pow_eq_one hΦ1
+  have hΦ0 := phiTwo_pos (ordTwo_pos (p := p) hp2)
+  have ho0 : orderOf (torusElt p) ≠ 0 :=
+    (orderOf_pos_iff.mpr (isOfFinOrder_iff_pow_eq_one.mpr ⟨_, hΦ0, hΦ1⟩)).ne'
+  constructor
+  · intro h
+    rw [← orderOf_dvd_iff_pow_eq_one]
+    refine Nat.dvd_gcd hoΦ ((dvd_pow_of_prime_dvd ho0 h).trans ?_)
+    exact pow_dvd_pow _ (Nat.le_of_dvd hΦ0 hoΦ)
+  · intro h q hq hqw
+    have h1 : orderOf (torusElt p) ∣ ordTwo p ^ phiTwo (ordTwo p) :=
+      (orderOf_dvd_of_pow_eq_one h).trans (Nat.gcd_dvd_right _ _)
+    exact hq.dvd_of_dvd_pow (hqw.trans h1)
+
+/-- **Lone primitive prime: sharpness is one equation.** If every prime factor of `Φ_f(2)/p`
+divides `f` (so `p` is the only prime of order `f`, e.g. Mersenne, Wagstaff and Fermat primes),
+then the excess is the guess iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1`, i.e. (by the classical fact)
+`w^r ≠ 1`, or `w ≠ 1` when `r ∤ Φ_f(2)`. -/
+theorem excess_eq_guess_iff_of_cofactor {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (hcof : ∀ q, q.Prime → q ∣ phiTwo (ordTwo p) / p → q ∣ ordTwo p) :
+    e = guess p ↔ torusElt p ^ phiTwoFPart (ordTwo p) ≠ 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  rw [ne_eq, ← degenerate_iff_pow_fPart hp hp2 hfd]
+  constructor
+  · intro heq hdeg
+    exact excess_ne_guess_of_degenerate hp hp2 he hfd hdeg heq
+  · intro hdeg
+    push Not at hdeg
+    obtain ⟨q, hq, hqw, hqf⟩ := hdeg
+    exact excess_eq_guess_of_cofactor hp hp2 he hfd hcof ⟨q, hq, hqw, hqf⟩
 
 end TransfiniteNim

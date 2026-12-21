@@ -190,6 +190,14 @@ open TransfiniteNim
 #print axioms deg_torusElt_eq_of_nondegenerate
 #print axioms excess_eq_guess_of_dvd_orderOf
 #print axioms excess_eq_guess_of_cofactor
+#print axioms ne_two_of_dvd_phiTwo
+#print axioms two_mul_lt_of_dvd_phiTwo
+#print axioms two_mul_lt_of_counterexample_odd
+#print axioms dvd_orderOf_of_excess_eq_guess
+#print axioms excess_eq_guess_iff_dvd_orderOf
+#print axioms dvd_pow_of_prime_dvd
+#print axioms degenerate_iff_pow_fPart
+#print axioms excess_eq_guess_iff_of_cofactor
 #print axioms degKappaH_dvd_of_alphaClosed
 #print axioms mem_kappaSet_of_not_dvd
 #print axioms alphaClosed_deg_alpha
