@@ -24,6 +24,17 @@ pairwise distinct:
 * **`two_pow_card_le_of_pow_eq_one`**: if `w^N = 1` with `N > 0`, then `2^|J| ≤ N`.
 * **`excess_eq_one_of_lt_two_pow`**: if `f(p) = 3^n` and `Φ_{3^n}(2)/p < 2^|J|`, the excess of `p`
   is `1`. Taking `J = {j ≡ ±1 mod 6, j ≤ L}` with `L ≈ √(3^(n+1))` gives `|J| ≈ 0.58·√(3^n)`.
+
+The same argument works with exponents in place of subsets (`prod_pow_injective`): the products
+`∏ g_j^{a_j}` with `2 ∑ j·a_j < 3^n` are pairwise distinct, because the multiplicity comparison
+only needs the largest `j` where two exponent vectors differ.
+
+* **`card_le_of_pow_eq_one`**: for any finite set `S` of such exponent vectors, `ord(w) ≥ |S|`.
+* **`excess_eq_one_of_lt_card`**: if `f(p) = 3^n` and `Φ_{3^n}(2)/p < |S|`, the excess is `1`.
+
+Taking `S` to be all vectors on `{j ≤ (3^n − 1)/2 : gcd(j, 6) = 1}`, `|S|` is the number of
+partitions of integers `< 3^n/2` into parts prime to `6`, about `2^((π/(3 ln 2))·√(3^n))`
+`≈ 2^(1.5·√f)` (for `n = 4, …, 9`: `2^10.7, 2^20.2, 2^37.1, 2^66.5, 2^117.8, 2^207`).
 -/
 
 namespace TransfiniteNim
@@ -511,5 +522,228 @@ theorem excess_eq_one_of_lt_two_pow {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
   exact absurd (two_pow_card_le_of_pow_eq_one hn hJ hsum hpos h) (not_le.mpr hlt)
 
 end Bound
+
+/-! ## The stronger bound: products with exponents
+
+Allowing exponents instead of subsets, the products `∏ g_j^{a_j}` over all `a` with
+`2 ∑ j a_j < 3^n` are still pairwise distinct. Their number is the number of partitions of
+integers `< 3^n/2` into parts prime to `6`, about `2^(1.5·√(3^n))`. -/
+
+theorem rootMultiplicity_pow' {p : Nimber.{0}[X]} (hp : p ≠ 0) (ξ : Nimber.{0}) (k : ℕ) :
+    rootMultiplicity ξ (p ^ k) = k * rootMultiplicity ξ p := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [pow_succ, rootMultiplicity_mul (mul_ne_zero (pow_ne_zero _ hp) hp), ih]
+    ring
+
+section Exponents
+
+variable {n : ℕ} (hn : 1 ≤ n)
+include hn
+
+/-- The product `∏_{j ∈ J} (c_j (1 + c_j η^j)/(1 + η^j))^{a_j}` determines the exponents `a_j`,
+as long as `2 ∑ j a_j < 3^n`. -/
+theorem prod_pow_injective {J : Finset ℕ}
+    (hJ : ∀ j ∈ J, 0 < j ∧ ¬ 2 ∣ j ∧ ¬ 3 ∣ j ∧ j < 3 ^ n)
+    (c : ℕ → Nimber.{0}) (hc : ∀ j, c j ^ 3 = 1 ∧ c j ≠ 1) {a b : ℕ → ℕ}
+    (ha : 2 * ∑ j ∈ J, j * a j < 3 ^ n) (hb : 2 * ∑ j ∈ J, j * b j < 3 ^ n)
+    (h : ∏ j ∈ J, (c j * (1 + c j * etaT n ^ j) / (1 + etaT n ^ j)) ^ a j =
+      ∏ j ∈ J, (c j * (1 + c j * etaT n ^ j) / (1 + etaT n ^ j)) ^ b j) :
+    ∀ j ∈ J, a j = b j := by
+  classical
+  set η := etaT n
+  have hden : ∀ j ∈ J, 1 + η ^ j ≠ 0 := fun j hj =>
+    one_add_etaT_pow_ne_zero hn (hJ j hj).1
+      (by have := (hJ j hj).2.2.2; rw [pow_succ]; omega)
+  have hc0 : ∀ j, c j ≠ 0 := by
+    intro j h0; have := (hc j).1; rw [h0] at this; simp at this
+  have hc4 : ∀ j, frob4 (c j) = c j := by
+    intro j; rw [frob4_apply, show (4 : ℕ) = 3 + 1 by rfl, pow_succ, (hc j).1, one_mul]
+  let G : ℕ → Nimber.{0}[X] := fun j => 1 + C (c j) * X ^ j
+  let H : ℕ → Nimber.{0}[X] := fun j => 1 + X ^ j
+  let P : (ℕ → ℕ) → (ℕ → ℕ) → Nimber.{0}[X] := fun a b =>
+    C (∏ j ∈ J, c j ^ a j) * (∏ j ∈ J, G j ^ a j) * ∏ j ∈ J, H j ^ b j
+  have hG0 : ∀ j, 0 < j → G j ≠ 0 := by
+    intro j hj h0
+    have := congrArg (eval 0) h0
+    simp [G, zero_pow hj.ne'] at this
+  have hH0 : ∀ j, 0 < j → H j ≠ 0 := by
+    intro j hj h0
+    have := congrArg (eval 0) h0
+    simp [H, zero_pow hj.ne'] at this
+  have hPeval : ∀ a b, (P a b).eval η =
+      (∏ j ∈ J, (c j * (1 + c j * η ^ j)) ^ a j) * ∏ j ∈ J, (1 + η ^ j) ^ b j := by
+    intro a b
+    simp only [P, G, H, eval_mul, eval_C, eval_prod, eval_add, eval_one, eval_pow, eval_X,
+      mul_pow, Finset.prod_mul_distrib]
+  have hPmap : ∀ a b, (P a b).map frob4 = P a b := by
+    intro a b
+    simp only [P, G, H, Polynomial.map_mul, Polynomial.map_prod, Polynomial.map_add,
+      Polynomial.map_one, Polynomial.map_pow, map_X, map_C, map_prod, map_pow, hc4]
+  have hGdeg : ∀ j, (G j).natDegree ≤ j := by
+    intro j
+    refine (natDegree_add_le _ _).trans ?_
+    rw [natDegree_one, zero_max]; exact natDegree_C_mul_X_pow_le _ _
+  have hHdeg : ∀ j, (H j).natDegree ≤ j := by
+    intro j
+    refine (natDegree_add_le _ _).trans ?_
+    rw [natDegree_one, zero_max, natDegree_X_pow]
+  have hPdeg : ∀ a b, (P a b).natDegree ≤ (∑ j ∈ J, j * a j) + ∑ j ∈ J, j * b j := by
+    intro a b
+    refine (natDegree_mul_le).trans (add_le_add ((natDegree_mul_le).trans ?_) ?_)
+    · rw [natDegree_C, zero_add]
+      refine (natDegree_prod_le _ _).trans (Finset.sum_le_sum fun j _ => ?_)
+      refine natDegree_pow_le.trans ?_
+      rw [mul_comm]; exact Nat.mul_le_mul_right _ (hGdeg j)
+    · refine (natDegree_prod_le _ _).trans (Finset.sum_le_sum fun j _ => ?_)
+      refine natDegree_pow_le.trans ?_
+      rw [mul_comm]; exact Nat.mul_le_mul_right _ (hHdeg j)
+  -- equal products give equal polynomials
+  have hpoly : P a b = P b a := by
+    have hnumden : (∏ j ∈ J, (c j * (1 + c j * η ^ j)) ^ a j) * ∏ j ∈ J, (1 + η ^ j) ^ b j =
+        (∏ j ∈ J, (c j * (1 + c j * η ^ j)) ^ b j) * ∏ j ∈ J, (1 + η ^ j) ^ a j := by
+      simp only [div_pow] at h
+      rw [Finset.prod_div_distrib, Finset.prod_div_distrib] at h
+      rwa [div_eq_div_iff (Finset.prod_ne_zero_iff.mpr fun j hj => pow_ne_zero _ (hden j hj))
+        (Finset.prod_ne_zero_iff.mpr fun j hj => pow_ne_zero _ (hden j hj))] at h
+    by_contra hne
+    have hR0 : P a b - P b a ≠ 0 := sub_ne_zero.mpr hne
+    have hRmap : (P a b - P b a).map frob4 = P a b - P b a := by
+      rw [Polynomial.map_sub, hPmap a b, hPmap b a]
+    have hRdeg : (P a b - P b a).natDegree < 3 ^ n := by
+      refine lt_of_le_of_lt (natDegree_sub_le _ _) ?_
+      have h1 := hPdeg a b
+      have h2 := hPdeg b a
+      rw [max_lt_iff]; constructor <;> omega
+    apply eval_ne_zero_of_map_eq hn hRmap hR0 hRdeg
+    rw [eval_sub, hPeval a b, hPeval b a, hnumden, _root_.sub_self]
+  -- multiplicity at a primitive `js`-th root of unity
+  have hmult : ∀ {js : ℕ} {ξ : Nimber.{0}}, js ∈ J → IsPrimitiveRoot ξ js → ∀ a b,
+      rootMultiplicity ξ (P a b) = ∑ j ∈ J, if js ∣ j then b j else 0 := by
+    intro js ξ hjs hξ a b
+    have hjsJ := hJ js hjs
+    have hprodA : C (∏ j ∈ J, c j ^ a j) * ∏ j ∈ J, G j ^ a j ≠ 0 :=
+      mul_ne_zero (C_ne_zero.mpr (Finset.prod_ne_zero_iff.mpr fun j _ => pow_ne_zero _ (hc0 j)))
+        (Finset.prod_ne_zero_iff.mpr fun j hj => pow_ne_zero _ (hG0 j (hJ j hj).1))
+    have hprodB : ∏ j ∈ J, H j ^ b j ≠ 0 :=
+      Finset.prod_ne_zero_iff.mpr fun j hj => pow_ne_zero _ (hH0 j (hJ j hj).1)
+    simp only [P]
+    rw [rootMultiplicity_mul (mul_ne_zero hprodA hprodB),
+      rootMultiplicity_C_mul_prod _ _
+        (Finset.prod_ne_zero_iff.mpr fun j _ => pow_ne_zero _ (hc0 j))
+        (fun j hj => pow_ne_zero _ (hG0 j (hJ j hj).1))]
+    have hzero : ∑ j ∈ J, rootMultiplicity ξ (G j ^ a j) = 0 := Finset.sum_eq_zero fun j hj => by
+      rw [rootMultiplicity_pow' (hG0 j (hJ j hj).1),
+        rootMultiplicity_one_add_C_mul_X_pow (hc j).1 (hc j).2 hξ.pow_eq_one hjsJ.2.2.1,
+        mul_zero]
+    rw [hzero, zero_add, ← one_mul (∏ j ∈ J, H j ^ b j), ← C_1,
+      rootMultiplicity_C_mul_prod _ _ one_ne_zero
+        (fun j hj => pow_ne_zero _ (hH0 j (hJ j hj).1))]
+    refine Finset.sum_congr rfl fun j hj => ?_
+    rw [rootMultiplicity_pow' (hH0 j (hJ j hj).1), rootMultiplicity_one_add_X_pow (hJ j hj).2.1]
+    by_cases hd : js ∣ j
+    · rw [if_pos ((hξ.pow_eq_one_iff_dvd j).mpr hd), if_pos hd, mul_one]
+    · rw [if_neg (fun h' => hd ((hξ.pow_eq_one_iff_dvd j).mp h')), if_neg hd, mul_zero]
+  -- the largest index where `a` and `b` differ
+  by_contra hne
+  push Not at hne
+  set D := J.filter (fun j => a j ≠ b j)
+  have hD : D.Nonempty := by
+    obtain ⟨j, hj, hab⟩ := hne
+    exact ⟨j, Finset.mem_filter.mpr ⟨hj, hab⟩⟩
+  set js := D.max' hD
+  have hjsD := Finset.max'_mem _ hD
+  have hjsJ : js ∈ J := (Finset.mem_filter.mp hjsD).1
+  have hjsab : a js ≠ b js := (Finset.mem_filter.mp hjsD).2
+  have hmax : ∀ j ∈ J, js < j → a j = b j := by
+    intro j hj hlt
+    by_contra hab
+    have := Finset.le_max' D j (Finset.mem_filter.mpr ⟨hj, hab⟩)
+    omega
+  obtain ⟨ξ, hξ⟩ := exists_primitiveRoot_nimber (hJ js hjsJ).2.1
+  have e := congrArg (rootMultiplicity ξ) hpoly
+  rw [hmult hjsJ hξ a b, hmult hjsJ hξ b a, ← Finset.add_sum_erase _ _ hjsJ,
+    ← Finset.add_sum_erase _ _ hjsJ, if_pos dvd_rfl, if_pos dvd_rfl] at e
+  have hrest : (∑ j ∈ J.erase js, if js ∣ j then b j else 0) =
+      ∑ j ∈ J.erase js, if js ∣ j then a j else 0 := by
+    refine Finset.sum_congr rfl fun j hj => ?_
+    obtain ⟨hne', hjJ⟩ := Finset.mem_erase.mp hj
+    by_cases hd : js ∣ j
+    · rw [if_pos hd, if_pos hd]
+      have hle := Nat.le_of_dvd (hJ j hjJ).1 hd
+      exact (hmax j hjJ (lt_of_le_of_ne hle (Ne.symm hne'))).symm
+    · rw [if_neg hd, if_neg hd]
+  rw [hrest] at e
+  exact hjsab (by omega)
+
+/-- **Stronger order bound.** Let `S` be a finite set of exponent vectors supported on `J`, each
+with `2 ∑ j a_j < 3^n`. If `w^N = 1` with `N > 0`, then `|S| ≤ N`. -/
+theorem card_le_of_pow_eq_one {J : Finset ℕ}
+    (hJ : ∀ j ∈ J, 0 < j ∧ ¬ 2 ∣ j ∧ ¬ 3 ∣ j ∧ j < 3 ^ n) (S : Finset (ℕ → ℕ))
+    (hS : ∀ a ∈ S, 2 * ∑ j ∈ J, j * a j < 3 ^ n) (hsupp : ∀ a ∈ S, ∀ j ∉ J, a j = 0)
+    {N : ℕ} (hN : 0 < N) (hW : torusW n ^ N = 1) : S.card ≤ N := by
+  classical
+  have hex : ∀ j : ℕ, ∃ i : ℕ, ¬ 3 ∣ j → etaT n ^ 2 ^ i = etaT n ^ j := by
+    intro j
+    by_cases h : 3 ∣ j
+    · exact ⟨0, fun h' => absurd h h'⟩
+    · obtain ⟨i, hi⟩ := exists_two_pow_eq hn h
+      exact ⟨i, fun _ => hi⟩
+  choose e he using hex
+  set c : ℕ → Nimber.{0} := fun j => (∗2) ^ 2 ^ e j with hcdef
+  have hc : ∀ j, c j ^ 3 = 1 ∧ c j ≠ 1 := fun j =>
+    ⟨by rw [hcdef, ← pow_mul, mul_comm, pow_mul, two_pow_three, one_pow],
+      two_pow_two_pow_ne_one _⟩
+  have hWj : ∀ j ∈ J, torusW n ^ 2 ^ e j =
+      c j * (1 + c j * etaT n ^ j) / (1 + etaT n ^ j) := by
+    intro j hj
+    rw [torusW_pow_two_pow, he j (hJ j hj).2.2.1]
+  have hmod : ∀ k, torusW n ^ k = torusW n ^ (k % N) := by
+    intro k
+    conv_lhs => rw [← Nat.div_add_mod k N, pow_add, pow_mul, hW, one_pow, one_mul]
+  let φ : (ℕ → ℕ) → ℕ := fun a => (∑ j ∈ J, 2 ^ e j * a j) % N
+  have hφ : ∀ a, torusW n ^ φ a =
+      ∏ j ∈ J, (c j * (1 + c j * etaT n ^ j) / (1 + etaT n ^ j)) ^ a j := by
+    intro a
+    rw [← hmod, ← Finset.prod_pow_eq_pow_sum]
+    refine Finset.prod_congr rfl fun j hj => ?_
+    rw [pow_mul, hWj j hj]
+  have hinj : Set.InjOn φ (S : Set (ℕ → ℕ)) := by
+    intro a ha b hb hab
+    have := congrArg (torusW n ^ ·) hab
+    rw [hφ a, hφ b] at this
+    have hJab := prod_pow_injective hn hJ c hc (hS a ha) (hS b hb) this
+    funext j
+    by_cases hj : j ∈ J
+    · exact hJab j hj
+    · rw [hsupp a ha j hj, hsupp b hb j hj]
+  have hmaps : Set.MapsTo φ (S : Set (ℕ → ℕ)) (Finset.range N : Set ℕ) := by
+    intro a _
+    simp only [Finset.coe_range, Set.mem_Iio]
+    exact Nat.mod_lt _ hN
+  have := Finset.card_le_card_of_injOn φ hmaps hinj
+  rwa [Finset.card_range] at this
+
+/-- **Sharpness from the stronger bound.** If `f(p) = 3^n` and `Φ_{3^n}(2)/p < |S|` for a set
+`S` of exponent vectors as in `card_le_of_pow_eq_one`, the excess of `p` is `1`. -/
+theorem excess_eq_one_of_lt_card {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (hf : ordTwo p = 3 ^ n) (he : alpha p = ∗((kappaH (ordTwo p)).val + e))
+    {J : Finset ℕ} (hJ : ∀ j ∈ J, 0 < j ∧ ¬ 2 ∣ j ∧ ¬ 3 ∣ j ∧ j < 3 ^ n) (S : Finset (ℕ → ℕ))
+    (hS : ∀ a ∈ S, 2 * ∑ j ∈ J, j * a j < 3 ^ n) (hsupp : ∀ a ∈ S, ∀ j ∉ J, a j = 0)
+    (hlt : ((2 ^ 3 ^ n - 1) / (2 ^ 3 ^ (n - 1) - 1)) / p < S.card) : e = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  by_cases h0 : ((2 ^ 3 ^ n - 1) / (2 ^ 3 ^ (n - 1) - 1)) / p = 0
+  · exact excess_eq_one_of_lt_two_pow hn hp hp2 hf he (J := ∅) (by simp) (by simp)
+      (by rw [h0]; simp)
+  have hpos := Nat.pos_of_ne_zero h0
+  rw [excess_eq_one_iff_torus3 hp hp2 hn hf he, nuH_three_torus hn]
+  have ha : ((kappa (3 ^ n) : Nimber.{0}) ^ 2) ^ (1 + 2 * 3 ^ n) = ∗2 * etaT n :=
+    etaT_pow_a hn
+  rw [ha]
+  intro h
+  exact absurd (card_le_of_pow_eq_one hn hJ S hS hsupp hpos h) (not_le.mpr hlt)
+
+end Exponents
 
 end TransfiniteNim
