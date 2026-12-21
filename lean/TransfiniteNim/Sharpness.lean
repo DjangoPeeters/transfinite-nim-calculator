@@ -1,6 +1,8 @@
 import TransfiniteNim.Sharpness.Gaps
 import TransfiniteNim.Sharpness.Cyclotomic
 import TransfiniteNim.Sharpness.Constraints
+import TransfiniteNim.Sharpness.OrbitGap
+import TransfiniteNim.Sharpness.OrbitGapFive
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -91,6 +93,15 @@ cyclotomic primes, unconditionally given (3.1).
 * **`excess_eq_guess_iff_of_cofactor`**: the general form of Theorems W₃, W₆ and the Fermat-prime
   case: if `p` is the only primitive prime divisor of `2^f − 1`, the excess is the guess iff
   `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1` (`degenerate_iff_pow_fPart`).
+`TransfiniteNim.Sharpness.OrbitGap`: the same Frobenius orbits for `f(p) = 3^k`.
+
+* **`excess_gap_three_pow`**: for `f(p) = 3^k`, the excess is `1`, `4`, or at least `16`.
+
+`TransfiniteNim.Sharpness.OrbitGapFive`: `α_5 = ∗4` (`alpha_five`), and for `f(p) = 5^n` the
+Frobenius `x ↦ x^(16^(5^(n-1)))` sends `κ` to `∗4^3·κ` (lifting the exponent at `5`), so the status
+of `κ + ∗4^e` depends only on `e mod 3`.
+
+* **`excess_gap_five_pow`**: for `f(p) = 5^n`, the excess is `1`, `2`, `3`, or at least `16`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
