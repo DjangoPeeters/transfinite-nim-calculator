@@ -1,5 +1,6 @@
 import TransfiniteNim.Sharpness.Gaps
 import TransfiniteNim.Sharpness.Cyclotomic
+import TransfiniteNim.Sharpness.Constraints
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -76,6 +77,17 @@ cyclotomic primes, unconditionally given (3.1).
 * **`excess_gap_two_mul_three_pow`**: for `f(p) = 2·3^k`, the excess is `4` or at least `16`.
 * **`excess_gap_four_mul_three_pow`**: for `f(p) = 4·3^k`, the excess is `0` or at least `12`.
 * **`excess_even_fermat`**: for `f(p) = 2^(m+1)`, an excess below `2^(2^m)` is even.
+
+`TransfiniteNim.Sharpness.Constraints`: what a counterexample (`e ≠ guess p`) must look like.
+
+* **`orderOf_torusElt_dvd`**: the torus element `w = torusElt p` has order dividing `Φ_f(2)/p`;
+  two counterexamples at one `f` give `orderOf w · p₁ · p₂ ∣ Φ_f(2)` (`orderOf_torusElt_dvd_two`).
+* **`counterexample_dichotomy`**: either every prime factor of `orderOf w` divides `f` (the
+  degenerate case, which contains `w` in a proper subfield, `prime_dvd_ordTwo_of_deg_lt`), or
+  `Φ_f(2)/p` has a second primitive prime factor `q`, with `f < q ≤ Φ_f(2)/p`.
+* **`excess_eq_guess_of_cofactor`**: the general form of Theorems W₃, W₆ and the Fermat-prime
+  case: if `p` is the only primitive prime divisor of `2^f − 1` and `w` is not degenerate, the
+  excess is the guess.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open

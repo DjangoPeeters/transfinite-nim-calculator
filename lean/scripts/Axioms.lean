@@ -177,6 +177,17 @@ open TransfiniteNim
 #print axioms excess_gap_four_mul_three_pow
 #print axioms excess_ne_one_fermat
 #print axioms excess_even_fermat
+#print axioms orderOf_two_eq_of_dvd_phiTwo
+#print axioms lt_of_dvd_phiTwo
+#print axioms prime_dvd_of_dvd_phiTwo_of_dvd_two_pow
+#print axioms torusElt_pow_phiTwo
+#print axioms deg_torusElt_dvd
+#print axioms orderOf_torusElt_dvd
+#print axioms orderOf_torusElt_dvd_two
+#print axioms prime_dvd_ordTwo_of_deg_lt
+#print axioms counterexample_dichotomy
+#print axioms excess_ne_guess_of_degenerate
+#print axioms excess_eq_guess_of_cofactor
 #print axioms degKappaH_dvd_of_alphaClosed
 #print axioms mem_kappaSet_of_not_dvd
 #print axioms alphaClosed_deg_alpha
