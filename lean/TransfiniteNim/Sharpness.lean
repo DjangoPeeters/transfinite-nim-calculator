@@ -1,6 +1,7 @@
 import TransfiniteNim.Sharpness.Gaps
 import TransfiniteNim.Sharpness.Cyclotomic
 import TransfiniteNim.Sharpness.Constraints
+import TransfiniteNim.Sharpness.OrderBound
 import TransfiniteNim.Sharpness.OrbitGap
 import TransfiniteNim.Sharpness.OrbitGapFive
 
