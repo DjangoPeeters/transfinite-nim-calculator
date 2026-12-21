@@ -99,6 +99,7 @@ lake env lean scripts/Axioms.lean   # every theorem should list only propext/cho
 | `Sharpness.KatzBound`, `excess_lt_of_katz` | **Upper bound, assuming Katz's estimate** (`KatzBound`, the instance of Katz, JAMS 1989, for `GF(2^(2^k)) ⊆ GF(2^D)`; a hypothesis, not in Mathlib): if `q = 2^(2^k)` divides `h + m`, `f` divides `D = lcm(d(cand p m), 2^k)`, and `D/2^k − 1 < √q`, then the excess is `< m + q` | upper bound |
 | `Sharpness.isPthPower_frob_shift`, `cand_status_frob` | **Frobenius invariance**: with `cand p m = O + ∗(h + m)`, the candidates `O + z` and `O + z^(2^(d(O)))` are p-th powers together, so the excess `e` has `h + e` least in its orbit | structure |
 | `Sharpness.exists_four_pow`, `excess_gap_two_mul_three_pow`, `excess_gap_four_mul_three_pow`, `excess_ne_one_fermat`, `excess_even_fermat` | **Gaps** (unconditional): `GF(16) ∖ GF(4) = {∗4^j : 5 ∤ j}`, so by Theorems F and I the candidates `∗4, …, ∗15` share one status. Hence for `f(p) = 2·3^k` the excess is 4 or ≥ 16, and for `f(p) = 4·3^k` it is 0 or ≥ 12. For `f(p) = 2^(m+1)` the Frobenius pairs `F + 2t` with `F + 2t + 1`, so an excess below `2^(2^m)` is even (in particular ≠ 1) | structure |
+| `Sharpness.orderOf_torusElt_dvd`, `orderOf_torusElt_dvd_two`, `counterexample_dichotomy`, `excess_ne_guess_of_degenerate`, `deg_torusElt_eq_of_nondegenerate`, `excess_eq_guess_of_dvd_orderOf`, `excess_eq_guess_iff_dvd_orderOf`, `two_mul_lt_of_counterexample_odd`, `excess_eq_guess_of_cofactor`, `excess_eq_guess_iff_of_cofactor` | **Counterexample constraints**: with `w = torusElt p` the torus projection of the candidate's norm, a counterexample has `orderOf w ∣ Φ_f(2)/p` (two at one `f`: `orderOf w · p₁p₂ ∣ Φ_f(2)`); for `p² ∤ Φ_f(2)`, `p` is sharp iff `p ∣ orderOf w`. Either `w` is degenerate (every prime of `orderOf w` divides `f`, equivalently `w^gcd(Φ_f(2), f^Φ_f(2)) = 1`), and then *every* prime of order `f` fails, or `Φ_f(2)/p` has a second primitive prime `q` (`f < q ≤ Φ_f(2)/p`, and `2f < q` for odd `f`), `w` generates `GF(2^f)`, and `q` is sharp unless Wieferich. If `p` is the only primitive prime of `2^f − 1`, sharpness is the single equation `w^gcd(Φ_f(2), f^Φ_f(2)) ≠ 1` (common shape of W₃, W₆, Fermat and Mersenne primes) | structure |
 | `Sharpness.PT_zero_five_ten`, `excess_gap_three_pow` | **Orbit gap for `f(p) = 3^k`** (unconditional): the Frobenius `x ↦ x^(2^(3^(k−1)))` (`κ ↦ ∗2·κ⁻¹`) links `κ + 1, κ + ∗2, κ + ∗3`, and Theorem F's orbit links `κ + ∗4, …, κ + ∗15`, so the excess is 1, 4 or ≥ 16 | structure |
 | `Sharpness.alpha_five`, `PF_iff_mod_three`, `excess_gap_five_pow` | **`α_5 = ∗4`**, and the **orbit gap for `f(p) = 5^n`** (unconditional): `16^(5^(n−1)) = 1 + 5^n·u` with `u ≡ 3 (mod 15)`, so the Frobenius `x ↦ x^(16^(5^(n−1)))` sends `κ + ∗4^e` to `∗4^3·(κ + ∗4^(e+12))`; the status of `κ + ∗m` (`0 < m < 16`) depends only on the class of `∗m` in `GF(16)^*/(GF(16)^*)^3`, represented by `1, ∗2, ∗3`, so the excess is 1, 2, 3 or ≥ 16 | structure |
 | `QSet.degKappaH_dvd_of_alphaClosed`, `mem_kappaSet_of_not_dvd` | **Q-sets**: `d(κ_h)` divides every `α`-closed multiple of `h`; so if `q` (the full power of the smallest prime of `h`) does not divide some `α`-closed multiple of `g = h/q`, then `q ∈ Q(h)` | `kappa_set` |
@@ -409,6 +410,25 @@ For f = 3^n, `nuH_three_torus` gives the torus element in closed form,
 w_n = ω(1 + η^(1+2·3^n))/(1 + η) with η = κ_{3^n}² and ω = ∗2, and `excess_eq_one_iff_torus3`
 makes the family equivalent to w_n generating the torus of order Φ_{3^n}(2) (Conjecture T₃). In
 general `excess_eq_guess_iff_torus` moves Theorem A into the torus of order Φ_f(2) (Conjecture U).
+
+**Counterexample constraints** (`Sharpness/Constraints.lean`). Write `w = torusElt p` for the
+projection of the candidate's norm to the torus of order Φ_f(2); Theorem A says `p` fails iff
+`w^(Φ_f(2)/p) = 1`. So `orderOf w ∣ Φ_f(2)/p` at a counterexample, and for non-Wieferich `p` the
+failing primes of order `f` are exactly the primitive primes missing from `orderOf w`
+(`excess_eq_guess_iff_dvd_orderOf`). `counterexample_dichotomy` splits a failure in two. Either `w`
+is *degenerate* (every prime of `orderOf w` divides `f`; this is the single equation
+`w^gcd(Φ_f(2), f^Φ_f(2)) = 1`, `degenerate_iff_pow_fPart`), and then every prime of order `f` fails
+(`excess_ne_guess_of_degenerate`). Or `Φ_f(2)/p` has a second primitive prime `q`: then `w`
+generates `GF(2^f)`, `q` is sharp unless it is a Wieferich prime, and `p ≤ Φ_f(2)/(f + 1)`
+(`p < Φ_f(2)/(2f)` for odd `f`). At orders where `p` is the only primitive prime of `2^f − 1`
+(Mersenne, Wagstaff, Fermat primes, the W₃ and W₆ primes) sharpness is exactly
+`w^gcd(Φ_f(2), f^Φ_f(2)) ≠ 1` (`excess_eq_guess_iff_of_cofactor`). By the classical fact that
+`gcd(f, Φ_f(2))` is 1 or the largest prime `r` of `f`, with `r ∥ Φ_f(2)` (not formalized), the
+exponent is `r` or 1.
+
+Numerically (2026-12-21, merging the per-order runs with the excess records), every prime of order
+`f ≤ 400` is sharp except possibly at `f ∈ {47, 59, 141, 282, 295, 347, 353, 359, 383, 391}`, and the
+smallest prime not yet checked is 719 (`f = 359`).
 
 **Upper bounds.** `excess_lt_of_katz` bounds the excess by m + 2^(2^k) once
 lcm(d, 2^k)/2^k − 1 < √(2^(2^k)), d the candidate's degree, taking Katz's character-sum estimate as
