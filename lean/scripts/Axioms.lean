@@ -187,3 +187,5 @@ open TransfiniteNim
 #print axioms deg_alpha_dvd_iff
 #print axioms degKappaH_dvd_iff
 #print axioms excess_gap_three_pow
+#print axioms alpha_five
+#print axioms excess_gap_five_pow
