@@ -1,7 +1,7 @@
 /*
  * This file is part of transfinite-nim-calculator.
  *
- * It is a C++ translation of part of the original program cgsuite,
+ * It began as a C++ translation of part of the original program cgsuite,
  * written in Scala by Aaron Siegel, licensed under the GNU GPL v3.0.
  * To be specific, this program is based on "GeneralizedOrdinal.scala",
  * "ImpartialTermAlgebra.scala", "NimFieldConstants.scala" and
