@@ -213,3 +213,8 @@ open TransfiniteNim
 #print axioms kappaSet_four_mul_five_pow
 #print axioms chiFive_mul_chiFive_eq_one
 #print axioms excess_gap_four_mul_five_pow
+#print axioms nmul_spec
+#print axioms orbOk_one
+#print axioms orbOk_three
+#print axioms chiE_iff_gmap
+#print axioms excess_gap_eight_mul_three_pow
