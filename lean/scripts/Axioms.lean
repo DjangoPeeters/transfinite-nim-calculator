@@ -210,3 +210,14 @@ open TransfiniteNim
 #print axioms excess_gap_three_pow
 #print axioms alpha_five
 #print axioms excess_gap_five_pow
+-- Kornblum's theorem for F[X] (2-power form) and Lenstra's Lemma (3.4)
+#print axioms Kornblum.sum_monics_eq_zero
+#print axioms Kornblum.explicit_formula
+#print axioms Kornblum.newton
+#print axioms Kornblum.exists_roots
+#print axioms Kornblum.norm_lt_of_roots
+#print axioms Kornblum.closure_twoPowSet
+#print axioms Kornblum.mem_closure_twoPowSet
+#print axioms lemma_3_4_proof
+#print axioms Lenstra.exists_excess
+#print axioms cpp_excess_correct_of_3_4

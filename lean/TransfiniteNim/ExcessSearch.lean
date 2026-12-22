@@ -19,7 +19,8 @@ of `finite_summand(p, m)`), and it stops at the first `m` with
   returns exactly Lenstra's excess.
 * **`cpp_excess_correct`**: hence, by strong induction over primes, **every** excess the C++
   records is Lenstra's. The only hypothesis is (3.1), that the excess exists, which ensures the
-  search terminates. (3.1) is `Lenstra.exists_excess`, proved modulo Lemma (3.4).
+  search terminates. (3.1) is `Lenstra.exists_excess`, now proved outright (Lemma (3.4) is
+  proved via Kornblum's theorem, see `Kornblum/`), so `cpp_excess_correct_of_3_4` is unconditional.
 
 As in `TermAlgebra`, the C++ quantities are read in `Nimber`. `termBasis` justifies this: the
 algebra is `GF(2^T)`, and the C++ terms and products are the nimber ones. `degree()` is taken
@@ -331,8 +332,9 @@ theorem cpp_excess_correct (e : ℕ → ℕ) (F : ℕ → Set ℕ) (hF1 : ∀ �
     rw [this, hmp]
     exact (h31 p hp hp2).choose_spec
 
-/-- `cpp_excess_correct` with (3.1) supplied by `Lenstra.exists_excess`, which rests on
-Lemma (3.4) (the one remaining `sorry`; see `scripts/SkeletonAxioms.lean`). -/
+/-- `cpp_excess_correct` with (3.1) supplied by `Lenstra.exists_excess`. Since Lemma (3.4) is
+proved (`TransfiniteNim.lemma_3_4_proof`), this is unconditional: every excess the C++ records is
+Lenstra's. -/
 theorem cpp_excess_correct_of_3_4 (e : ℕ → ℕ) (F : ℕ → Set ℕ) (hF1 : ∀ ℓ, ∃ s, F ℓ = finComps s)
     (hFe : ∀ ℓ, ℓ.Prime → ℓ ≠ 2 →
       F ℓ = finComps (headFin (kappaSet degKappaH (ordTwo ℓ)) + e ℓ))

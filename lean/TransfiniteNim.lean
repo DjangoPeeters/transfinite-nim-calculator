@@ -14,6 +14,13 @@ import TransfiniteNim.FiniteNimber
 import TransfiniteNim.FermatSquare
 import TransfiniteNim.KummerRoot
 import TransfiniteNim.KappaField
+import TransfiniteNim.Kornblum.Basic
+import TransfiniteNim.Kornblum.Newton
+import TransfiniteNim.Kornblum.Analytic
+import TransfiniteNim.Kornblum.Roots
+import TransfiniteNim.Kornblum.ZeroFree
+import TransfiniteNim.Kornblum.Generation
+import TransfiniteNim.Kornblum.NimberSplit
 import TransfiniteNim.Lenstra
 import TransfiniteNim.TermAlgebra
 import TransfiniteNim.ExcessSearch
