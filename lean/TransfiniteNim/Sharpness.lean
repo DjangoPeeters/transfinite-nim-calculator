@@ -3,6 +3,7 @@ import TransfiniteNim.Sharpness.Cyclotomic
 import TransfiniteNim.Sharpness.Constraints
 import TransfiniteNim.Sharpness.OrbitGap
 import TransfiniteNim.Sharpness.OrbitGapFive
+import TransfiniteNim.Sharpness.OrbitGapFourFive
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -102,6 +103,12 @@ Frobenius `x ↦ x^(16^(5^(n-1)))` sends `κ` to `∗4^3·κ` (lifting the expon
 of `κ + ∗4^e` depends only on `e mod 3`.
 
 * **`excess_gap_five_pow`**: for `f(p) = 5^n`, the excess is `1`, `2`, `3`, or at least `16`.
+
+`TransfiniteNim.Sharpness.OrbitGapFourFive`: for `f(p) = 4·5^n`, `Q(f) = {5^n}` and the candidates
+are the same as for `5^n`; the Frobenius `x ↦ x^(4^(5^n))` inverts the `p`-th power test, which
+forces one class mod 3 and links the other two.
+
+* **`excess_gap_four_mul_five_pow`**: for `f(p) = 4·5^n`, the excess is `1` or at least `16`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open

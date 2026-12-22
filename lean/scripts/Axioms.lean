@@ -210,3 +210,6 @@ open TransfiniteNim
 #print axioms excess_gap_three_pow
 #print axioms alpha_five
 #print axioms excess_gap_five_pow
+#print axioms kappaSet_four_mul_five_pow
+#print axioms chiFive_mul_chiFive_eq_one
+#print axioms excess_gap_four_mul_five_pow
