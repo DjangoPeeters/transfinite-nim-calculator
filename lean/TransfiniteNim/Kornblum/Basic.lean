@@ -348,4 +348,39 @@ theorem explicit_formula (hf1 : f 1 = 1) (hfmul : ∀ G K, f (G * K) = f G * f K
 
 end Explicit
 
+section Bounds
+
+open scoped Classical
+
+theorem a_zero {f : F[X] → ℂ} : a f 0 = f 1 := by
+  have : monics (F := F) 0 = {1} := by
+    ext G; simp only [mem_monics, mem_singleton]
+    constructor
+    · rintro ⟨hm, hd⟩; exact eq_one_of_monic_natDegree_zero hm hd
+    · rintro rfl; exact ⟨monic_one, natDegree_one⟩
+  simp [a, this]
+
+theorem a_one (n : ℕ) : a (fun _ : F[X] => (1 : ℂ)) n = (Fintype.card F : ℂ) ^ n := by
+  simp [a, card_monics]
+
+/-- `S 1 n = q ^ n`: the prime-power count `∑ deg H` over `H ^ j` of degree `n` is `q ^ n`. -/
+theorem S_one {n : ℕ} (hn : 0 < n) :
+    S (fun _ : F[X] => (1 : ℂ)) n = (Fintype.card F : ℂ) ^ n := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    have h := explicit_formula (f := fun _ : F[X] => (1 : ℂ)) rfl (fun _ _ => by ring) n
+    rw [Finset.sum_range_succ, a_one, a_one, Nat.sub_self, pow_zero, mul_one] at h
+    have hrest : ∑ k ∈ range n, S (fun _ : F[X] => (1 : ℂ)) k * a (fun _ : F[X] => (1 : ℂ)) (n - k)
+        = ((n : ℂ) - 1) * (Fintype.card F : ℂ) ^ n := by
+      rw [Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot hn, S_zero, zero_mul, zero_add]
+      rw [Finset.sum_congr rfl (g := fun _ => (Fintype.card F : ℂ) ^ n) (fun k hk => by
+        rw [mem_Ico] at hk
+        rw [ih k hk.2 (by omega), a_one, ← pow_add]; congr 1; omega)]
+      rw [Finset.sum_const, Nat.card_Ico, nsmul_eq_mul]
+      push_cast [Nat.cast_sub hn]; ring
+    rw [hrest] at h
+    linear_combination -h
+
+end Bounds
+
 end Kornblum
