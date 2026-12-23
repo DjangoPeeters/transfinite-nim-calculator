@@ -316,6 +316,11 @@ LE Lmul(const LE& x, const LE& y) { // Kronecker-packed product, then fold Y^(q+
     }
     return r;
 }
+LE mulBeta(const GF2E& C, const LE& x) { // (Y + C) x with Y^q = A
+    LE r(Lq); r[0] = x[Lq - 1] * Apow[1] + C * x[0];
+    for (long j = 1; j < Lq; j++) r[j] = x[j - 1] + C * x[j];
+    return r;
+}
 LE Lsqr(const LE& x) { LE r(Lq); for (long j = 0; j < Lq; j++) { GF2E t = sqr(x[j]); long e = 2 * j; if (e < Lq) r[e] += t; else r[e - Lq] += t * Apow[1]; } return r; }
 bool Lisone(const LE& x) { if (!IsOne(x[0])) return false; for (long j = 1; j < Lq; j++) if (!IsZero(x[j])) return false; return true; }
 bool Leq(const LE& x, const LE& y) { for (long j = 0; j < Lq; j++) if (x[j] != y[j]) return false; return true; }
@@ -410,6 +415,15 @@ L2E Sqr2(const L2E& x) {
     par_for(Q2, [&](long j2) {
         LE sq = Lsqr(x[j2]); long e = 2 * j2;
         if (e < Q2) r[e] = sq; else r[e - Q2] = mulA2(sq);
+    });
+    return r;
+}
+L2E mulBeta2(const GF2E& C, const L2E& x) { // (Z + C) x: a column shift and scalar products, no full product
+    L2E r(Q2, LE(Lq));
+    par_for(Q2, [&](long j) {
+        LE c = (j == 0) ? mulA2(x[Q2 - 1]) : x[j - 1]; // Z x moves column j-1 to j; Z^q2 = A2
+        for (long i = 0; i < Lq; i++) c[i] += C * x[j][i];
+        r[j] = c;
     });
     return r;
 }
@@ -586,7 +600,7 @@ bool lift2_is_pth_power(long q1, long q2, const GF2E& A1, const GF2E& a, const G
         progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
         for (long b = b0; b >= 0; b--) {
             P = Mul2(P, applyFrob2(FP, P)); FP = compose2(FP, FP);
-            if (bit(M, b)) { P = Mul2(beta, applyFrob2(F1, P)); FP = compose2(F1, FP); }
+            if (bit(M, b)) { P = mulBeta2(C, applyFrob2(F1, P)); FP = compose2(F1, FP); }
             progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
             if (b > 0 && ckpt_due()) {
                 LiftState s1; s1.fp = fp; s1.stage = 1; s1.pos = b - 1; s1.P = P;
@@ -616,7 +630,7 @@ bool lift_is_pth_power(long q, const GF2E& A, const GF2E& C, long f, long p) {
     progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
     for (long b = NumBits(M) - 2; b >= 0; b--) {
         P = Lmul(P, applyFrob(FP, P)); FP = compose(FP, FP);
-        if (bit(M, b)) { P = Lmul(beta, applyFrob(F1, P)); FP = compose(F1, FP); }
+        if (bit(M, b)) { P = mulBeta(C, applyFrob(F1, P)); FP = compose(F1, FP); }
         progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
     }
     if (!Leq(applyFrob(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
