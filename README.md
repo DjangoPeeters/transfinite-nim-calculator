@@ -50,6 +50,28 @@ Memory, not the exponent, is often what limits a batch job: an algebra needs abo
 
 Excess has a fast path, the Kummer lift (`src/kummer_lift`). Let q be the largest odd prime power in the Q-set. When the rest of the candidate splits off from q (the lift applies to about a third of the hardest primes), each candidate is tested through its norm down to GF(2^f(p)). Only a field of degree d/q is built, as an ordinary finite field (NTL), instead of the term algebra of degree d. This is typically hundreds of times faster on large fields: for example, excess(983) at degree 1.4 million takes about 20 s. When the lift does not apply, or when a field exceeds `NIM_LIFT_MAX_K` (default 60000) or `NIM_LIFT_MAX_D` (default 10^8), the term-algebra search runs as before. Set `NIM_NO_LIFT=1` to always use the term algebra, for example to cross-check results.
 
+The lift's work is a few hundred very large GF(2)[x] products, done by gf2x through NTL, plus coefficient-wise work around them that runs on `NIM_LIFT_THREADS` threads (default: all cores). `NIM_LIFT_MUL_DEPTH` (default 2) is how many Karatsuba levels of each big product run in parallel. Set `NIM_LIFT_PROGRESS_D=1` to see the lift's progress lines for every field size, not only from degree 10^8 on. A two-level lift saves its state to `LOGS_DIR/lift_checkpoint_P_M.bin` every `NIM_LIFT_CHECKPOINT_MIN` minutes (default 30, 0 turns it off) and resumes from it when the same trial is started again, so a job killed at its walltime loses at most that much work. The file is removed when the trial finishes.
+
+### Fast gf2x
+
+How fast the lift runs depends mostly on whether gf2x uses the CPU's carry-less multiply instruction (pclmul). The gf2x packaged by Debian and Ubuntu does not: there a product of the size the lift uses for excess(1663) takes 0.35 s instead of 0.02 s, and the whole lift runs 10 to 15 times slower (excess(1663): 260 s against 19 s). `make gf2x-check` times one such product and says which kind of gf2x the build links to. If it reports "slow", build gf2x yourself and point the build at it:
+```
+curl -LO http://archive.ubuntu.com/ubuntu/pool/universe/g/gf2x/gf2x_1.3.0.orig.tar.gz
+tar xzf gf2x_1.3.0.orig.tar.gz && cd gf2x-1.3.0
+./configure --prefix=$HOME/gf2x CFLAGS="-O3 -march=native" && make -j && make install
+cd -   # back to the repository
+make clean && make GF2X_DIR=$HOME/gf2x && make gf2x-check GF2X_DIR=$HOME/gf2x
+```
+`GF2X_DIR` puts that library ahead of the system's, also for NTL's own calls into gf2x. If your NTL has gf2x built into `libntl.so`, as some cluster modules do, `GF2X_DIR` cannot replace it; check it with `objdump -d $EBROOTNTL/lib/libntl.so | grep -c pclmul` instead (a count above 0 means it is already fast).
+
+### Sweeping the primes the lift reaches
+
+`NIM_LIFT_ONLY=1` makes `excess()` give up on a prime the lift does not cover (the prime gets a `Skipping p (excess(p) needs the term algebra)` line) instead of starting a term-algebra search that can take days. `scripts/lift_sweep.py` uses it to compute every prime still marked `Skipping`, each in its own copy of the logs folder, several at a time, and merges the results back:
+```
+scripts/lift_sweep.py bin/main logs --jobs 8 --env NIM_LIFT_THREADS=4 --check logs/lift_search/gap_excess.txt
+```
+It repeats until a round finds nothing new, since a newly known excess can unlock other primes' Q-sets, and it resumes from `logs/lift_search/sweep.jsonl` if interrupted. `--recheck --primes P ...` recomputes primes that are already recorded and compares, as a regression test.
+
 You can also let the program calculate a specific alpha(p), for example:
 ```
 ./bin/main logs alpha 47

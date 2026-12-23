@@ -561,10 +561,13 @@ namespace important_funcs {
                 out = res.result;
                 return true;
             };
+            pr.checkpoint_dir = logs_dir;
             uint8_t m = excess1;
+            string lift_info;
             while (true) {
                 string info;
                 const int t = kummer_lift::test(p, m, pr, &info);
+                lift_info = info;
                 calc_trace::log(what + ": candidate " + to_string((unsigned)m) + ": " + info
                     + (t < 0 ? "" : (t == 1 ? " -> not a p-th power" : " -> p-th power")));
                 if (t < 0) break;
@@ -577,6 +580,16 @@ namespace important_funcs {
                     return r;
                 }
                 m = safeguard::add<uint8_t>(m, 1, "excess: candidate (Kummer lift)"); // excesses are stored as uint8_t
+            }
+            // Only reached when the lift does not apply (t < 0). Under NIM_LIFT_ONLY, stop here
+            // instead of starting a term-algebra search that may take days.
+            if (kummer_lift::only()) {
+                calc_trace::log_lift_only_failure(what, lift_info.empty() ? "Kummer lift not used" : lift_info);
+                excess_return r;
+                r.failed = true;
+                r.term_count = term_count_calc(components);
+                r.used_cache = false;
+                return r;
             }
         }
 

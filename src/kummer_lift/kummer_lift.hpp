@@ -39,8 +39,13 @@ namespace kummer_lift {
         std::function<bool(uint16_t, std::vector<uint16_t>&)> q_set;
         // excess of the prime r; false if unavailable
         std::function<bool(uint16_t, uint8_t&)> excess;
+        // folder for checkpoints of long two-level lifts (see NIM_LIFT_CHECKPOINT_MIN); empty: none
+        std::string checkpoint_dir;
     };
     bool enabled(); // false when the environment variable NIM_NO_LIFT is set
+    // true when NIM_LIFT_ONLY is set: excess() then gives up on a prime the lift does not cover
+    // instead of falling back to the term algebra (for sweeps of the primes the lift reaches)
+    bool only();
     int test(uint16_t p, uint8_t m, const providers& pr, std::string* info = nullptr);
 }
 

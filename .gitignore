@@ -43,3 +43,7 @@ __pycache__/
 # bulky leftovers.
 cluster_runs/**/calculation.log
 cluster_runs/**/excess_power_checkpoint_*.bin
+# The two-level Kummer lift's checkpoints (removed when the trial finishes) and lift_sweep.py's
+# --recheck log
+logs/lift_checkpoint_*.bin
+logs/lift_search/recheck.jsonl

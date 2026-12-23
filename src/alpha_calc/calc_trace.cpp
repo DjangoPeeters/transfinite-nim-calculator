@@ -100,6 +100,15 @@ namespace calc_trace {
         last_own_limit_description = what + " needs " + gigabytes(bytes_needed);
     }
 
+    void log_lift_only_failure(const string& what, const string& reason) {
+        {
+            lock_guard<mutex> lock(cout_mutex);
+            print_prefix();
+            cout << what << ": " << reason << ", and NIM_LIFT_ONLY is set -- FAILED (own limit)\n";
+        }
+        last_own_limit_description = what + " needs the term algebra";
+    }
+
     void log_cached(const string& what, const string& value) {
         if (is_quiet()) return;
         lock_guard<mutex> lock(cout_mutex);
