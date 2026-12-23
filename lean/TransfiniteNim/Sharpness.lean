@@ -5,6 +5,7 @@ import TransfiniteNim.Sharpness.OrbitGap
 import TransfiniteNim.Sharpness.OrbitGapFive
 import TransfiniteNim.Sharpness.OrbitGapFourFive
 import TransfiniteNim.Sharpness.OrbitGapEight
+import TransfiniteNim.Sharpness.OrbitGapFermat
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -117,6 +118,14 @@ are `κ_{3^k} + ∗(16 + m)`. The Frobenius `x ↦ x^(2^(3^(k-1)))` links `κ + 
 verified nim multiplication of `TransfiniteNim.NimMul`.
 
 * **`excess_gap_eight_mul_three_pow`**: for `f(p) = 8·3^k`, the excess is `0, 2, 8, 10` or `≥ 48`.
+
+`TransfiniteNim.Sharpness.OrbitGapFermat`: for `f(p) = ℓ^n` with `ℓ = q + 1 = 2^(2^k) + 1` a Fermat
+prime (`k ≥ 1`), the Frobenius `x ↦ x^(Q^(ℓ^(n-1)))`, `Q = q²`, sends `κ` to `β·κ` with `β` a
+primitive `ℓ`-th root of unity in `GF(Q)`, so `κ + β·y` and `κ + y` share their status. As
+`GF(Q)* = GF(q)* × μ_ℓ`, every candidate below `Q` shares its status with one below `q`.
+
+* **`excess_gap_fermat_pow`**: for `f(p) = ℓ^n`, the excess is `< q` or `≥ q²`; so `≤ 15` or
+  `≥ 256` for `ℓ = 17`, `≤ 255` or `≥ 65536` for `ℓ = 257`, `≤ 65535` or `≥ 2^32` for `ℓ = 65537`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
