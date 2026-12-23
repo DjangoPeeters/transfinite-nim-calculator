@@ -88,6 +88,11 @@ namespace calc_trace {
     // MAX_MEMORY_GB allows. Recorded as last_own_limit_failure() too.
     void log_memory_limit_failure(const std::string& what, uint64_t bytes_needed, uint64_t max_bytes);
 
+    // NIM_LIFT_ONLY is set and the Kummer lift does not cover `what` (`reason` says why), so the
+    // term-algebra search was not started. Recorded as last_own_limit_failure() too, so the prime
+    // gets a "Skipping" line that names the cause.
+    void log_lift_only_failure(const std::string& what, const std::string& reason);
+
     // `what`'s value was already known — read from a cache instead of (re)computed. Dropped
     // under CALC_TRACE_QUIET.
     void log_cached(const std::string& what, const std::string& value);

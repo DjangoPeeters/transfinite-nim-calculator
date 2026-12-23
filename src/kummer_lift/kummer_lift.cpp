@@ -13,6 +13,8 @@
 #endif
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
@@ -190,6 +192,25 @@ GF2E ellroot(const GF2E& a, long l, long kd) { // an l-th root of a in the subfi
 // NTL multiplies the Kronecker-packed operands; for the largest lifts one product is minutes of
 // work, so the top Karatsuba levels run in parallel. NIM_LIFT_MUL_DEPTH sets the depth (0 = off).
 long mul_depth() { static const long d = (long)env_u64("NIM_LIFT_MUL_DEPTH", 2); return d; }
+// NIM_LIFT_THREADS: threads for the coefficient-wise work around the big products (Frobenius
+// columns, squarings, unpacking). Default: every core the process may use.
+long lift_threads() {
+    static const long n = [] {
+        long d = (long)std::thread::hardware_concurrency(); if (d < 1) d = 1;
+        long v = (long)env_u64("NIM_LIFT_THREADS", (uint64_t)d); return v < 1 ? 1L : v;
+    }();
+    return n;
+}
+// fn(i) for i in [0, n), on up to lift_threads() threads sharing the current GF2E modulus. The
+// calls must write disjoint data.
+template <typename Fn> void par_for(long n, Fn fn) {
+    const long nth = std::min(lift_threads(), n);
+    if (nth <= 1) { for (long i = 0; i < n; i++) fn(i); return; }
+    GF2EContext ctx; ctx.save();
+    vector<std::thread> th;
+    for (long t = 0; t < nth; t++) th.push_back(std::thread([&, t] { ctx.restore(); for (long i = t; i < n; i += nth) fn(i); }));
+    for (auto& x : th) x.join();
+}
 void wslice(GF2X& out, const GF2X& a, long lo, long hi) {
     long n = a.xrep.length(); lo = std::min(lo, n); hi = std::min(hi, n); long len = std::max(0L, hi - lo);
     out.xrep.SetLength(len);
@@ -220,33 +241,51 @@ void mul_big(GF2X& Z, const GF2X& A, const GF2X& B, long depth) {
 typedef vector<GF2E> LE;
 long Lq, SW, fL; vector<GF2E> Apow;
 // x -> x^(2^e) is GF(2)-linear, and every coefficient of a lifted element needs the same e, so
-// the images of the basis are computed once (kdeg multiplications) and reused as a bit table.
-long FT_e = -1, FT_W = 0; vector<_ntl_ulong> FT_tab;
+// the images of the basis are computed once (kdeg multiplications) and reused as a table. The
+// table is indexed by chunks of FT_B bits of x ("four Russians"): entry (c, v) is the image of the
+// chunk value v at chunk c, so applying the map costs kdeg/FT_B row XORs instead of one per set
+// bit (about kdeg/2). FT_B is 8 when that table fits in 64 MB, else 4.
+long FT_e = -1, FT_W = 0, FT_B = 4; vector<_ntl_ulong> FT_tab;
 void frob_table(long e) {
     if (FT_e == e) return;
     FT_e = e; FT_W = (kdeg + NTL_BITS_PER_LONG - 1) / NTL_BITS_PER_LONG;
-    FT_tab.assign((size_t)kdeg * FT_W, 0);
+    const long chunks8 = (kdeg + 7) / 8;
+    FT_B = ((double)chunks8 * 256 * FT_W * sizeof(_ntl_ulong) <= 64.0 * 1024 * 1024) ? 8 : 4;
+    const long V = 1L << FT_B, chunks = (kdeg + FT_B - 1) / FT_B;
+    FT_tab.assign((size_t)chunks * V * FT_W, 0);
     GF2X xx; SetCoeff(xx, 1); GF2E g; conv(g, xx);
     for (long i = 0; i < e; i++) sqr(g, g);
     GF2E cur; set(cur);
-    for (long i = 0; i < kdeg; i++) {
+    for (long i = 0; i < kdeg; i++) { // basis image i goes to entry (i / FT_B, 1 << (i % FT_B))
         const GF2X& r = rep(cur); long L = r.xrep.length();
-        for (long w = 0; w < L; w++) FT_tab[(size_t)i * FT_W + w] = r.xrep[w];
+        _ntl_ulong* dst = &FT_tab[((size_t)(i / FT_B) * V + (1L << (i % FT_B))) * FT_W];
+        for (long w = 0; w < L; w++) dst[w] = r.xrep[w];
         cur *= g;
+    }
+    for (long c = 0; c < chunks; c++) { // entry v = entry (v without its top bit) + entry (top bit)
+        _ntl_ulong* base = &FT_tab[(size_t)c * V * FT_W];
+        for (long v = 3; v < V; v++) {
+            long top = 1; while ((top << 1) <= v) top <<= 1;
+            if (v == top) continue;
+            const _ntl_ulong* a = base + (size_t)(v - top) * FT_W;
+            const _ntl_ulong* b = base + (size_t)top * FT_W;
+            _ntl_ulong* d = base + (size_t)v * FT_W;
+            for (long w = 0; w < FT_W; w++) d[w] = a[w] ^ b[w];
+        }
     }
 }
 GF2E frobK_ro(const GF2E& x, long e) { // the table for e must already be built
     e %= kdeg; if (e < 0) e += kdeg;
     if (e == 0) return x;
-    const GF2X& r = rep(x); long L = r.xrep.length(), W = FT_W;
+    const GF2X& r = rep(x); const long L = r.xrep.length(), W = FT_W, B = FT_B, V = 1L << B;
+    const long chunks = std::min((L * NTL_BITS_PER_LONG + B - 1) / B, (kdeg + B - 1) / B);
     vector<_ntl_ulong> acc(W, 0);
-    for (long w = 0; w < L; w++) {
-        _ntl_ulong v = r.xrep[w];
-        while (v) {
-            long b = NTL_BITS_PER_LONG * w + (long)__builtin_ctzl(v); v &= v - 1;
-            const _ntl_ulong* src = &FT_tab[(size_t)b * W];
-            for (long i = 0; i < W; i++) acc[i] ^= src[i];
-        }
+    for (long c = 0; c < chunks; c++) {
+        const long bit = c * B;
+        const _ntl_ulong v = (r.xrep[bit / NTL_BITS_PER_LONG] >> (bit % NTL_BITS_PER_LONG)) & (_ntl_ulong)(V - 1);
+        if (!v) continue;
+        const _ntl_ulong* src = &FT_tab[((size_t)c * V + v) * W];
+        for (long i = 0; i < W; i++) acc[i] ^= src[i];
     }
     GF2X out; out.xrep.SetLength(W);
     for (long i = 0; i < W; i++) out.xrep[i] = acc[i];
@@ -257,20 +296,7 @@ GF2E frobK(const GF2E& x, long e) {
     e %= kdeg; if (e < 0) e += kdeg;
     if (e == 0) return x;
     frob_table(e);
-    const GF2X& r = rep(x); long L = r.xrep.length(), W = FT_W;
-    vector<_ntl_ulong> acc(W, 0);
-    for (long w = 0; w < L; w++) {
-        _ntl_ulong v = r.xrep[w];
-        while (v) {
-            long b = NTL_BITS_PER_LONG * w + (long)__builtin_ctzl(v); v &= v - 1;
-            const _ntl_ulong* src = &FT_tab[(size_t)b * W];
-            for (long i = 0; i < W; i++) acc[i] ^= src[i];
-        }
-    }
-    GF2X out; out.xrep.SetLength(W);
-    for (long i = 0; i < W; i++) out.xrep[i] = acc[i];
-    out.normalize();
-    GF2E res; conv(res, out); return res;
+    return frobK_ro(x, e);
 }
 void pack(GF2X& X, const LE& x) {
     long n = Lq * SW; X.xrep.SetLength(n); _ntl_ulong* w = X.xrep.elts();
@@ -309,14 +335,22 @@ LE applyFrob(const FrobPow& Fp, const LE& x) {
     }
     return r;
 }
-LE Lpow(const LE& x, const ZZ& e, bool report = false) { // left-to-right, 4-bit window
-    vector<LE> tab(16); LE x2 = Lsqr(x); tab[1] = x; for (int i = 3; i < 16; i += 2) tab[i] = Lmul(tab[i - 2], x2);
+// Sliding-window width for an exponent of nb bits: about nb/(w+1) products in the loop plus
+// 2^(w-1) - 1 to build the table of odd powers; take the w that minimizes the sum.
+long window_bits(long nb) {
+    long best = 1; double cost = 1e300;
+    for (long w = 1; w <= 10; w++) { double c = (double)nb / (w + 1) + (double)(1L << (w - 1)); if (c < cost) { cost = c; best = w; } }
+    return best;
+}
+LE Lpow(const LE& x, const ZZ& e, bool report = false) { // left-to-right sliding window
+    const long w = window_bits(NumBits(e)), T = 1L << w;
+    vector<LE> tab(T); LE x2 = Lsqr(x); tab[1] = x; for (long i = 3; i < T; i += 2) tab[i] = Lmul(tab[i - 2], x2);
     LE r(Lq); set(r[0]); long i = NumBits(e) - 1;
     const long nb = NumBits(e); long next_report = nb - 32;
     while (i >= 0) {
         if (report && i <= next_report) { progress("final test: " + std::to_string(nb - 1 - i) + "/" + std::to_string(nb) + " exponent bits"); next_report -= 32; }
         if (!bit(e, i)) { r = Lsqr(r); i--; continue; }
-        long j = std::max(0L, i - 3); while (!bit(e, j)) j++;
+        long j = std::max(0L, i - (w - 1)); while (!bit(e, j)) j++;
         long v = 0; for (long t = i; t >= j; t--) { r = Lsqr(r); v = 2 * v + bit(e, t); }
         r = Lmul(r, tab[v]); i = j - 1;
     }
@@ -330,11 +364,15 @@ long Q2; vector<LE> A2pow;
 void addTo(LE& a, const LE& b) { for (long i = 0; i < Lq; i++) a[i] += b[i]; }
 void pack2(GF2X& X, const L2E& x) {
     long S1 = 2 * Lq - 1, n = S1 * Q2 * SW; X.xrep.SetLength(n); _ntl_ulong* w = X.xrep.elts();
-    for (long i = 0; i < n; i++) w[i] = 0;
-    for (long j2 = 0; j2 < Q2; j2++) for (long j1 = 0; j1 < Lq; j1++) {
-        const GF2X& r = rep(x[j2][j1]); long L = r.xrep.length();
-        for (long i = 0; i < L; i++) w[(j1 + S1 * j2) * SW + i] = r.xrep[i];
-    }
+    par_for(Q2, [&](long j2) {
+        _ntl_ulong* col = w + (size_t)S1 * j2 * SW;
+        for (long i = 0; i < S1 * SW; i++) col[i] = 0;
+        for (long j1 = 0; j1 < Lq; j1++) {
+            const GF2X& r = rep(x[j2][j1]); long L = r.xrep.length();
+            for (long i = 0; i < L; i++) col[j1 * SW + i] = r.xrep[i];
+        }
+    });
+    for (long i = (long)S1 * Q2 * SW; i < n; i++) w[i] = 0;
     X.normalize();
 }
 GF2E A2const; // the "a" of A2 = Y + a
@@ -348,30 +386,31 @@ L2E Mul2(const L2E& x, const L2E& y) { // one Kronecker product in both directio
     GF2X X, Yp, Z; pack2(X, x); pack2(Yp, y); mul_big(Z, X, Yp, mul_depth());
     long S1 = 2 * Lq - 1, nb2 = 2 * Q2 - 1, zl = Z.xrep.length();
     vector<LE> cols(nb2, LE(Lq));
-    for (long i2 = 0; i2 < nb2; i2++) for (long i1 = 0; i1 < S1; i1++) {
-        long st = (i1 + S1 * i2) * SW; if (st >= zl) continue;
-        long len = std::min(SW, zl - st); GF2X b; b.xrep.SetLength(len);
-        for (long i = 0; i < len; i++) b.xrep[i] = Z.xrep[st + i];
-        b.normalize(); if (IsZero(b)) continue;
-        GF2E c; conv(c, b);
-        if (i1 < Lq) cols[i2][i1] += c; else cols[i2][i1 - Lq] += c * Apow[1];
-    }
+    par_for(nb2, [&](long i2) {
+        for (long i1 = 0; i1 < S1; i1++) {
+            long st = (i1 + S1 * i2) * SW; if (st >= zl) continue;
+            long len = std::min(SW, zl - st); GF2X b; b.xrep.SetLength(len);
+            for (long i = 0; i < len; i++) b.xrep[i] = Z.xrep[st + i];
+            b.normalize(); if (IsZero(b)) continue;
+            GF2E c; conv(c, b);
+            if (i1 < Lq) cols[i2][i1] += c; else cols[i2][i1 - Lq] += c * Apow[1];
+        }
+    });
     L2E r(Q2, LE(Lq));
-    for (long i2 = 0; i2 < nb2; i2++) {
-        if (i2 < Q2) addTo(r[i2], cols[i2]); else addTo(r[i2 - Q2], mulA2(cols[i2]));
-    }
+    par_for(Q2, [&](long c) { // column c collects cols[c] and A2 * cols[c + Q2]
+        r[c] = cols[c];
+        if (c + Q2 < nb2) addTo(r[c], mulA2(cols[c + Q2]));
+    });
     return r;
 }
 L2E Sqr2(const L2E& x) {
-    L2E r(Q2, LE(Lq)); vector<LE> hi(Q2, LE(Lq)); bool anyhi = false;
-    for (long j2 = 0; j2 < Q2; j2++) {
+    // x^2 = sum_j x_j^2 Z^(2j): column j lands on 2j, or on 2j - q2 times A2. q2 is odd, so each
+    // target column receives exactly one source column.
+    L2E r(Q2, LE(Lq));
+    par_for(Q2, [&](long j2) {
         LE sq = Lsqr(x[j2]); long e = 2 * j2;
-        if (e < Q2) addTo(r[e], sq); else { addTo(hi[e - Q2], sq); anyhi = true; }
-    }
-    if (anyhi) for (long c = 0; c < Q2; c++) {
-        bool z = true; for (long i = 0; i < Lq && z; i++) if (!IsZero(hi[c][i])) z = false;
-        if (!z) addTo(r[c], mulA2(hi[c]));
-    }
+        if (e < Q2) r[e] = sq; else r[e - Q2] = mulA2(sq);
+    });
     return r;
 }
 bool Is1_2(const L2E& x) {
@@ -397,7 +436,7 @@ L2E applyFrob2(const FrobPow2& Fp, const L2E& x) {
     L2E r(Q2, LE(Lq));
     // j2 -> (r2*j2) mod q2 is a bijection, so the columns land in distinct places and are
     // independent; NIM_LIFT_THREADS of them run at a time (the Frobenius table is read-only here).
-    long nth = (long)env_u64("NIM_LIFT_THREADS", 1); if (nth > Q2) nth = Q2;
+    long nth = lift_threads(); if (nth > Q2) nth = Q2;
     if (ek) frob_table(((ek % kdeg) + kdeg) % kdeg);
     if (nth <= 1) {
         for (long j2 = 0; j2 < Q2; j2++) {
@@ -435,15 +474,87 @@ FrobPow2 compose2(const FrobPow2& A, const FrobPow2& B) {
     R.C2 = Lmul(u, A2pow[e2]);
     return R;
 }
-L2E Pow2(const L2E& x, const ZZ& e) {
-    vector<L2E> tab(16); L2E x2 = Sqr2(x); tab[1] = x;
-    for (int i = 3; i < 16; i += 2) tab[i] = Mul2(tab[i - 2], x2);
+// ---------- checkpoints of the two-level lift ----------
+// A large lift runs for hours, so the norm loop and the final exponentiation save their state
+// every NIM_LIFT_CHECKPOINT_MIN minutes (default 30; 0 = never) to ckpt_path, which test() sets
+// from providers::checkpoint_dir. The header names the trial (p, candidate, field sizes) and
+// fingerprints the constants that define it, so a checkpoint from any other trial is ignored.
+// K is rebuilt identically on every run (fixed modulus and seed), so the saved coefficients mean
+// the same thing when they are read back.
+string ckpt_path; uint64_t ckpt_p = 0, ckpt_m = 0;
+const uint32_t CKPT_MAGIC = 0x4c4b4331; // "LKC1"
+struct LiftState {
+    uint64_t fp = 0;      // fingerprint of the trial
+    uint32_t stage = 0;   // 1: norm loop, next step index `pos`; 2: final test, next exponent bit `pos`
+    int64_t pos = 0;
+    L2E P, R;             // norm so far (stage 1) or the norm itself (stage 2); R: partial power (stage 2)
+    int64_t fi = 0, fr1 = 0, fr2 = 0; GF2E fc1; LE fC2; // FP of the norm loop (stage 1)
+};
+uint64_t fnv(uint64_t h, const string& s) { for (unsigned char c : s) { h ^= c; h *= 1099511628211ULL; } return h; }
+uint64_t trial_fingerprint(long q1, long q2, long f, const GF2E& A1, const GF2E& a, const GF2E& C) {
+    uint64_t h = 1469598103934665603ULL;
+    h = fnv(h, std::to_string(ckpt_p) + "/" + std::to_string(ckpt_m) + "/" + std::to_string(kdeg) + "/"
+        + std::to_string(q1) + "/" + std::to_string(q2) + "/" + std::to_string(f) + "/");
+    return fnv(fnv(fnv(h, key(A1)), key(a)), key(C));
+}
+long ckpt_bytes() { return (kdeg + 7) / 8; }
+void put_e(std::ofstream& o, const GF2E& x) { string b(ckpt_bytes(), '\0'); BytesFromGF2X((unsigned char*)&b[0], rep(x), ckpt_bytes()); o.write(&b[0], b.size()); }
+bool get_e(std::ifstream& in, GF2E& x) {
+    string b(ckpt_bytes(), '\0'); if (!in.read(&b[0], b.size())) return false;
+    GF2X g; GF2XFromBytes(g, (const unsigned char*)&b[0], ckpt_bytes()); conv(x, g); return true;
+}
+template <typename T> void put_pod(std::ofstream& o, const T& v) { o.write((const char*)&v, sizeof v); }
+template <typename T> bool get_pod(std::ifstream& in, T& v) { return (bool)in.read((char*)&v, sizeof v); }
+void put_L2(std::ofstream& o, const L2E& x) { for (const LE& c : x) for (const GF2E& e : c) put_e(o, e); }
+bool get_L2(std::ifstream& in, L2E& x) { x.assign(Q2, LE(Lq)); for (LE& c : x) for (GF2E& e : c) if (!get_e(in, e)) return false; return true; }
+double ckpt_interval() { static const double m = (double)env_u64("NIM_LIFT_CHECKPOINT_MIN", 30); return m * 60; }
+std::time_t ckpt_last = 0;
+bool ckpt_due() { return !ckpt_path.empty() && ckpt_interval() > 0 && std::difftime(std::time(nullptr), ckpt_last) >= ckpt_interval(); }
+void ckpt_save(const LiftState& s) {
+    ckpt_last = std::time(nullptr);
+    const string tmp = ckpt_path + ".tmp";
+    {
+        std::ofstream o(tmp, std::ios::binary | std::ios::trunc);
+        if (!o) return;
+        put_pod(o, CKPT_MAGIC); put_pod(o, s.fp); put_pod(o, s.stage); put_pod(o, s.pos);
+        put_L2(o, s.P);
+        if (s.stage == 1) { put_pod(o, s.fi); put_pod(o, s.fr1); put_pod(o, s.fr2); put_e(o, s.fc1); for (const GF2E& e : s.fC2) put_e(o, e); }
+        else put_L2(o, s.R);
+        if (!o) return;
+    }
+    std::rename(tmp.c_str(), ckpt_path.c_str());
+    progress("checkpoint saved (" + string(s.stage == 1 ? "norm" : "final test") + ", position " + std::to_string(s.pos) + ")");
+}
+bool ckpt_load(uint64_t fp, LiftState& s) {
+    if (ckpt_path.empty()) return false;
+    std::ifstream in(ckpt_path, std::ios::binary);
+    uint32_t magic = 0;
+    if (!in || !get_pod(in, magic) || magic != CKPT_MAGIC || !get_pod(in, s.fp) || s.fp != fp) return false;
+    if (!get_pod(in, s.stage) || !get_pod(in, s.pos) || !get_L2(in, s.P)) return false;
+    if (s.stage == 1) {
+        s.fC2.assign(Lq, GF2E());
+        if (!get_pod(in, s.fi) || !get_pod(in, s.fr1) || !get_pod(in, s.fr2) || !get_e(in, s.fc1)) return false;
+        for (GF2E& e : s.fC2) if (!get_e(in, e)) return false;
+        return true;
+    }
+    return s.stage == 2 && get_L2(in, s.R);
+}
+void ckpt_remove() { if (!ckpt_path.empty()) std::remove(ckpt_path.c_str()); }
+
+// x^e. With a fingerprint, resumes from (*r, start) and saves its state as it goes (see above).
+L2E Pow2(const L2E& x, const ZZ& e, uint64_t fp = 0, const L2E* r0 = nullptr, long start = -1) {
+    const long w = window_bits(NumBits(e)), T = 1L << w;
+    vector<L2E> tab(T); L2E x2 = Sqr2(x); tab[1] = x;
+    for (long i = 3; i < T; i += 2) tab[i] = Mul2(tab[i - 2], x2);
     L2E r(Q2, LE(Lq)); set(r[0][0]); long i = NumBits(e) - 1;
+    if (r0) { r = *r0; i = start; }
     const long nb = NumBits(e); long next_report = nb - 32;
+    while (next_report >= i && next_report >= 0) next_report -= 32;
     while (i >= 0) {
+        if (fp && ckpt_due()) { LiftState st; st.fp = fp; st.stage = 2; st.pos = i; st.P = x; st.R = r; ckpt_save(st); }
         if (i <= next_report) { progress("final test: " + std::to_string(nb - 1 - i) + "/" + std::to_string(nb) + " exponent bits"); next_report -= 32; }
         if (!bit(e, i)) { r = Sqr2(r); i--; continue; }
-        long j = std::max(0L, i - 3); while (!bit(e, j)) j++;
+        long j = std::max(0L, i - (w - 1)); while (!bit(e, j)) j++;
         long v = 0; for (long t = i; t >= j; t--) { r = Sqr2(r); v = 2 * v + bit(e, t); }
         r = Mul2(r, tab[v]); i = j - 1;
     }
@@ -463,16 +574,35 @@ bool lift2_is_pth_power(long q1, long q2, const GF2E& A1, const GF2E& a, const G
     long mm = (long)(((__int128)kdeg * q1 * q2) / f);
     L2E P = beta; FrobPow2 FP = F1; ZZ M(mm);
     const long steps = NumBits(M) - 1;
-    progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
-    for (long b = NumBits(M) - 2; b >= 0; b--) {
-        P = Mul2(P, applyFrob2(FP, P)); FP = compose2(FP, FP);
-        if (bit(M, b)) { P = Mul2(beta, applyFrob2(F1, P)); FP = compose2(F1, FP); }
-        progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
+    const uint64_t fp = trial_fingerprint(q1, q2, f, A1, a, C);
+    LiftState st; long b0 = NumBits(M) - 2;
+    const bool resumed = ckpt_load(fp, st);
+    ckpt_last = std::time(nullptr);
+    if (resumed && st.stage == 1) {
+        P = st.P; FP.i = st.fi; FP.r1 = st.fr1; FP.r2 = st.fr2; FP.c1 = st.fc1; FP.C2 = st.fC2; b0 = st.pos;
+        progress("resuming the norm from a checkpoint at step " + std::to_string(steps - 1 - b0) + "/" + std::to_string(steps));
     }
-    if (!Eq2(applyFrob2(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
-    progress("norm is in GF(2^" + std::to_string(f) + "); final test (power (2^f - 1)/p)");
-    const bool one = Is1_2(Pow2(P, (two_f - 1) / p));
+    if (!(resumed && st.stage == 2)) {
+        progress("norm: " + std::to_string(steps) + " doubling steps (degree " + std::to_string(mm) + " over GF(2^" + std::to_string(f) + "))");
+        for (long b = b0; b >= 0; b--) {
+            P = Mul2(P, applyFrob2(FP, P)); FP = compose2(FP, FP);
+            if (bit(M, b)) { P = Mul2(beta, applyFrob2(F1, P)); FP = compose2(F1, FP); }
+            progress("norm: step " + std::to_string(steps - b) + "/" + std::to_string(steps) + " done");
+            if (b > 0 && ckpt_due()) {
+                LiftState s1; s1.fp = fp; s1.stage = 1; s1.pos = b - 1; s1.P = P;
+                s1.fi = FP.i; s1.fr1 = FP.r1; s1.fr2 = FP.r2; s1.fc1 = FP.c1; s1.fC2 = FP.C2; ckpt_save(s1);
+            }
+        }
+        if (!Eq2(applyFrob2(F1, P), P)) throw std::runtime_error("norm is not in GF(2^f)");
+        progress("norm is in GF(2^" + std::to_string(f) + "); final test (power (2^f - 1)/p)");
+    } else {
+        P = st.P;
+        progress("resuming the final test from a checkpoint");
+    }
+    const bool one = Is1_2((resumed && st.stage == 2) ? Pow2(P, (two_f - 1) / p, fp, &st.R, st.pos)
+                                                      : Pow2(P, (two_f - 1) / p, fp));
     progress(std::string("final test done: ") + (one ? "p-th power" : "not a p-th power"));
+    ckpt_remove();
     return one;
 }
 bool lift_is_pth_power(long q, const GF2E& A, const GF2E& C, long f, long p) {
@@ -503,13 +633,18 @@ bool enabled() {
     return on;
 }
 
+bool only() {
+    static const bool on = (std::getenv("NIM_LIFT_ONLY") != nullptr);
+    return on;
+}
+
 int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
     try {
         planner pl(pr);
         const uint16_t f = ord2(p);
         const vector<uint16_t> Qp = pl.Q(p);
         uint64_t qs = 0; for (auto q : Qp) if ((q & 1) && q > qs) qs = q;
-        if (qs == 0) return -1;
+        if (qs == 0) { if (info) *info = "Kummer lift not used: no odd prime power in the Q-set"; return -1; }
         const uint64_t l = prime_power(qs).first;
         const finbits tail = head_plus(Qp, m);
         uint64_t k = lcm64(pl.dalpha(l), degsmall(tail));
@@ -521,7 +656,7 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
         const uint64_t twok = env_u64("NIM_LIFT_TWO_K", 2000);
         bool two = false;
         uint64_t q1 = 0, l1 = 0, kbase = k;
-        if (k >= BIG || k % l == 0) return -1;
+        if (k >= BIG || k % l == 0) { if (info) *info = "Kummer lift not used: " + std::to_string(l) + " divides the base degree"; return -1; }
         if (k > twok) { // a second level also divides the Frobenius work by q1, so prefer it
             const vector<uint16_t> Ql = pl.Q((uint16_t)l);
             for (auto q : Ql) if ((q & 1) && q > q1) q1 = q;
@@ -537,13 +672,17 @@ int test(uint16_t p, uint8_t m, const providers& pr, string* info) {
                 }
             }
         }
-        if (kbase > maxk || qs * k > maxd) return -1;
+        if (kbase > maxk) { if (info) *info = "Kummer lift not used: base degree " + std::to_string(kbase) + " > NIM_LIFT_MAX_K"; return -1; }
+        if (qs * k > maxd) { if (info) *info = "Kummer lift not used: degree " + std::to_string(qs * k) + " > NIM_LIFT_MAX_D"; return -1; }
         // values needed to build K: Q-sets and excesses of every odd prime dividing kbase, and of l
         const auto kf = factor(kbase);
         for (auto& pe : kf) if (pe.first != 2) { pl.Q((uint16_t)pe.first); pl.E((uint16_t)pe.first); }
         pl.Q((uint16_t)l); pl.E((uint16_t)l);
 
         std::lock_guard<std::mutex> lock(lift_mutex);
+        ckpt_p = p; ckpt_m = m;
+        ckpt_path = pr.checkpoint_dir.empty() ? string()
+            : pr.checkpoint_dir + "/lift_checkpoint_" + std::to_string(p) + "_" + std::to_string((unsigned)m) + ".bin";
         progress_start(two ? qs * q1 * kbase : qs * kbase);
         progress("p = " + std::to_string(p) + ", candidate " + std::to_string((unsigned)m) + ": "
             + (two ? "two levels, q = " + std::to_string(qs) + "*" + std::to_string(q1) : "one level, q = " + std::to_string(qs))

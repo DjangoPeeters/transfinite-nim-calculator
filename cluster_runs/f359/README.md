@@ -21,6 +21,13 @@ and the base is K = 5060, so the field there is 19 times smaller.
 
 ## What it should cost on one node
 
+**Update (2026-12-23):** the timings below were measured with Debian's gf2x, which does not use
+the carry-less multiply instruction. With a gf2x that does (the cluster's NTL module does: its
+`libntl.so` contains pclmul code), the 4.19M-word product takes 3.5 s instead of 119 s on one
+core, so the products below should run about 30 times faster than estimated. Since the same
+date, `NIM_LIFT_THREADS` also spreads the squarings and the unpacking of each product over the
+cores, and the Frobenius table works on 8-bit chunks. The estimate below is kept as it was.
+
 The dominant operation is a single Kronecker-packed GF2X product of two
 629 MB operands.  Measured here, gf2x scales as n^1.5 and 4.19M words
 (the p = 283 size) takes 95 s on one core, so the p = 359 product is
@@ -47,7 +54,7 @@ would save about 12 GB at some cost in speed.
 
 | variable             | here | what it does                                   |
 |----------------------|------|------------------------------------------------|
-| NIM_LIFT_THREADS     |   32 | parallel columns in the second-level Frobenius |
+| NIM_LIFT_THREADS     |   32 | threads for Frobenius columns, squarings and unpacking |
 | NIM_LIFT_MUL_DEPTH   |    3 | Karatsuba depth of the big product (0 = off)   |
 | NIM_LIFT_TWO_K       | 2000 | use two levels when the base would exceed this |
 | NIM_LIFT_MAX_K       |25000 | refuse a base field larger than this           |

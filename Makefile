@@ -31,6 +31,12 @@ CXX = g++
 CXXFLAGS = -std=c++11 -Wall -Wextra -pthread
 # NTL (with gf2x and GMP) is used by the Kummer-lift excess test (src/kummer_lift)
 LDLIBS = -lntl -lgf2x -lgmp
+# GF2X_DIR=/path/to/gf2x-prefix links against a gf2x you built yourself (see README, "Fast gf2x").
+# The rpath is written as DT_RPATH (--disable-new-dtags) so that it also applies to libntl's own
+# dependency on libgf2x.so, which is where NTL's big products go.
+ifdef GF2X_DIR
+LDLIBS := -L$(GF2X_DIR)/lib -Wl,-rpath,$(GF2X_DIR)/lib -Wl,--disable-new-dtags $(LDLIBS)
+endif
 # Separate targets for release and profiling
 RELEASE_FLAGS = -O3 -DNDEBUG -mpopcnt
 DEBUG_FLAGS = -fsanitize=address -g -O0 -DDEBUG
@@ -193,6 +199,11 @@ perf-build: $(TARGET)_perf
 	@echo "  perf annotate -i perf.data square_with_table"
 	@echo "  perf annotate -i perf.data excess_power   # the loop's own inline accumulator/term_times_a_table step, not just square_with_table"
 
+# Times one large gf2x product: tells a pclmul-enabled gf2x from a generic build
+gf2x-check: scripts/gf2x_check.cpp | bin
+	$(CXX) -O2 scripts/gf2x_check.cpp -o bin/gf2x_check $(LDLIBS)
+	./bin/gf2x_check
+
 # Test build shortcut
 test: $(TARGET)_test
 	@echo "Test build complete: $(TARGET)_test"
@@ -257,7 +268,7 @@ rebuild-perf: clean-perf perf-build
 # Clean and rebuild debug version
 rebuild-test: clean-test test
 
-.PHONY: all debug run-debug gdb-debug valgrind-debug profile profile-detailed quick-profile perf-build test show-files clean clean-debug clean-profile clean-perf clean-test rebuild rebuild-debug rebuild-profile rebuild-perf rebuild-test
+.PHONY: all gf2x-check debug run-debug gdb-debug valgrind-debug profile profile-detailed quick-profile perf-build test show-files clean clean-debug clean-profile clean-perf clean-test rebuild rebuild-debug rebuild-profile rebuild-perf rebuild-test
 
 # Dependencies
 obj/alpha_calc/calculation_logger.o: src/alpha_calc/calculation_logger.cpp src/alpha_calc/calculation_logger.hpp src/alpha_calc/ring_buffer_queue.hpp
