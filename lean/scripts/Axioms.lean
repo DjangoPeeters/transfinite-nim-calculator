@@ -229,6 +229,14 @@ open TransfiniteNim
 #print axioms lemma_3_4_proof
 #print axioms Lenstra.exists_excess
 #print axioms cpp_excess_correct_of_3_4
+#print axioms kappaSet_four_mul_five_pow
+#print axioms chiFive_mul_chiFive_eq_one
+#print axioms excess_gap_four_mul_five_pow
+#print axioms nmul_spec
+#print axioms orbOk_one
+#print axioms orbOk_three
+#print axioms chiE_iff_gmap
+#print axioms excess_gap_eight_mul_three_pow
 #print axioms prod_injective
 #print axioms two_pow_card_le_of_pow_eq_one
 #print axioms excess_eq_one_of_lt_two_pow
