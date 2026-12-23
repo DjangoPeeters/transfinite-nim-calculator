@@ -40,9 +40,17 @@ into conditions on `p` and on `w`.
 * **`excess_eq_guess_iff_of_cofactor`**: if `p` is the only primitive prime of `2^f - 1`, the excess
   is the guess iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1`.
 
-By classical facts not formalized here (`gcd(f, Φ_f(2))` is `1` or the largest prime `r` of `f`,
-and then `r ∥ Φ_f(2)`), the degenerate case is exactly `w^r = 1` (`w = 1` when `r ∤ Φ_f(2)`). In
-that case every prime of order `f` is a counterexample at once (`excess_ne_guess_of_degenerate`).
+The `f`-part of `Φ_f(2)`:
+
+* `not_sq_dvd_phiTwo` (lifting the exponent): a prime `q` dividing both `f` and `Φ_f(2)` divides
+  `Φ_f(2)` exactly once. `phiTwo_mul_dvd`: `Φ_f(2)·(2^d - 1) ∣ 2^f - 1` for `d ∣ f`, `d ≠ f`.
+* `lt_of_dvd_ordTwo_of_dvd_phiTwo`, `eq_of_dvd_ordTwo_of_dvd_phiTwo`: such a `q` is the largest
+  prime of `f`, so there is at most one.
+* **`gcd_phiTwo_eq_one_or_prime`**: `r = gcd(f, Φ_f(2))` is `1` or a prime.
+* **`degenerate_iff_pow_gcd`**: the degenerate case is exactly `w^r = 1` (`w = 1` when `r = 1`);
+  every prime of order `f` then fails at once (`excess_ne_guess_of_degenerate`).
+* **`excess_eq_guess_iff_of_cofactor_gcd`**: if `p` is the only primitive prime of `2^f - 1`, the
+  excess is the guess iff `w^r ≠ 1`.
 -/
 
 namespace TransfiniteNim
@@ -394,8 +402,8 @@ theorem dvd_pow_of_prime_dvd {n m : ℕ} (hn : n ≠ 0) (h : ∀ q, q.Prime → 
   have hlt : n.factorization q < n := Nat.factorization_lt q hn
   nlinarith
 
-/-- The `f`-part of `Φ_f(2)`: `gcd(Φ_f(2), f^Φ_f(2))`. By a classical fact (not formalized here)
-it is `1` or the largest prime factor `r` of `f`. -/
+/-- The `f`-part of `Φ_f(2)`: `gcd(Φ_f(2), f^Φ_f(2))`. It acts like `gcd(f, Φ_f(2))`, which is `1`
+or the largest prime factor of `f` (`gcd_phiTwo_eq_one_or_prime`, `degenerate_iff_pow_gcd`). -/
 noncomputable def phiTwoFPart (f : ℕ) : ℕ := Nat.gcd (phiTwo f) (f ^ phiTwo f)
 
 /-- **Degenerate is one equation:** every prime factor of `orderOf w` divides `f` iff
@@ -422,8 +430,8 @@ theorem degenerate_iff_pow_fPart {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
 
 /-- **Lone primitive prime: sharpness is one equation.** If every prime factor of `Φ_f(2)/p`
 divides `f` (so `p` is the only prime of order `f`, e.g. Mersenne, Wagstaff and Fermat primes),
-then the excess is the guess iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1`, i.e. (by the classical fact)
-`w^r ≠ 1`, or `w ≠ 1` when `r ∤ Φ_f(2)`. -/
+then the excess is the guess iff `w ^ gcd(Φ_f(2), f^Φ_f(2)) ≠ 1`. The form with
+`r = gcd(f, Φ_f(2))` is `excess_eq_guess_iff_of_cofactor_gcd`. -/
 theorem excess_eq_guess_iff_of_cofactor {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
     (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
     (hcof : ∀ q, q.Prime → q ∣ phiTwo (ordTwo p) / p → q ∣ ordTwo p) :
@@ -437,5 +445,187 @@ theorem excess_eq_guess_iff_of_cofactor {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 
     push Not at hdeg
     obtain ⟨q, hq, hqw, hqf⟩ := hdeg
     exact excess_eq_guess_of_cofactor hp hp2 he hfd hcof ⟨q, hq, hqw, hqf⟩
+
+/-! ## The `f`-part of `Φ_f(2)`: `gcd(f, Φ_f(2))` is `1` or a prime -/
+
+theorem isRoot_cyclotomic_two_of_dvd_phiTwo {q f : ℕ} [Fact q.Prime] (hdvd : q ∣ phiTwo f) :
+    (Polynomial.cyclotomic f (ZMod q)).IsRoot 2 := by
+  rw [phiTwo, ← Int.natCast_dvd, ← ZMod.intCast_zmod_eq_zero_iff_dvd] at hdvd
+  rw [← Polynomial.map_cyclotomic_int, Polynomial.IsRoot, Polynomial.eval_map]
+  have : (Int.castRingHom (ZMod q)) ((Polynomial.cyclotomic f ℤ).eval 2) = 0 := by simpa using hdvd
+  rw [← this, ← Polynomial.eval₂_hom]; simp
+
+/-- A prime `q` dividing `Φ_f(2)` and `f = q^k m` (`q ∤ m`) has `f(q) = m`. -/
+theorem orderOf_two_of_dvd_phiTwo' {q f : ℕ} (hq : q.Prime) (hf : f ≠ 0) (hdvd : q ∣ phiTwo f) :
+    ∃ k m, f = q ^ k * m ∧ ¬ q ∣ m ∧ orderOf (2 : ZMod q) = m := by
+  have : Fact q.Prime := ⟨hq⟩
+  obtain ⟨k, m, hqm, hfm⟩ := Nat.exists_eq_pow_mul_and_not_dvd hf q hq.ne_one
+  have : NeZero (m : ZMod q) := ⟨by rwa [Ne, ZMod.natCast_eq_zero_iff]⟩
+  have hroot := isRoot_cyclotomic_two_of_dvd_phiTwo (q := q) hdvd
+  rw [hfm, Polynomial.isRoot_cyclotomic_prime_pow_mul_iff_of_charP] at hroot
+  exact ⟨k, m, hfm, hqm, hroot.eq_orderOf.symm⟩
+
+/-- `(2 : ZMod q) ≠ 0` for a prime `q ≠ 2`. -/
+theorem two_ne_zero_zmod {q : ℕ} (hq : q.Prime) (hq2 : q ≠ 2) : (2 : ZMod q) ≠ 0 := by
+  intro h
+  have : ((2 : ℕ) : ZMod q) = 0 := by exact_mod_cast h
+  rw [ZMod.natCast_eq_zero_iff] at this
+  exact hq2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp this)
+
+/-- **The intrinsic prime is the largest prime of `f`.** If `q ∣ f` and `q ∣ Φ_f(2)`, every other
+prime factor `ℓ` of `f` is smaller than `q`. -/
+theorem lt_of_dvd_ordTwo_of_dvd_phiTwo {q ℓ f : ℕ} (hq : q.Prime) (hℓ : ℓ.Prime) (hf : f ≠ 0)
+    (hdvd : q ∣ phiTwo f) (hℓf : ℓ ∣ f) (hne : ℓ ≠ q) : ℓ < q := by
+  have : Fact q.Prime := ⟨hq⟩
+  obtain ⟨k, m, hfm, hqm, hord⟩ := orderOf_two_of_dvd_phiTwo' hq hf hdvd
+  have hq2 := ne_two_of_dvd_phiTwo hf hdvd
+  have hm : m ∣ q - 1 := hord ▸ ZMod.orderOf_dvd_card_sub_one (two_ne_zero_zmod hq hq2)
+  have hℓm : ℓ ∣ m := by
+    rw [hfm] at hℓf
+    rcases (Nat.Prime.dvd_mul hℓ).mp hℓf with h | h
+    · exact absurd ((Nat.prime_dvd_prime_iff_eq hℓ hq).mp (hℓ.dvd_of_dvd_pow h)) hne
+    · exact h
+  have hq1 := hq.two_le
+  have := Nat.le_of_dvd (by omega) (hℓm.trans hm)
+  omega
+
+/-- **At most one prime divides both `f` and `Φ_f(2)`.** -/
+theorem eq_of_dvd_ordTwo_of_dvd_phiTwo {q₁ q₂ f : ℕ} (hq₁ : q₁.Prime) (hq₂ : q₂.Prime) (hf : f ≠ 0)
+    (h₁f : q₁ ∣ f) (h₁ : q₁ ∣ phiTwo f) (h₂f : q₂ ∣ f) (h₂ : q₂ ∣ phiTwo f) : q₁ = q₂ := by
+  by_contra hne
+  have a := lt_of_dvd_ordTwo_of_dvd_phiTwo hq₁ hq₂ hf h₁ h₂f (Ne.symm hne)
+  have b := lt_of_dvd_ordTwo_of_dvd_phiTwo hq₂ hq₁ hf h₂ h₁f hne
+  omega
+
+/-- `Φ_f(2) · (2^d - 1) ∣ 2^f - 1` for a proper divisor `d` of `f`. -/
+theorem phiTwo_mul_dvd {f d : ℕ} (hf : 0 < f) (hdf : d ∣ f) (hne : d ≠ f) :
+    phiTwo f * (2 ^ d - 1) ∣ 2 ^ f - 1 := by
+  have hd : 0 < d := Nat.pos_of_dvd_of_pos hdf hf
+  have hpoly : Polynomial.cyclotomic f ℤ * (Polynomial.X ^ d - 1) ∣ Polynomial.X ^ f - 1 := by
+    rw [← Polynomial.prod_cyclotomic_eq_X_pow_sub_one hf ℤ,
+      ← Polynomial.prod_cyclotomic_eq_X_pow_sub_one hd ℤ,
+      ← Finset.mul_prod_erase _ _ (Nat.mem_divisors_self f hf.ne')]
+    refine mul_dvd_mul_left _ (Finset.prod_dvd_prod_of_subset _ _ _ ?_)
+    intro x hx
+    rw [Nat.mem_divisors] at hx
+    have hxd := Nat.le_of_dvd hd hx.1
+    have hdle := Nat.le_of_dvd hf hdf
+    refine Finset.mem_erase.mpr ⟨by omega, Nat.mem_divisors.mpr ⟨hx.1.trans hdf, hf.ne'⟩⟩
+  have h := Polynomial.eval_dvd (x := (2 : ℤ)) hpoly
+  simp only [Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_pow, Polynomial.eval_X,
+    Polynomial.eval_one] at h
+  have h' := Int.natAbs_dvd_natAbs.mpr h
+  have e : ∀ n : ℕ, ((2 : ℤ) ^ n - 1).natAbs = 2 ^ n - 1 := fun n => by
+    rw [show (2 : ℤ) ^ n - 1 = ((2 ^ n - 1 : ℕ) : ℤ) by
+      push_cast [Nat.one_le_two_pow]; ring, Int.natAbs_natCast]
+  rwa [Int.natAbs_mul, e, e] at h'
+
+/-- **Lifting the exponent: the intrinsic prime divides `Φ_f(2)` once.** If a prime `q` divides
+both `f` and `Φ_f(2)`, then `q² ∤ Φ_f(2)`. -/
+theorem not_sq_dvd_phiTwo {q f : ℕ} (hq : q.Prime) (hf : f ≠ 0) (hqf : q ∣ f)
+    (hdvd : q ∣ phiTwo f) : ¬ q ^ 2 ∣ phiTwo f := by
+  have : Fact q.Prime := ⟨hq⟩
+  have hq2 := ne_two_of_dvd_phiTwo hf hdvd
+  have hodd : Odd q := hq.odd_of_ne_two hq2
+  obtain ⟨k, m, hfm, hqm, hord⟩ := orderOf_two_of_dvd_phiTwo' hq hf hdvd
+  have hk : k ≠ 0 := by
+    rintro rfl; rw [pow_zero, one_mul] at hfm; exact hqm (hfm ▸ hqf)
+  set d := q ^ (k - 1) * m with hd
+  have hfd : f = d * q := by
+    rw [hfm, hd, mul_comm (q ^ (k - 1)) m, mul_assoc, ← pow_succ, Nat.sub_add_cancel
+      (Nat.one_le_iff_ne_zero.mpr hk), mul_comm]
+  have hm0 : m ≠ 0 := by rintro rfl; simp at hfm; exact hf hfm
+  have hd0 : 0 < d := Nat.pos_of_ne_zero (mul_ne_zero (pow_ne_zero _ hq.ne_zero) hm0)
+  -- `q ∣ 2^d - 1`, since `f(q) = m ∣ d`
+  have hqA : q ∣ 2 ^ d - 1 := by
+    rw [← ZMod.natCast_eq_zero_iff, Nat.cast_sub Nat.one_le_two_pow]
+    push_cast
+    rw [sub_eq_zero, ← orderOf_dvd_iff_pow_eq_one, hord]
+    exact Dvd.intro_left _ rfl
+  have hA0 : 2 ^ d - 1 ≠ 0 := by have := Nat.one_lt_two_pow hd0.ne'; omega
+  -- LTE: `v_q(2^f - 1) = v_q(2^d - 1) + 1`
+  have hlte : emultiplicity q (2 ^ f - 1) = emultiplicity q (2 ^ d - 1) + 1 := by
+    have h2 : ¬ q ∣ 2 ^ d := fun h =>
+      hq2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp (hq.dvd_of_dvd_pow h))
+    have := Nat.emultiplicity_pow_sub_pow hq hodd (x := 2 ^ d) (y := 1) (by simpa using hqA) h2 q
+    rw [one_pow, ← pow_mul, ← hfd, hq.emultiplicity_self] at this
+    simpa using this
+  intro hsq
+  have hdiv : q ^ 2 * (2 ^ d - 1) ∣ 2 ^ f - 1 :=
+    (mul_dvd_mul_right hsq _).trans (phiTwo_mul_dvd (Nat.pos_of_ne_zero hf) ⟨q, hfd⟩
+      (by
+        rw [hfd]; intro h
+        exact hq.one_lt.ne' (Nat.eq_of_mul_eq_mul_left hd0 (h.symm.trans (mul_one d).symm))))
+  have hle := emultiplicity_le_emultiplicity_of_dvd_right (a := q) hdiv
+  rw [hq.emultiplicity_mul, emultiplicity_pow_self_of_prime hq.prime, hlte] at hle
+  have hfin : emultiplicity q (2 ^ d - 1) ≠ ⊤ :=
+    (emultiplicity_lt_top.mpr (Nat.finiteMultiplicity_iff.mpr ⟨hq.ne_one, Nat.pos_of_ne_zero hA0⟩)).ne
+  obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.mp hfin
+  rw [← hn] at hle
+  norm_cast at hle
+  omega
+
+/-- A divisor of `Φ_f(2)` all of whose prime factors divide `f` is `1` or a prime. -/
+theorem eq_one_or_prime_of_dvd_phiTwo {n f : ℕ} (hf : f ≠ 0) (hn : n ∣ phiTwo f)
+    (h : ∀ q, q.Prime → q ∣ n → q ∣ f) : n = 1 ∨ n.Prime := by
+  have hΦ0 := phiTwo_pos (Nat.pos_of_ne_zero hf)
+  have hn0 : n ≠ 0 := by rintro rfl; rw [zero_dvd_iff] at hn; omega
+  by_cases h1 : n = 1
+  · exact Or.inl h1
+  right
+  set q := n.minFac
+  have hq : q.Prime := Nat.minFac_prime h1
+  have hqn : q ∣ n := Nat.minFac_dvd n
+  obtain ⟨a, b, hqb, hab⟩ := Nat.exists_eq_pow_mul_and_not_dvd hn0 q hq.ne_one
+  have hb : b = 1 := by
+    by_contra hb1
+    have hr := Nat.minFac_prime hb1
+    have hrb : b.minFac ∣ b := Nat.minFac_dvd b
+    have hrn : b.minFac ∣ n := hab ▸ Dvd.dvd.mul_left hrb _
+    have := eq_of_dvd_ordTwo_of_dvd_phiTwo hr hq hf (h _ hr hrn) (hrn.trans hn) (h q hq hqn)
+      (hqn.trans hn)
+    exact hqb (this ▸ hrb)
+  have ha : a ≤ 1 := by
+    by_contra ha
+    have : q ^ 2 ∣ n := hab ▸ Dvd.dvd.mul_right (pow_dvd_pow q (by omega)) _
+    exact not_sq_dvd_phiTwo hq hf (h q hq hqn) (hqn.trans hn) (this.trans hn)
+  rw [hb, mul_one] at hab
+  interval_cases a
+  · exact absurd (by simpa using hab) h1
+  · simpa [hab] using hq
+
+/-- **`gcd(f, Φ_f(2))` is `1` or a prime**, the largest prime factor of `f`
+(`lt_of_dvd_ordTwo_of_dvd_phiTwo`). -/
+theorem gcd_phiTwo_eq_one_or_prime {f : ℕ} (hf : f ≠ 0) :
+    Nat.gcd f (phiTwo f) = 1 ∨ (Nat.gcd f (phiTwo f)).Prime :=
+  eq_one_or_prime_of_dvd_phiTwo hf (Nat.gcd_dvd_right _ _)
+    (fun _ _ hq => hq.trans (Nat.gcd_dvd_left _ _))
+
+/-- **Degenerate is `w^r = 1`**, with `r = gcd(f, Φ_f(2))` (`1` or the largest prime of `f`). -/
+theorem degenerate_iff_pow_gcd {p : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (hfd : ordTwo p ∣ deg (cand p (guess p))) :
+    (∀ q, q.Prime → q ∣ orderOf (torusElt p) → q ∣ ordTwo p) ↔
+      torusElt p ^ Nat.gcd (ordTwo p) (phiTwo (ordTwo p)) = 1 := by
+  have : Fact p.Prime := ⟨hp⟩
+  have hf0 : ordTwo p ≠ 0 := (ordTwo_pos hp2).ne'
+  have hoΦ : orderOf (torusElt p) ∣ phiTwo (ordTwo p) :=
+    orderOf_dvd_of_pow_eq_one (torusElt_pow_phiTwo hp hp2 hfd)
+  constructor
+  · intro h
+    rw [← orderOf_dvd_iff_pow_eq_one]
+    rcases eq_one_or_prime_of_dvd_phiTwo hf0 hoΦ h with h1 | hpr
+    · rw [h1]; exact one_dvd _
+    · exact Nat.dvd_gcd (h _ hpr dvd_rfl) hoΦ
+  · intro h q _ hqw
+    exact hqw.trans ((orderOf_dvd_of_pow_eq_one h).trans (Nat.gcd_dvd_left _ _))
+
+/-- **Lone primitive prime, final form.** If `p` is the only primitive prime of `2^f - 1`, the
+excess of `p` is the guess iff `w^r ≠ 1`, `r = gcd(f, Φ_f(2))` (so `w ≠ 1` when `r = 1`). -/
+theorem excess_eq_guess_iff_of_cofactor_gcd {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2)
+    (he : alpha p = ∗((kappaH (ordTwo p)).val + e)) (hfd : ordTwo p ∣ deg (cand p (guess p)))
+    (hcof : ∀ q, q.Prime → q ∣ phiTwo (ordTwo p) / p → q ∣ ordTwo p) :
+    e = guess p ↔ torusElt p ^ Nat.gcd (ordTwo p) (phiTwo (ordTwo p)) ≠ 1 := by
+  rw [excess_eq_guess_iff_of_cofactor hp hp2 he hfd hcof, ne_eq, ne_eq,
+    ← degenerate_iff_pow_fPart hp hp2 hfd, degenerate_iff_pow_gcd hp hp2 hfd]
 
 end TransfiniteNim

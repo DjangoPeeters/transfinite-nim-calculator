@@ -198,6 +198,14 @@ open TransfiniteNim
 #print axioms dvd_pow_of_prime_dvd
 #print axioms degenerate_iff_pow_fPart
 #print axioms excess_eq_guess_iff_of_cofactor
+#print axioms phiTwo_mul_dvd
+#print axioms not_sq_dvd_phiTwo
+#print axioms lt_of_dvd_ordTwo_of_dvd_phiTwo
+#print axioms eq_of_dvd_ordTwo_of_dvd_phiTwo
+#print axioms eq_one_or_prime_of_dvd_phiTwo
+#print axioms gcd_phiTwo_eq_one_or_prime
+#print axioms degenerate_iff_pow_gcd
+#print axioms excess_eq_guess_iff_of_cofactor_gcd
 #print axioms degKappaH_dvd_of_alphaClosed
 #print axioms mem_kappaSet_of_not_dvd
 #print axioms alphaClosed_deg_alpha
