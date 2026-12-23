@@ -6,6 +6,7 @@
 #include "calc_trace.hpp"
 #include "../number_theory/nt_funcs.hpp"
 #include "../misc.hpp"
+#include "../safeguard.hpp"
 #include "../kummer_lift/kummer_lift.hpp"
 
 #include <cstdint>
@@ -29,7 +30,7 @@ using std::sort;
 using std::unique;
 using std::string;
 using std::to_string;
-using uint256_t = boost::multiprecision::uint256_t;
+using uint256_t = boost::multiprecision::checked_uint256_t; // throws instead of wrapping (issue #20)
 using boost::multiprecision::msb;
 using namespace nt_funcs;
 
@@ -96,12 +97,17 @@ namespace important_funcs {
             uint256_t base_finite_summand = 0;
             if (!q_set1.empty() && (q_set1[0] & 1) == 0) {
                 if (q_set1[0] >= 512) {
-                    calc_trace::log(what + ": finite summand wouldn't fit in uint256_t -- FATAL");
-                    exit(1);
+                    safeguard::fail(what + ": finite summand 2^" + to_string(q_set1[0] >> 1) + " wouldn't fit in uint256_t");
                 }
                 base_finite_summand = ((uint256_t)1) << (q_set1[0] >> 1);
             }
-            return {0, base_finite_summand + (uint256_t)excess};
+            // checked_uint256_t throws on overflow; stop here rather than let a caller such as the
+            // Kummer lift (which falls back on any exception) swallow it
+            try {
+                return {0, base_finite_summand + (uint256_t)excess};
+            } catch (const std::exception& e) {
+                safeguard::fail(what + ": finite summand + excess " + to_string(excess) + " overflows uint256_t (" + e.what() + ")");
+            }
         }
 
         std::pair<uint32_t, vector<uint16_t>> finite_components(uint16_t p, uint16_t excess) {
@@ -245,7 +251,8 @@ namespace important_funcs {
             const auto fin_comps_r = finite_components(p, ex.result);
             if (fin_comps_r.first != 0) return {false, 0, false};
             components.insert(components.end(), fin_comps_r.second.begin(), fin_comps_r.second.end());
-            if (!div_2_pow_min_1(p, term_count_calc(components))) return {false, 0, false};
+            const uint32_t T = term_count_calc(components);
+            if (T == TERM_COUNT_SATURATED || !div_2_pow_min_1(p, T)) return {false, 0, false};
 
             const auto fin_r = finite_summand(p, ex.result);
             if (fin_r.first != 0) return {false, 0, false};
@@ -274,7 +281,9 @@ namespace important_funcs {
         // it: roughly more than 100 days of computing time at the time of writing) or over
         // MAX_MEMORY_BYTES. Logs the failure if so.
         bool algebra_over_limits(const string& what, const vector<uint16_t>& components, uint32_t term_count) {
-            if (term_count > MAX_TERM_COUNT) {
+            // TERM_COUNT_SATURATED: the true term_count doesn't fit in 32 bits, so the algebra can't
+            // be built whatever MAX_TERM_COUNT says (even when that is UINT32_MAX itself)
+            if (term_count > MAX_TERM_COUNT || term_count == TERM_COUNT_SATURATED) {
                 calc_trace::log_own_limit_failure(what, term_count, MAX_TERM_COUNT);
                 return true;
             }
@@ -567,7 +576,7 @@ namespace important_funcs {
                     r.used_cache = false;
                     return r;
                 }
-                m++;
+                m = safeguard::add<uint8_t>(m, 1, "excess: candidate (Kummer lift)"); // excesses are stored as uint8_t
             }
         }
 
@@ -700,7 +709,7 @@ namespace important_funcs {
                 exit(1);
             }
 
-            if (!done) excess1++;
+            if (!done) excess1 = safeguard::add<uint8_t>(excess1, 1, "excess: candidate"); // excesses are stored as uint8_t
         }
 
         cache_excess(p, excess1);

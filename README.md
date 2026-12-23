@@ -14,6 +14,10 @@ Django Peeters
 
 Needs a C++11 compiler, Boost (header-only multiprecision) and NTL with gf2x and GMP, e.g. on Debian/Ubuntu `apt install libboost-dev libntl-dev libgf2x-dev libgmp-dev`. Then run `make`.
 
+The Makefile doesn't track header dependencies, so run `make clean` before `make` after a header changes.
+
+Arithmetic that could overflow is checked (`src/safeguard.hpp`): instead of wrapping around and recording a wrong value, the program prints `SAFEGUARD FAILED: ...` on stdout and stderr and exits with code 3. This covers term counts and table offsets of the term algebra, the 256-bit finite nimbers and ordinal coefficients (Boost's `checked_uint256_t`), 16-bit ordinal exponents and coefficients, primes past 16 bits, excess candidates past 255, and the records read from the logs directory.
+
 ## Usage
 
 Currently, there is support for nim-addition, nim-multiplication and nim-powers. This also (necessarily) includes calculating Lenstra excess and converting the results to an a-file and a b-file for the [OEIS](https://oeis.org/A380496), needing the most time and space in the calculation and the programming itself. When calculating Lenstra excess, some other values are calculated as well (Q-sets, the nimbers alpha(p), degree of kappa(p)). Following are some examples of these features.

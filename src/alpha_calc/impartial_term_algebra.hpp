@@ -2,13 +2,16 @@
 #define IMPARTIAL_TERM_ALGEBRA_HPP
 
 #include "ring_buffer_queue.hpp"
+#include "../safeguard.hpp"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <cassert>
+#include <limits>
 #include <ostream>
+#include <string>
 #include <utility>
 #include <vector>
 #include <boost/multiprecision/cpp_int.hpp>
@@ -227,7 +230,7 @@ struct flat_term_table_base {
             assert(idx < capacity_bits);
             index_data.push_back(idx);
         });
-        row_offsets.push_back((Offset)index_data.size());
+        push_row_offset();
     }
 
     // Same as above, but for a row already held as a sorted, duplicate-free index list —
@@ -236,6 +239,16 @@ struct flat_term_table_base {
         for (uint32_t idx : sorted_indices) {
             assert(idx < capacity_bits);
             index_data.push_back(idx);
+        }
+        push_row_offset();
+    }
+
+    // Ends the current row. With a 4-byte Offset (small_flat_term_table) more than 2^32 - 1
+    // indices in total would silently wrap every later row's offset, so that stops the program.
+    void push_row_offset() {
+        if (sizeof(Offset) < sizeof(size_t) && index_data.size() > (size_t)std::numeric_limits<Offset>::max()) {
+            safeguard::fail("flat_term_table: " + std::to_string(index_data.size())
+                + " indices don't fit in a " + std::to_string(8 * sizeof(Offset)) + "-bit offset");
         }
         row_offsets.push_back((Offset)index_data.size());
     }
@@ -274,6 +287,11 @@ using flat_term_table = flat_term_table_base<uint64_t>;
 // smaller offset, and it's the table actually sitting in excess_power's hot loop.
 using small_flat_term_table = flat_term_table_base<uint32_t>;
 
+// term_count_calc's result when the product doesn't fit in 32 bits (it is then above any usable
+// MAX_TERM_COUNT); every algebra index is a uint32_t, so such an algebra can't be built.
+constexpr uint32_t TERM_COUNT_SATURATED = UINT32_MAX;
+// Number of terms (product of the components' primes), or TERM_COUNT_SATURATED when that is
+// 2^32 - 1 or more.
 uint32_t term_count_calc(const vector<uint16_t>& q_components);
 // Estimated peak memory in bytes of an impartial_term_algebra with these components and its
 // excess_power run (dominated by q_power_times_term_table). Checked against MAX_MEMORY_BYTES

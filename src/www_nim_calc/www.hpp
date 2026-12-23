@@ -12,7 +12,7 @@
 using std::string;
 using std::ostream;
 using std::list;
-using uint256_t = boost::multiprecision::uint256_t;
+using uint256_t = boost::multiprecision::checked_uint256_t; // throws instead of wrapping (issue #20)
 
 class www {
     private:

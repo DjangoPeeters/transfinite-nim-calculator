@@ -1,4 +1,5 @@
 #include "prime_generator.hpp"
+#include "../safeguard.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,8 @@ namespace prime_generator {
             uint16_t nextp = primes_cache.back();
             bool is_prime = false;
             while (!is_prime) {
+                // the next prime after 65521 is beyond 16 bits: nextp would wrap to 0
+                safeguard::check(nextp != UINT16_MAX, "next_prime: no prime after 65521 fits in uint16_t");
                 nextp++;
                 is_prime = true;
                 for (const uint16_t p : primes_cache) {
@@ -36,6 +39,7 @@ namespace prime_generator {
     }
 
     uint16_t nth_prime(size_t n) {
+        safeguard::check(n != 0, "nth_prime(0): primes are counted from 1");
         size_t index = n - 1;
         std::lock_guard<std::mutex> lock(primes_cache_mutex);
         if (index < primes_cache.size()) return primes_cache[index];

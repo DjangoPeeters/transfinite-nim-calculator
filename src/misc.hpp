@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <string>
 
+// Decimal string to integer. Anything but digits, or a value too large for the type, stops the
+// program with a message (safeguard::fail) instead of wrapping around.
+uint8_t strtou8(const char* str);
 uint16_t strtou16(const char* str);
 uint32_t strtou32(const char* str);
 size_t strtosize(const char* str);

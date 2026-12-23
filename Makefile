@@ -17,6 +17,7 @@ SOURCES = src/alpha_calc/calc_trace.cpp \
 		  src/www_nim_calc/www_nim.cpp \
 		  src/www_nim_calc/www.cpp \
 		  src/misc.cpp \
+		  src/safeguard.cpp \
 		  src/main.cpp
 TEST_SOURCES = test/test.cpp
 OBJECTS = $(SOURCES:src/%.cpp=obj/%.o)

@@ -1,4 +1,5 @@
 #include "www_nim.hpp"
+#include "../safeguard.hpp"
 #include "fin_nim.hpp"
 #include "ww.hpp"
 #include "www.hpp"
@@ -226,8 +227,8 @@ namespace www_nim {
             for (const auto& component : components) {
                 temp1 = nth_prime(component.get_k() + 2);
                 temp2 = 1;
-                for (uint16_t i = 0; i < component.get_n(); i++) temp2 *= temp1;
-                terms.push_back({component.get_k(), temp2 * component.get_exponent()});
+                for (uint16_t i = 0; i < component.get_n(); i++) temp2 = safeguard::mul<uint16_t>(temp2, temp1, "kappa component: p^n");
+                terms.push_back({component.get_k(), safeguard::mul<uint16_t>(temp2, component.get_exponent(), "kappa component: exponent")});
             }
             return www({{ww(terms), coefficient}});
         }
@@ -238,12 +239,12 @@ namespace www_nim {
                 uint16_t k = expcoeff.first;
                 uint16_t p = nth_prime(expcoeff.first + 2);
                 uint16_t n = 1;
-                uint16_t pn = p;
+                uint32_t pn = p; // 32 bits: pn passes expcoeff.second, which can be close to 65535
                 while (pn <= expcoeff.second) {
                     n++;
                     pn *= p;
                 }
-                uint16_t temp = 1;
+                uint32_t temp = 1; // ditto: its last value is pn
                 for (uint16_t i = 0; i < n; i++) {
                     k = (expcoeff.second / temp) % p;
                     if (k != 0) result.push_back(kappa_component(expcoeff.first, i, k));

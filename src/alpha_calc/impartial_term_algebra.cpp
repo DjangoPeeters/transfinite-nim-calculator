@@ -4,6 +4,7 @@
 #include "excess_power_checkpoint.hpp"
 #include "sparse_apply_pool.hpp"
 #include "../number_theory/nt_funcs.hpp"
+#include "../safeguard.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -39,11 +40,12 @@ uint32_t term_count_calc(const vector<uint16_t>& q_components_) {
                                             return prime_pow(a) < prime_pow(b);
                                         });
     q_components.erase(unique(q_components.begin(), q_components.end()), q_components.end());
-    uint32_t term_count = 1;
+    uint64_t term_count = 1;
     for (size_t i = 0; i < q_components.size(); i++) {
-        term_count *= prime_pow(q_components[i]).first;
+        term_count *= prime_pow(q_components[i]).first; // < 2^32 * 2^16 before the check below
+        if (term_count >= TERM_COUNT_SATURATED) return TERM_COUNT_SATURATED;
     }
-    return term_count;
+    return (uint32_t)term_count;
 }
 
 uint64_t algebra_memory_estimate(const vector<uint16_t>& q_components_) {
@@ -53,16 +55,22 @@ uint64_t algebra_memory_estimate(const vector<uint16_t>& q_components_) {
                                             return prime_pow(a) < prime_pow(b);
                                         });
     q_components.erase(unique(q_components.begin(), q_components.end()), q_components.end());
+    // Saturates at UINT64_MAX (an estimate no memory limit accepts) instead of wrapping.
     uint64_t term_count = 1, degree_sum = 0;
     for (const uint16_t q : q_components) {
-        term_count *= prime_pow(q).first;
+        if (__builtin_mul_overflow(term_count, (uint64_t)prime_pow(q).first, &term_count)) return UINT64_MAX;
         degree_sum += prime_pow(q).first - 1;
     }
     // q_power_times_term_table: term_count * degree_sum rows, each an 8-byte offset plus 1-2
     // four-byte indices on average (measured 15-16 bytes per row in peak RSS on alpha(263),
     // alpha(653) and, on the cluster, alpha(6619)). Then about 64 bytes per term for the
     // square and fused tables, basis_search and the term_arrays.
-    return 16 * term_count * degree_sum + 64 * term_count;
+    uint64_t table_bytes, term_bytes, total;
+    if (__builtin_mul_overflow(term_count, degree_sum, &table_bytes)
+        || __builtin_mul_overflow(table_bytes, (uint64_t)16, &table_bytes)
+        || __builtin_mul_overflow(term_count, (uint64_t)64, &term_bytes)
+        || __builtin_add_overflow(table_bytes, term_bytes, &total)) return UINT64_MAX;
+    return total;
 }
 
 impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& log_queue, std::atomic<bool>& calculation_done,
@@ -80,8 +88,12 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
     basis[0] = 1;
     for (size_t i = 0; i < q_components.size(); i++) {
         q_degrees[i] = prime_pow(q_components[i]).first;
-        basis[i + 1] = basis[i] * q_degrees[i];
+        // Callers check term_count_calc against MAX_TERM_COUNT first, so this only fires if that
+        // check was skipped: every index below is a uint32_t, so a wrapped basis would corrupt them all.
+        basis[i + 1] = safeguard::mul<uint32_t>(basis[i], q_degrees[i], "impartial_term_algebra: term_count");
     }
+    safeguard::check(basis[q_components.size()] < TERM_COUNT_SATURATED,
+        "impartial_term_algebra: term_count " + std::to_string(basis[q_components.size()]) + " is too large");
     term_count = basis[q_components.size()];
     accumulator = term_array(term_count);
 
@@ -130,7 +142,11 @@ impartial_term_algebra::impartial_term_algebra(ring_buffer_calculation_queue& lo
             }
             for (uint32_t bit = 0; finite_part != 0; bit++, finite_part >>= 1) {
                 if ((finite_part & 1) != 0) {
-                    assert(bit < term_count); // finite_components(p, excess) supplies these terms
+                    // finite_components(p, excess) supplies these terms; a bit past term_count would
+                    // write outside kappa_table[i] (this was an assert, which release builds drop)
+                    safeguard::check(bit < term_count, "impartial_term_algebra: alpha_" + std::to_string(p)
+                        + "'s finite summand has bit " + std::to_string(bit) + ", outside the algebra (term_count = "
+                        + std::to_string(term_count) + ")");
                     kappa_blocks.push_back(bit);
                 }
             }
@@ -702,6 +718,9 @@ uint32_t impartial_term_algebra::degree(const term_array& a) {
     while (respow != a) {
         square_step(respow, false, pool.get());
         result++;
+        // the degree divides term_count, so passing it means `a` isn't in the field (a bug), and
+        // the loop would never end
+        safeguard::check(result <= term_count, "degree(): no degree up to term_count = " + std::to_string(term_count));
     }
     return result;
 }
@@ -729,6 +748,8 @@ void impartial_term_algebra::q_set_degree(const term_array& a, uint32_t& res) {
         }
         square_step(respow, due, pool.get());
         result++;
+        // see degree(): a degree above term_count is impossible, and the loop would never end
+        safeguard::check(result <= term_count, "q_set_degree(): no degree up to term_count = " + std::to_string(term_count));
         if (due) { // Send progress update
             last_push_time = now;
             while (!log_queue_.push({result, 0, respow.bit_count, 0})) {

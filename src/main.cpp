@@ -14,6 +14,7 @@
 #include "alpha_calc/calculation_logger.hpp"
 #include "alpha_calc/important_funcs.hpp"
 #include "misc.hpp"
+#include "safeguard.hpp"
 #include "number_theory/prime_generator.hpp"
 #include "www_nim_calc/expr_parser.hpp"
 #include "www_nim_calc/ww.hpp"
@@ -27,6 +28,7 @@
 #include <iostream>
 #include <fstream>
 #include <map>
+#include <stdexcept>
 #include <ctime>
 
 using std::cout;
@@ -292,18 +294,26 @@ int main(int argc, char* argv[]) {
     }
 
     const string command = argv[2];
-    if (command == "alphas") {
-        cmd_alphas(argc, argv);
-    } else if (command == "alpha") {
-        cmd_alpha(argc, argv);
-    } else if (command == "afile") {
-        cmd_afile(argc, argv);
-    } else if (command == "bfile") {
-        cmd_bfile(argc, argv);
-    } else if (command == "calc") {
-        cmd_calc(argc, argv);
-    } else {
-        cout << "unknown command: " << command << "\n";
+    // Boost's checked_uint256_t (used for finite nimbers and the coefficients of ordinals) throws
+    // these instead of wrapping around; on this thread they end the run with a safeguard message.
+    try {
+        if (command == "alphas") {
+            cmd_alphas(argc, argv);
+        } else if (command == "alpha") {
+            cmd_alpha(argc, argv);
+        } else if (command == "afile") {
+            cmd_afile(argc, argv);
+        } else if (command == "bfile") {
+            cmd_bfile(argc, argv);
+        } else if (command == "calc") {
+            cmd_calc(argc, argv);
+        } else {
+            cout << "unknown command: " << command << "\n";
+        }
+    } catch (const std::overflow_error& e) {
+        safeguard::fail(string("overflow: ") + e.what());
+    } catch (const std::range_error& e) {
+        safeguard::fail(string("out of range: ") + e.what());
     }
 
     return 0;

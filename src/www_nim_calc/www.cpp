@@ -7,7 +7,7 @@
 #include <iostream>
 #include <list>
 #include <boost/multiprecision/cpp_int.hpp>
-using uint256_t = boost::multiprecision::uint256_t;
+using uint256_t = boost::multiprecision::checked_uint256_t; // throws instead of wrapping (issue #20)
 
 using std::string;
 using std::ostream;
