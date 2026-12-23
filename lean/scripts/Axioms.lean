@@ -218,3 +218,9 @@ open TransfiniteNim
 #print axioms excess_gap_three_pow
 #print axioms alpha_five
 #print axioms excess_gap_five_pow
+#print axioms prod_injective
+#print axioms two_pow_card_le_of_pow_eq_one
+#print axioms excess_eq_one_of_lt_two_pow
+#print axioms prod_pow_injective
+#print axioms card_le_of_pow_eq_one
+#print axioms excess_eq_one_of_lt_card
