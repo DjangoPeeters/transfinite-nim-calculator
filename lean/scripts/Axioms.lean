@@ -237,6 +237,12 @@ open TransfiniteNim
 #print axioms orbOk_three
 #print axioms chiE_iff_gmap
 #print axioms excess_gap_eight_mul_three_pow
+#print axioms exists_frob_root
+#print axioms exists_root_mul_of_fix
+#print axioms excess_gap_fermat_pow
+#print axioms excess_gap_seventeen_pow
+#print axioms excess_gap_two_five_seven_pow
+#print axioms excess_gap_six_five_five_three_seven_pow
 #print axioms prod_injective
 #print axioms two_pow_card_le_of_pow_eq_one
 #print axioms excess_eq_one_of_lt_two_pow
