@@ -4,7 +4,7 @@
 #include <boost/multiprecision/cpp_int.hpp>
 
 using boost::multiprecision::msb;
-using uint256_t = boost::multiprecision::uint256_t;
+using uint256_t = boost::multiprecision::checked_uint256_t; // throws instead of wrapping (issue #20)
 
 namespace fin_nim {
     namespace {

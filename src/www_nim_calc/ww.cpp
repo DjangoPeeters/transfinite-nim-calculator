@@ -1,4 +1,5 @@
 #include "ww.hpp"
+#include "../safeguard.hpp"
 
 #include <cstdint>
 #include <string>
@@ -44,7 +45,7 @@ list<std::pair<uint16_t, uint16_t>> ww::simp_terms(const list<std::pair<uint16_t
                 result0 = *tail_start;
                 tail_start++;
             } else if (result0.first == tail_start->first) { // left-distributivity
-                result0 = {result0.first, result0.second + tail_start->second};
+                result0 = {result0.first, safeguard::add<uint16_t>(result0.second, tail_start->second, "ordinal below w^w: coefficient")};
                 tail_start++;
             } else {
                 break;
@@ -126,10 +127,10 @@ ww ww::operator*(const ww& other) const {
         auto oterm0 = oterms.front();
         if (oterm0.first == 0) {
             auto rterms = list<std::pair<uint16_t, uint16_t>>(terms);
-            rterms.front().second *= oterm0.second;
+            rterms.front().second = safeguard::mul<uint16_t>(rterms.front().second, oterm0.second, "ordinal below w^w: coefficient");
             return ww(rterms);
         } else {
-            return ww({{terms.front().first + oterm0.first, oterm0.second}});
+            return ww({{safeguard::add<uint16_t>(terms.front().first, oterm0.first, "ordinal below w^w: exponent"), oterm0.second}});
         }
     }
 }

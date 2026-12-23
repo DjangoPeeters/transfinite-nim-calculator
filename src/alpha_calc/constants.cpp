@@ -1,6 +1,7 @@
 #include "constants.hpp"
 #include "calculation_logger.hpp"
 #include "../misc.hpp"
+#include "../safeguard.hpp"
 
 #include <cstdint>
 #include <mutex>
@@ -27,20 +28,21 @@ namespace record_values {
             std::string s, a, b;
             vector<uint16_t> tmp;
             std::size_t i;
-            while (file >> s) {
+            while (file >> s) { // one record "{p,{q1,q2,...}}" (and a trailing ",")
                 i = s.find(",");
+                safeguard::check(s.size() >= 5 && s[0] == '{' && i != std::string::npos && i + 1 < s.size() && s[i + 1] == '{'
+                    && s.find("}") != std::string::npos && s.find("}") > i, "q_set_records.txt: malformed record " + s);
                 a = s.substr(1, i - 1);
                 b = s.substr(i+2, s.find("}") - i - 2);
                 tmp = {};
-                if (b.length() != 0) {
-                    i = b.find(",");
-                    tmp.push_back((uint16_t)stoi(b.substr(0, i)));
-                    while (i < b.length()) {
-                        tmp.push_back((uint16_t)stoi(b.substr(i+1, b.find(",", i+1))));
-                        i = b.find(",", i+1);
-                    }
+                std::size_t start = 0;
+                while (start < b.length()) {
+                    std::size_t end = b.find(",", start);
+                    if (end == std::string::npos) end = b.length();
+                    tmp.push_back(strtou16(b.substr(start, end - start).c_str()));
+                    start = end + 1;
                 }
-                result[(uint16_t)stoi(a)] = tmp;
+                result[strtou16(a.c_str())] = tmp;
             }
 
             return result;
@@ -54,11 +56,13 @@ namespace record_values {
 
             std::string s, a, b;
             std::size_t i;
-            while (file >> s) {
+            while (file >> s) { // one record "{p,excess}" (and a trailing ",")
                 i = s.find(",");
+                safeguard::check(s.size() >= 5 && s[0] == '{' && i != std::string::npos
+                    && s.find("}") != std::string::npos && s.find("}") > i, "excess_records.txt: malformed record " + s);
                 a = s.substr(1, i - 1);
                 b = s.substr(i+1, s.find("}") - i - 1);
-                result[(uint16_t)stoi(a)] = (uint8_t)stoi(b);
+                result[strtou16(a.c_str())] = strtou8(b.c_str());
             }
 
             return result;
@@ -72,8 +76,10 @@ namespace record_values {
 
             std::string s, a, b;
             std::size_t i;
-            while (file >> s) {
+            while (file >> s) { // one record "{h,degree}" (and a trailing ",")
                 i = s.find(",");
+                safeguard::check(s.size() >= 5 && s[0] == '{' && i != std::string::npos
+                    && s.find("}") != std::string::npos && s.find("}") > i, "degree_kappa_records.txt: malformed record " + s);
                 a = s.substr(1, i - 1);
                 b = s.substr(i+1, s.find("}") - i - 1);
                 result[strtou16(a.c_str())] = strtou32(b.c_str());

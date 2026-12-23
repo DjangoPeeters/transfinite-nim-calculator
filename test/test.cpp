@@ -16,8 +16,10 @@
 #include "../src/www_nim_calc/www.hpp"
 #include "../src/www_nim_calc/www_nim.hpp"
 #include "../src/misc.hpp"
+#include "../src/safeguard.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -25,7 +27,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include <unistd.h> // truncate
+#include <unistd.h> // truncate, fork
+#include <sys/wait.h> // waitpid
 
 using namespace prime_generator;
 using namespace fin_nim;
@@ -771,8 +774,70 @@ void test_kummer_lift(void) {
     TEST_CHECK(kummer_lift::test(47, 1, none) == -1);
 }
 
+// Whether `fn`, run in a child process, stops the way a safeguard does: exit code
+// safeguard::EXIT_CODE (its message goes to the child's stdout/stderr).
+template <typename Fn>
+static bool stops_with_safeguard(Fn fn) {
+    std::cout.flush();
+    const pid_t pid = fork();
+    if (pid == 0) {
+        // keep the expected "SAFEGUARD FAILED" messages out of the test report
+        if (!std::freopen("/dev/null", "w", stdout) || !std::freopen("/dev/null", "w", stderr)) std::_Exit(1);
+        fn();
+        std::_Exit(0); // didn't stop
+    }
+    int status = 0;
+    if (pid < 0 || waitpid(pid, &status, 0) != pid) return false;
+    return WIFEXITED(status) && WEXITSTATUS(status) == safeguard::EXIT_CODE;
+}
+
+void test_safeguards(void) {
+    // in range: the plain result
+    TEST_CHECK(safeguard::add<uint8_t>(254, 1, "t") == 255);
+    TEST_CHECK(safeguard::sub<uint16_t>(5, 5, "t") == 0);
+    TEST_CHECK(safeguard::mul<uint32_t>(65536, 65535, "t") == 4294901760u);
+    TEST_CHECK(safeguard::narrow<uint16_t>((uint64_t)65535, "t") == 65535);
+
+    // out of range: the program stops instead of wrapping around
+    TEST_CHECK(stops_with_safeguard([] { safeguard::add<uint8_t>(255, 1, "test add"); }));
+    TEST_CHECK(stops_with_safeguard([] { safeguard::sub<uint16_t>(0, 1, "test sub"); }));
+    TEST_CHECK(stops_with_safeguard([] { safeguard::mul<uint16_t>(300, 300, "test mul"); }));
+    TEST_CHECK(stops_with_safeguard([] { safeguard::narrow<uint16_t>((uint64_t)65536, "test narrow"); }));
+    TEST_CHECK(stops_with_safeguard([] { safeguard::check(false, "test check"); }));
+    TEST_CHECK(!stops_with_safeguard([] { safeguard::check(true, "test check"); }));
+
+    // record parsing: strict, no silent wrap-around
+    TEST_CHECK(strtou8("255") == 255);
+    TEST_CHECK(strtou16("65535") == 65535);
+    TEST_CHECK(stops_with_safeguard([] { strtou8("256"); }));
+    TEST_CHECK(stops_with_safeguard([] { strtou16("65536"); }));
+    TEST_CHECK(stops_with_safeguard([] { strtou32("4294967296"); }));
+    TEST_CHECK(stops_with_safeguard([] { strtou16("12a"); }));
+    TEST_CHECK(stops_with_safeguard([] { strtou16(""); }));
+
+    // number theory past 16 bits
+    TEST_CHECK(nt_funcs::is_3_pow(59049)); // 3^10
+    TEST_CHECK(!nt_funcs::is_3_pow(65535)); // used to wrap past 3^10 and never stop
+    TEST_CHECK(nth_prime(6542) == 65521);
+    TEST_CHECK(stops_with_safeguard([] { nth_prime(6543); })); // the next prime needs 17 bits
+    TEST_CHECK(stops_with_safeguard([] { nt_funcs::f(2); })); // 2 has no order mod 2
+
+    // a term_count past 32 bits saturates (and is then over every limit) instead of wrapping
+    TEST_CHECK(term_count_calc({1999, 2003}) == (uint32_t)1999 * 2003);
+    TEST_CHECK(term_count_calc({1999, 2003, 2011}) == TERM_COUNT_SATURATED);
+    TEST_CHECK(algebra_memory_estimate({1999, 2003, 2011, 2017, 2027, 2029}) == UINT64_MAX);
+
+    // finite nimbers and ordinals: overflow stops instead of wrapping
+    TEST_CHECK(stops_with_safeguard([] { ww a(40000); ww b = a + a; (void)b; }));
+    TEST_CHECK(stops_with_safeguard([] {
+        try { uint256_t x = ((uint256_t)1) << 255; x = x + x; } // the uint256_t of www.hpp is checked
+        catch (const std::overflow_error&) { safeguard::fail("test: uint256 overflow"); }
+    }));
+}
+
 TEST_LIST = {
     { "test miscelaneous", test_miscelaneous },
+    { "test safeguards", test_safeguards },
     { "test prime generator", test_prime_generator },
     { "test number theoretic functions", test_nt_funcs },
     { "test finite nimbers", test_fin_nim },
