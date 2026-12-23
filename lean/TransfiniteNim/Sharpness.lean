@@ -4,6 +4,8 @@ import TransfiniteNim.Sharpness.Constraints
 import TransfiniteNim.Sharpness.OrderBound
 import TransfiniteNim.Sharpness.OrbitGap
 import TransfiniteNim.Sharpness.OrbitGapFive
+import TransfiniteNim.Sharpness.OrbitGapFourFive
+import TransfiniteNim.Sharpness.OrbitGapEight
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -103,6 +105,19 @@ Frobenius `x ↦ x^(16^(5^(n-1)))` sends `κ` to `∗4^3·κ` (lifting the expon
 of `κ + ∗4^e` depends only on `e mod 3`.
 
 * **`excess_gap_five_pow`**: for `f(p) = 5^n`, the excess is `1`, `2`, `3`, or at least `16`.
+
+`TransfiniteNim.Sharpness.OrbitGapFourFive`: for `f(p) = 4·5^n`, `Q(f) = {5^n}` and the candidates
+are the same as for `5^n`; the Frobenius `x ↦ x^(4^(5^n))` inverts the `p`-th power test, which
+forces one class mod 3 and links the other two.
+
+* **`excess_gap_four_mul_five_pow`**: for `f(p) = 4·5^n`, the excess is `1` or at least `16`.
+
+`TransfiniteNim.Sharpness.OrbitGapEight`: for `f(p) = 8·3^k`, `Q(f) = {8, 3^k}` and the candidates
+are `κ_{3^k} + ∗(16 + m)`. The Frobenius `x ↦ x^(2^(3^(k-1)))` links `κ + y` with `κ + g_r(y)`,
+`g_r(y) = ∗2·(y⁻¹)^(2^r)`, and the orbits of `g_r` on `GF(256)` are checked by `decide` with the
+verified nim multiplication of `TransfiniteNim.NimMul`.
+
+* **`excess_gap_eight_mul_three_pow`**: for `f(p) = 8·3^k`, the excess is `0, 2, 8, 10` or `≥ 48`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
