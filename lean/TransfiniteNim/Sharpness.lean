@@ -60,7 +60,7 @@ and Theorem D (`excess_eq_one_iff_prod`, guess `1`).
   `Φ_{3^n}(2)`, the reduction behind Conjecture T₃.
 
 `TransfiniteNim.Sharpness.ThreeAdic` (end) and `TransfiniteNim.Sharpness.Cyclotomic`: sharpness at
-cyclotomic primes, unconditionally given (3.1).
+cyclotomic primes, unconditionally ((3.1) is `Lenstra.exists_excess`, now proved).
 
 * **`excess_eq_one_of_cyclotomic_three`** (Theorem W₃): if `p = Φ_{3^n}(2)` is prime, the excess
   is `1` (`7, 73, 262657`).
@@ -120,6 +120,8 @@ verified nim multiplication of `TransfiniteNim.NimMul`.
 * **`excess_gap_eight_mul_three_pow`**: for `f(p) = 8·3^k`, the excess is `0, 2, 8, 10` or `≥ 48`.
 
 Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
-anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. What stays open
+anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. (3.1) itself is
+now proved (`Lenstra.exists_excess`, via Lemma (3.4) and Kornblum's theorem in `Kornblum/`), so
+for every odd prime `p` an `e` satisfying `he` exists and these results are unconditional. What stays open
 is the primitivity of the named elements, an Artin-type question.
 -/
