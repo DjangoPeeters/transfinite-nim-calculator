@@ -7,6 +7,7 @@ import TransfiniteNim.Sharpness.OrbitGapFive
 import TransfiniteNim.Sharpness.OrbitGapFourFive
 import TransfiniteNim.Sharpness.OrbitGapEight
 import TransfiniteNim.Sharpness.OrbitGapFermat
+import TransfiniteNim.Sharpness.Residues
 
 /-!
 # Sharpness of the excess lower bound: reduction to one element of `GF(2^f)`
@@ -128,7 +129,20 @@ primitive `ℓ`-th root of unity in `GF(Q)`, so `κ + β·y` and `κ + y` share 
 * **`excess_gap_fermat_pow`**: for `f(p) = ℓ^n`, the excess is `< q` or `≥ q²`; so `≤ 15` or
   `≥ 256` for `ℓ = 17`, `≤ 255` or `≥ 65536` for `ℓ = 257`, `≤ 65535` or `≥ 2^32` for `ℓ = 65537`.
 
-Apart from `excess_lt_of_katz`, which takes `KatzBound` as a hypothesis, nothing here assumes
+`TransfiniteNim.Sharpness.Residues`: a residue constraint valid for every prime, and a sharper
+upper bound.
+
+* **`excess_frob_bit`**: let `t = d(O)` (`O` the odd part of `κ_f`) and `M = 2^(2^j)` with
+  `2^(j+1) ∤ t`. If `h + e = M a + b`, `1 ≤ a < M`, `b < M`, then `b < a xor b`: bit `log₂ a` of
+  `b` is `0` (the Frobenius `y ↦ y^M` sends `∗(M a + b)` to `∗(M a + (a xor b))`,
+  `natCast_fermat_frob`). Generalizes `excess_even_fermat` (`a = 1`).
+* **`excess_lt_of_weil`**: with `MixedWeilBound` (Weil's bound `n√q` for `Σ χ(β + x) ψ(x)`,
+  `ψ` a nontrivial additive character of `GF(q)`) on top of `KatzBound`, the excess is below
+  `c + 2^j` as soon as `n√q < 2^j (1 + 1/√q)`, for any `j ≤ 2^k`. The sign characters
+  `x ↦ (-1)^(x·c)` cut the first `2^j` candidates out of `GF(q)` (`indicator_lt_two_pow`).
+
+Apart from `excess_lt_of_katz` and `excess_lt_of_weil`, which take `KatzBound` (and
+`MixedWeilBound`) as hypotheses, nothing here assumes
 anything beyond (3.1) (`he`), which is how `ExcessSearch` states its results too. (3.1) itself is
 now proved (`Lenstra.exists_excess`, via Lemma (3.4) and Kornblum's theorem in `Kornblum/`), so
 for every odd prime `p` an `e` satisfying `he` exists and these results are unconditional. What stays open

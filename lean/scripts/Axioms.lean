@@ -249,3 +249,8 @@ open TransfiniteNim
 #print axioms prod_pow_injective
 #print axioms card_le_of_pow_eq_one
 #print axioms excess_eq_one_of_lt_card
+#print axioms natCast_fermat_frob
+#print axioms excess_frob_bit
+#print axioms sum_sign_bitDot
+#print axioms indicator_lt_two_pow
+#print axioms excess_lt_of_weil
